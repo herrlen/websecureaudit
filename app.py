@@ -28,6 +28,105 @@ AUDIT_MAX_PAGES = int(os.getenv("AUDIT_MAX_PAGES", "8"))
 AUDIT_QUEUE_SIZE = int(os.getenv("AUDIT_QUEUE_SIZE", "20"))
 AUDIT_MAX_PER_WINDOW = int(os.getenv("AUDIT_MAX_PER_HOUR", "3"))
 MAIL_SENDER_NAME = os.getenv("MAIL_SENDER_NAME", "WebSecureAudit")
+
+# Rechtsstand, auf den sich die geprüften Normen beziehen.
+RECHTSSTAND = "2026-08-16"
+BEISPIEL_REPORT = "/beispiel-report"
+
+# Alle Zahlen unten stammen aus beispielreport.html (Abschnitt „Phasenplan")
+# und den Fenstern in webaudit/roadmap.py. Nichts davon ist geschätzt.
+LANDING_PHASES = [
+    {
+        "name": "Phase G – Go-Live-Freigabe",
+        "window": "sofort, vor dem Produktivgang",
+        "goal": "Alles, was die Produktionsfreigabe verhindert: Blocker "
+                "schließen, offene Scope- und Nachweisfragen klären.",
+        "items": ["§ 30 BSIG: 3 von 10 Maßnahmenfamilien ohne Nachweis",
+                  "Prompt-Injection-Resistenz nicht nachgewiesen",
+                  "Nachweis fehlt: ISMS-Nachweis / Risikoregister",
+                  "Nachweis fehlt: KI-Inventar / AI-BOM inkl. Modellversionen"],
+        "count": "11 Maßnahmen",
+        "hours": "100–476 h",
+        "cost": "11.160–53.400 €",
+        "claude": "Entwürfe für Inventar, Risikoregister und Nachweisdokumente.",
+        "human": "Jede rechtliche Einordnung und jede Freigabe.",
+        "check": "Erneuter Scan mit --expect-resolved je Befund.",
+        "driver": "Die Spanne hängt daran, ob Nachweise schon existieren und "
+                  "nur zusammengetragen werden müssen – oder von Grund auf "
+                  "entstehen.",
+    },
+    {
+        "name": "Phase 0 – Sofortmaßnahmen",
+        "window": "0–2 Wochen",
+        "goal": "Akute Risiken schließen, bevor sie ausgenutzt werden. "
+                "Gefahr im Verzug.",
+        "items": ["robots.txt sperrt die komplette Seite",
+                  "install.php erreichbar"],
+        "count": "2 Maßnahmen",
+        "hours": "0–2 h",
+        "cost": "56–298 €",
+        "claude": "Konkreter Patch mit Dateiliste und Prüfbefehl.",
+        "human": "Freigabe des Eingriffs am Produktivsystem.",
+        "check": "Erneuter Abruf des Pfads, der offen stand.",
+        "driver": "Kurz und günstig – solange nichts davon in einem "
+                  "individuell gebauten Deployment hängt.",
+    },
+    {
+        "name": "Phase 1 – Absicherung & Aktualität",
+        "window": "2–6 Wochen",
+        "goal": "Technische Basis auf einen wartbaren Stand bringen, "
+                "Angriffsfläche dauerhaft verkleinern.",
+        "items": ["Nachweis fehlt: Interessenabwägung (Legitimate Interest "
+                  "Assessment)",
+                  "Nachweis fehlt: Standardvertragsklauseln und Transfer "
+                  "Impact Assessment",
+                  "Nachweis fehlt: AI Impact Assessment",
+                  "Nachweis fehlt: Erklärung zur Barrierefreiheit"],
+        "count": "28 Maßnahmen",
+        "hours": "72–318 h",
+        "cost": "8.108–35.828 €",
+        "claude": "Dokumentgerüste, Header-Konfiguration, Update-Plan.",
+        "human": "Fachliche Prüfung jeder Abwägung und jedes Vertrags.",
+        "check": "Erneuter Scan; die Nachweisprüfung erkennt die Dokumente.",
+        "driver": "Zahl der Plugins und Fremdbibliotheken – jede zusätzliche "
+                  "Abhängigkeit ist ein eigener Update- und Prüfpfad.",
+    },
+    {
+        "name": "Phase 2 – Sichtbarkeit & Performance",
+        "window": "6–14 Wochen",
+        "goal": "Auffindbarkeit in klassischer Suche und in KI-Systemen "
+                "herstellen, Ladezeiten und Conversion verbessern.",
+        "items": ["Keine strukturierten Daten (JSON-LD)",
+                  "1 KI-Crawler werden per robots.txt ausgesperrt",
+                  "Sehr wenig Textinhalt",
+                  "Nachweis fehlt: Penetrationstest oder Sicherheitsprüfung"],
+        "count": "23 Maßnahmen",
+        "hours": "61–274 h",
+        "cost": "6.140–27.740 €",
+        "claude": "JSON-LD, Meta-Angaben, llms.txt, Bild- und Skript-Budget.",
+        "human": "Redaktionelle Inhalte und die Entscheidung, welche "
+                 "KI-Crawler zugelassen werden.",
+        "check": "Erneuter Scan; strukturierte Daten und Crawler-Regeln "
+                 "werden neu ausgelesen.",
+        "driver": "Der Individualisierungsgrad des Themes – ein Standardtheme "
+                  "ist in Stunden angepasst, ein gewachsenes in Wochen.",
+    },
+    {
+        "name": "Phase 3 – Ausbau & Betrieb",
+        "window": "3–6 Monate",
+        "goal": "Feinschliff, Barrierefreiheit, Monitoring und ein Prozess, "
+                "der den Stand hält.",
+        "items": ["Kein Skip-Link zum Hauptinhalt"],
+        "count": "1 Maßnahme",
+        "hours": "0–2 h",
+        "cost": "50–200 €",
+        "claude": "Umsetzung der verbleibenden technischen Kleinteile.",
+        "human": "Der Betriebsprozess: Wer prüft wann, und wer entscheidet.",
+        "check": "Wiederkehrender Scan als fester Termin.",
+        "driver": "Ob KI im Einsatz ist – dann kommt die laufende Prüfung der "
+                  "KI-Funktionen dauerhaft dazu.",
+    },
+]
 AUDIT_RATE_WINDOW_S = 3600.0
 
 _LOG = logging.getLogger("websecureaudit")
@@ -209,8 +308,9 @@ def _build_pdf(result, summary, plan, claude, version) -> bytes:
     Funktion auf einer Maschine mit Chromium das identische Layout
     liefert wie der HTML-Report.
     """
-    from webaudit.report import (PDFNichtVerfuegbar, html_zu_pdf, render_html,
-                                 render_pdf)
+    from webaudit.report import PDFNichtVerfuegbar, html_zu_pdf, render_html
+
+    from pdf_fallback import render_pdf
 
     with tempfile.TemporaryDirectory(prefix="websecureaudit-pdf-") as tmp:
         html_path = Path(tmp) / "report.html"
@@ -394,9 +494,48 @@ def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:
     _send_mail(recipient, subject, text, _mail_frame(inner))
 
 
+def _phase_cards_html() -> str:
+    """Baut die fünf Phasenkarten aus LANDING_PHASES."""
+    cards = []
+    for phase in LANDING_PHASES:
+        items = "".join(f"<li>{html.escape(i)}</li>" for i in phase["items"])
+        cards.append(f"""
+          <article class="phase">
+            <header>
+              <h3>{html.escape(phase["name"])}</h3>
+              <p class="window">{html.escape(phase["window"])}</p>
+            </header>
+            <p class="goal">{html.escape(phase["goal"])}</p>
+
+            <h4>Was drin ist</h4>
+            <p class="hint">{html.escape(phase["count"])} im Beispiel-Report:</p>
+            <ul class="items">{items}</ul>
+
+            <h4>Wie umgesetzt wird</h4>
+            <dl class="how">
+              <dt>Claude übernimmt</dt><dd>{html.escape(phase["claude"])}</dd>
+              <dt>Mensch entscheidet</dt><dd>{html.escape(phase["human"])}</dd>
+              <dt>Verifikation</dt><dd>{html.escape(phase["check"])}</dd>
+            </dl>
+
+            <h4>Aufwand und Kosten</h4>
+            <p class="range">
+              <span class="num">{html.escape(phase["hours"])}</span>
+              <span class="num">{html.escape(phase["cost"])}</span>
+            </p>
+            <p class="hint">Spanne aus dem
+              <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
+
+            <h4>Was den Preis bewegt</h4>
+            <p class="driver">{html.escape(phase["driver"])}</p>
+          </article>""")
+    return "".join(cards)
+
+
 def _landing_page_html(form_error: str | None = None, success_msg: str | None = None) -> str:
-    error_box = "" if not form_error else f'<div class="error">{html.escape(form_error)}</div>'
-    success_box = "" if not success_msg else f'<div class="status">{html.escape(success_msg)}</div>'
+    error_box = "" if not form_error else f'<div class="error" role="alert">{html.escape(form_error)}</div>'
+    success_box = "" if not success_msg else f'<div class="status" role="status">{html.escape(success_msg)}</div>'
+    phase_cards = _phase_cards_html()
     return f"""
     <!doctype html>
     <html lang="de">
@@ -433,19 +572,91 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .status {{ margin-top:18px; background: rgba(22,163,74,0.12); color:#dcfce7; border:1px solid rgba(34,197,94,0.35); border-radius:12px; padding:14px 16px; }}
         .error {{ margin-top:18px; background: rgba(239,68,68,0.12); color:#fecaca; border:1px solid rgba(239,68,68,0.35); border-radius:12px; padding:14px 16px; }}
         .paypal {{ display:inline-block; margin-top:26px; background:#fff; color:#003087; text-decoration:none; border-radius:12px; padding:12px 18px; font-weight:700; }}
-        @media (max-width: 900px) {{ .hero, .grid-3, .audit-grid {{ grid-template-columns:1fr; }} }}
+
+        /* Kennzahlen im Hero – jede Zahl verlinkt auf ihren Beleg. */
+        .facts {{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px; margin:28px 0 4px; padding:0; list-style:none; }}
+        .facts a {{ display:block; height:100%; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.28); border-radius:16px; padding:16px; text-decoration:none; color:inherit; }}
+        .facts a:hover {{ border-color:#7dd3fc; }}
+        .facts .value {{ display:block; font-size:1.7rem; font-weight:700; color:#f8fafc; font-variant-numeric:tabular-nums; }}
+        .facts .label {{ display:block; margin-top:4px; color:#cbd5e1; font-size:0.92rem; line-height:1.45; }}
+        .facts .src {{ display:block; margin-top:8px; color:#7dd3fc; font-size:0.8rem; }}
+
+        /* Phasen */
+        .section {{ margin-top:76px; }}
+        .section > h2 {{ font-size:clamp(1.7rem, 3vw, 2.4rem); margin:0 0 10px; }}
+        .section > p.intro {{ color:#cbd5e1; font-size:1.05rem; line-height:1.7; max-width:70ch; margin:0 0 28px; }}
+        .phases {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }}
+        .phase {{ background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.22); border-radius:18px; padding:22px; }}
+        .phase h3 {{ margin:0; font-size:1.15rem; color:#f8fafc; }}
+        .phase .window {{ margin:4px 0 12px; color:#7dd3fc; font-size:0.9rem; }}
+        .phase .goal {{ color:#dbeafe; line-height:1.65; margin:0 0 18px; }}
+        .phase h4 {{ margin:18px 0 6px; font-size:0.82rem; letter-spacing:0.09em; text-transform:uppercase; color:#cbd5e1; }}
+        .phase .items {{ margin:6px 0 0 18px; padding:0; color:#e2e8f0; line-height:1.65; }}
+        .phase .items li {{ margin-bottom:6px; }}
+        .phase .hint {{ color:#cbd5e1; font-size:0.88rem; margin:6px 0 0; }}
+        .phase .hint a {{ color:#7dd3fc; }}
+        .phase .how {{ margin:6px 0 0; }}
+        .phase .how dt {{ font-weight:700; color:#f8fafc; margin-top:8px; font-size:0.94rem; }}
+        .phase .how dd {{ margin:2px 0 0; color:#dbeafe; line-height:1.6; }}
+        .phase .range {{ display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 0; }}
+        .phase .range .num {{ background:#132340; border:1px solid #1d4ed8; border-radius:10px; padding:8px 12px; font-weight:700; color:#f8fafc; font-variant-numeric:tabular-nums; }}
+        .phase .driver {{ color:#dbeafe; line-height:1.65; margin:6px 0 0; }}
+        .calc {{ margin-top:24px; background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:20px; color:#dbeafe; line-height:1.7; }}
+        .calc strong {{ color:#f8fafc; }}
+
+        /* Ablauf */
+        .steps {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:18px; list-style:none; margin:0; padding:0; counter-reset:step; }}
+        .steps li {{ background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:20px; }}
+        .steps .step {{ display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:999px; background:#132340; border:1px solid #1d4ed8; color:#7dd3fc; font-weight:700; margin-bottom:10px; }}
+        .steps h3 {{ margin:0 0 6px; font-size:1.05rem; color:#f8fafc; }}
+        .steps p {{ margin:0; color:#dbeafe; line-height:1.6; }}
+        .steps code {{ background:#020817; border:1px solid rgba(148,163,184,0.3); border-radius:6px; padding:1px 5px; }}
+        .honest {{ margin-top:22px; border-left:3px solid #7dd3fc; padding:4px 0 4px 16px; color:#e2e8f0; line-height:1.7; }}
+
+        footer.legal {{ margin-top:76px; border-top:1px solid rgba(148,163,184,0.22); padding-top:22px; color:#cbd5e1; line-height:1.7; font-size:0.92rem; }}
+        footer.legal a {{ color:#7dd3fc; }}
+
+        a:focus-visible, button:focus-visible, input:focus-visible {{ outline:3px solid #7dd3fc; outline-offset:2px; }}
+        .skip {{ position:absolute; left:-9999px; top:0; background:#f8fafc; color:#0f172a; padding:12px 18px; border-radius:0 0 12px 0; font-weight:700; z-index:10; }}
+        .skip:focus {{ left:0; }}
+        @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }} }}
+        @media (max-width: 900px) {{ .hero, .grid-3, .audit-grid {{ grid-template-columns:1fr; }} .facts {{ grid-template-columns:repeat(2, minmax(0,1fr)); }} }}
+        @media (max-width: 480px) {{ .facts {{ grid-template-columns:1fr; }} .container {{ padding:32px 16px 64px; }} }}
       </style>
     </head>
     <body>
-      <div class="container">
+      <a class="skip" href="#inhalt">Direkt zum Inhalt</a>
+      <main class="container" id="inhalt">
         <div class="hero">
           <div>
             <span class="eyebrow">WebSecureAudit</span>
-            <h1>Domain-Audit in Minuten – mit Ergebnis direkt per E-Mail.</h1>
-            <p class="lead">Wir prüfen Sicherheit, Datenschutz, SEO/GEO, technische Aktualität und Nachweis-Compliance. Danach erhalten Sie einen strukturierten Audit-Report mit Maßnahmenplan und PayPal-Button.</p>
+            <h1>Aus dem Befund wird ein Plan – mit Phasen und Kostenrahmen.</h1>
+            <p class="lead">Passive Prüfung ohne Eingriff in Ihr System. Sie bekommen ein
+              Freigabeurteil, einen Phasenplan mit Kostenindikation und fertige
+              Aufgabenpakete, die Claude abarbeiten kann.</p>
+
+            <ul class="facts">
+              <li><a href="{BEISPIEL_REPORT}#plan">
+                <span class="value">5</span>
+                <span class="label">Phasen bis zum Go-Live</span>
+                <span class="src">Beleg im Beispiel-Report</span></a></li>
+              <li><a href="{BEISPIEL_REPORT}#ueberblick">
+                <span class="value">65</span>
+                <span class="label">offene Punkte in 17 Prüfbereichen</span>
+                <span class="src">Beleg im Beispiel-Report</span></a></li>
+              <li><a href="{BEISPIEL_REPORT}#plan">
+                <span class="value">234–1.072 h</span>
+                <span class="label">Aufwand im Beispiel</span>
+                <span class="src">Beleg im Beispiel-Report</span></a></li>
+              <li><a href="{BEISPIEL_REPORT}#automatisierung">
+                <span class="value">98 %</span>
+                <span class="label">davon automatisierbar</span>
+                <span class="src">Beleg im Beispiel-Report</span></a></li>
+            </ul>
+
             <div class="cta-row">
-              <a class="btn primary" href="#anfrage">Jetzt Audit anfragen</a>
-              <a class="btn secondary" href="/preview">Beispiel-Report ansehen</a>
+              <a class="btn primary" href="{BEISPIEL_REPORT}">Beispiel-Report ansehen</a>
+              <a class="btn secondary" href="#anfrage">Audit anfragen</a>
             </div>
           </div>
           <div class="card" id="anfrage">
@@ -468,6 +679,56 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank" rel="noopener noreferrer">PayPal spenden</a>
           </div>
         </div>
+
+        <section class="section" id="phasen">
+          <h2>Die fünf Phasen bis zum Go-Live</h2>
+          <p class="intro">Jeder Befund landet in genau einer Phase. Die Fenster und Ziele
+            stammen aus dem Werkzeug selbst, die Zahlen aus dem
+            <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
+          <div class="phases">{phase_cards}</div>
+          <p class="calc">
+            <strong>Wie die Zahlen zustande kommen:</strong> Aufwand × Stundensatz je
+            Gewerk – Backend 110 €, Frontend 100 €, DevOps 125 €, SEO 95 €, PM 115 € –
+            zuzüglich Projektmanagement und 15 % Risikozuschlag. Im Beispiel ergibt das
+            <a href="{BEISPIEL_REPORT}#plan">32.863–155.348 €</a> für alle Phasen zusammen.
+            <strong>Indikation für die Budgetplanung, kein Angebot.</strong>
+          </p>
+        </section>
+
+        <section class="section" id="umsetzung">
+          <h2>So läuft die Behebung</h2>
+          <p class="intro">Der Report endet nicht mit einer Liste, sondern mit Aufgaben,
+            die jemand abarbeiten kann – und mit einem Lauf, der prüft, ob es gewirkt hat.</p>
+          <ol class="steps">
+            <li>
+              <span class="step" aria-hidden="true">1</span>
+              <h3>Scan</h3>
+              <p>Passiver Abruf der Seite. Kein Eingriff, keine Last, kein Login nötig.</p>
+            </li>
+            <li>
+              <span class="step" aria-hidden="true">2</span>
+              <h3>Report mit Freigabeurteil</h3>
+              <p>Freigegeben, Prüfung nötig oder blockiert – mit Beleg zu jedem Befund.</p>
+            </li>
+            <li>
+              <span class="step" aria-hidden="true">3</span>
+              <h3>Aufgabenpakete für Claude</h3>
+              <p>Ein Ordner <code>claude-fixes/</code> mit Projektplan, Prompts,
+                Dateilisten und <code>run.sh</code>.</p>
+            </li>
+            <li>
+              <span class="step" aria-hidden="true">4</span>
+              <h3>Verifikationslauf</h3>
+              <p>Erneuter Scan mit <code>--expect-resolved</code>: Er bestätigt technisch,
+                dass der Befund weg ist.</p>
+            </li>
+          </ol>
+          <p class="honest"><strong>Automatisierbar heißt „Claude erstellt den Entwurf",
+            nicht „läuft ohne Aufsicht durch".</strong> Rechtliche Einordnungen, Nachweise
+            und Freigaben bleiben beim Menschen. Die 98 % im Beispiel sind der Anteil der
+            Befunde, für die ein Aufgabenpaket erzeugt wird – nicht der Anteil, der sich
+            von selbst erledigt.</p>
+        </section>
 
         <div class="grid-3">
           <div class="mini">
@@ -530,10 +791,30 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             </section>
           </div>
         </div>
-      </div>
+
+        <footer class="legal">
+          <p>Rechtsstand der geprüften Normen: <strong>{RECHTSSTAND}</strong>. Die
+            rechtlichen Einordnungen im Report sind technische Indikatoren und ersetzen
+            keine Rechtsberatung.</p>
+          <p>Alle Zahlen auf dieser Seite stammen aus dem
+            <a href="{BEISPIEL_REPORT}">Beispiel-Report</a>. Aufwände und Kosten sind
+            Spannen zur Budgetplanung, kein Angebot.</p>
+        </footer>
+      </main>
     </body>
     </html>
     """
+
+
+def _beispiel_report_html() -> str | None:
+    """Der echte, gerenderte Beispiel-Report – der Beleg für jede Zahl auf
+    der Landingpage. Fehlt die Datei, greift die alte Kurzvorschau."""
+    path = Path(__file__).resolve().parent / "beispielreport.html"
+    try:
+        return path.read_text(encoding="utf-8")
+    except OSError:
+        _LOG.warning("beispielreport.html nicht gefunden: %s", path)
+        return None
 
 
 def _preview_page_html() -> str:
@@ -604,9 +885,17 @@ def create_app() -> WebSecureAuditApp:
                 return Response(_landing_page_html(form_error=str(exc)), 200)
         return Response(_landing_page_html(), 200)
 
+    @app.route("/beispiel-report", methods=("GET",))
+    def beispiel_report(form: dict[str, str]) -> Response:
+        report = _beispiel_report_html()
+        if report is None:
+            return Response(_preview_page_html(), 200)
+        return Response(report, 200)
+
+    # Alter Pfad, damit bestehende Links nicht ins Leere laufen.
     @app.route("/preview", methods=("GET",))
     def preview_page(form: dict[str, str]) -> Response:
-        return Response(_preview_page_html(), 200)
+        return beispiel_report(form)
 
     return app
 

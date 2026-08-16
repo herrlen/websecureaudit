@@ -1,0 +1,44 @@
+# Scope-Angaben Alsterwerk Handels GmbH
+# Ausgefüllt am 2026-08-14 von M. Steinbeck (Head of Digital)
+#
+# Bewusst kurz: Angegeben ist nur, was ein Crawl nicht sehen kann.
+# Zielgruppe, Zahlungen, Accounts, Admin-Erreichbarkeit, Drittland,
+# KI-Einsatz, DSA-Rolle und Profiling leitet webaudit aus dem Crawl ab und
+# weist die Ableitung inklusive Beleg und Konfidenz im Anhang aus.
+# Abgeleitet ist nicht bestätigt: Blocker werden nur gegen bestätigte
+# Angaben vergeben, alles andere erscheint als „wird zum Blocker, sobald
+# bestätigt".
+
+# --- Unternehmensmerkmale: von außen grundsätzlich nicht feststellbar ---
+mitarbeiterzahl: 240
+jahresumsatz: 61
+nis2_status: yes
+kritis: no
+beschaeftigtendaten: yes
+art9_daten: no
+dpo: yes
+ki_rolle: betreiber
+
+# Offen gelassen: Ob der Empfehlungsalgorithmus Entscheidungen mit
+# erheblicher Beeinträchtigung trifft, ist juristisch noch nicht bewertet.
+ki_entscheidungen: unknown
+
+# --- Nachweise ---------------------------------------------------------
+# Am belastbarsten ist ein Pfad oder eine URL. Freitext zählt als
+# Selbstauskunft und wird im Report als solche gekennzeichnet.
+evidence:
+  ropa: "RoPA v4.2, Stand 2026-06-30, Freigabe DSB"
+  dpa: "AVV mit 14 von 17 Dienstleistern unterzeichnet (Stand 2026-08-01)"
+  loeschkonzept: "Löschkonzept 2026, Fristenmatrix je Datenart"
+  dsar_prozess: "Betroffenenrechte-Prozess, letzter Testlauf 2026-05-12"
+  incident_runbook: "IR-Runbook v3, Tabletop-Übung 2026-04-18"
+  backup_restore: "Restore-Test 2026-07-05, RTO 4 h eingehalten"
+  consent_log: "Borlabs Consent-Log, Export geprüft 2026-07-22"
+  vendor_assessment: "Vendor-Risikobewertung für 11 von 17 Dienstleistern"
+  # offen: dpia, lia, scc_tia, isms, pentest, sbom, ai_inventory,
+  # ai_classification, ai_redteam, ai_impact, bfsg_erklaerung, dsa_prozess
+
+# --- Formal akzeptierte Restrisiken ------------------------------------
+accepted_risks:
+  perf.img.format: "Bildpipeline wird mit dem Relaunch auf AVIF umgestellt. Freigabe: T. Ohlsen (CTO), befristet bis 2026-12-15."
+  cur.lib.deprecated.jquery-migrate: "jQuery Migrate bleibt bis zum Theme-Relaunch eingebunden, Ablösung ist im Sprint 2026-38 eingeplant. Freigabe: T. Ohlsen (CTO), befristet bis 2026-10-31."

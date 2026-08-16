@@ -372,13 +372,15 @@ def test_evidence_controls_respect_scope():
 
 
 def test_evidence_present_marks_evidenced():
+    """`true` ist eine Selbstauskunft, eine URL ein belegter Nachweis."""
     from webaudit.checks import evidence
     scope = Scope()
-    scope.evidence = {"ropa": True}
+    scope.evidence = {"ropa": True, "loeschkonzept": "https://intranet.test/lk"}
     findings = {f.id: f for f in evidence.run(_ctx(scope=scope))}
-    assert "evid.ropa.ok" in findings
-    assert findings["evid.ropa.ok"].status == "evidenced"
+    assert findings["evid.ropa.ok"].status == "declared"
     assert findings["evid.ropa.ok"].severity is Severity.OK
+    assert findings["evid.loeschkonzept.ok"].status == "evidenced"
+    assert findings["evid.loeschkonzept.ok"].severity is Severity.OK
 
 
 # ------------------------------------------------------------------ Recht
@@ -428,6 +430,37 @@ def test_dsa_gate_skipped_when_denied():
     scope.dsa_rolle = "no"
     ids = {f.id for f in scope_gates.run(_ctx("<html></html>", scope=scope))}
     assert not any(i.startswith("dsa.") for i in ids)
+
+
+def test_dsa_elements_present_is_reported_as_ok():
+    """Eine bejahte DSA-Rolle mit vorhandenen Einstiegspunkten darf nicht
+    einfach schweigen – sonst liest sich der Abschnitt wie ungeprüft."""
+    from webaudit.checks import scope_gates
+    scope = Scope()
+    scope.dsa_rolle = "yes"
+    scope.minderjaehrige = "no"
+    html = ("<html><body><a href='/melden'>Illegale Inhalte melden</a>"
+            "<a href='/kontaktstelle'>Kontaktstelle für Behörden</a>"
+            "</body></html>")
+    findings = {f.id: f for f in scope_gates.run(_ctx(html, scope=scope))}
+    assert findings["dsa.elements.ok"].severity is Severity.OK
+    assert "dsa.notice_action.missing" not in findings
+    assert "dsa.contact_point.missing" not in findings
+    # Die nicht von außen prüfbaren Pflichten bleiben sichtbar.
+    assert findings["dsa.transparency.manual"].severity is Severity.INFO
+    assert findings["dsa.transparency.manual"].automated is False
+
+
+def test_dsa_missing_elements_still_flagged():
+    from webaudit.checks import scope_gates
+    scope = Scope()
+    scope.dsa_rolle = "yes"
+    scope.minderjaehrige = "no"
+    findings = {f.id: f for f in scope_gates.run(_ctx("<html><body>Shop</body></html>",
+                                                      scope=scope))}
+    assert findings["dsa.notice_action.missing"].severity is Severity.HIGH
+    assert findings["dsa.contact_point.missing"].severity is Severity.MEDIUM
+    assert "dsa.elements.ok" not in findings
 
 
 def test_nis2_measures_required_when_in_scope():

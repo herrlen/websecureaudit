@@ -43,7 +43,8 @@ def render_email_html(result: ScanResult, summary: dict, plan: dict,
     verdict = gate.verdict if gate else "REVIEW_REQUIRED"
     farbe, hintergrund, kurz = VERDICT.get(verdict, VERDICT["REVIEW_REQUIRED"])
     counts = summary["counts"]
-    ziel = result.target.replace("https://", "").replace("http://", "").rstrip("/")
+    host = result.target.replace("https://", "").replace("http://", "").rstrip("/")
+    ziel = result.meta.get("site_name") or host
 
     top = sorted([f for f in result.issues], key=lambda f: -f.severity.weight)[:5]
 
@@ -101,7 +102,8 @@ Priorität. Gesamtnote {summary['overall']} von 100.
       <div style="font-size:21px;font-weight:700;color:#0b0b0b;margin-top:4px;">
         {_e(ziel)}</div>
       <div style="font-size:13px;color:#898781;margin-top:2px;">
-        {_e(result.started_at[:10])} · {result.meta.get('pages_scanned', 0)} Seiten geprüft</div>
+        {_e(host)} · {_e(result.started_at[:10])} ·
+        {result.meta.get('pages_scanned', 0)} Seiten geprüft</div>
     </td></tr>
 
     <tr><td style="padding:14px 28px 0;">
@@ -175,12 +177,13 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
                       claude: dict, report_url: str = "") -> str:
     gate = result.gate
     counts = summary["counts"]
-    ziel = result.target.replace("https://", "").replace("http://", "").rstrip("/")
+    host = result.target.replace("https://", "").replace("http://", "").rstrip("/")
+    ziel = result.meta.get("site_name") or host
     top = sorted(result.issues, key=lambda f: -f.severity.weight)[:5]
 
     zeilen = [
         f"GO-LIVE-AUDIT · {ziel}",
-        f"{result.started_at[:10]} · {result.meta.get('pages_scanned', 0)} Seiten geprüft",
+        f"{host} · {result.started_at[:10]} · {result.meta.get('pages_scanned', 0)} Seiten geprüft",
         "=" * 62,
         "",
         f"FREIGABEENTSCHEIDUNG: {gate.verdict if gate else 'REVIEW_REQUIRED'}",

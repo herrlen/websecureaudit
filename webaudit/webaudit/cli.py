@@ -10,7 +10,6 @@ from . import __version__
 from .config import Config
 from .models import Severity
 from .report import (PDFNichtVerfuegbar, html_zu_pdf, render_email_html,
-                     render_pdf,
                      render_email_text, render_html, render_markdown)
 from .roadmap import build as build_roadmap
 from .roadmap import to_dict as roadmap_to_dict
@@ -239,15 +238,11 @@ def cmd_scan(args) -> int:
         written.append(path)
 
     if args.pdf:
-        pfad = out_dir / "report.pdf"
         try:
-            written.append(html_zu_pdf(out_dir / "report.html", pfad))
-        except (PDFNichtVerfuegbar, FileNotFoundError):
-            # Ohne Browser: eigenes Satzlayout statt gar keiner Datei.
-            pfad.write_bytes(render_pdf(result, summary, plan, claude, __version__))
+            pfad = html_zu_pdf(out_dir / "report.html", out_dir / "report.pdf")
             written.append(pfad)
-            print(c("\n  PDF ohne Browser gesetzt – eigenes Layout, nicht "
-                    "die Druckansicht des HTML-Reports.", "medium"))
+        except (PDFNichtVerfuegbar, FileNotFoundError) as exc:
+            print(c(f"\n  PDF übersprungen: {exc}", "medium"))
 
     if args.email:
         html_mail = out_dir / "email.html"

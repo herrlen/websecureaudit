@@ -211,3 +211,43 @@ def third_party_domains(pages: list[Page]) -> dict[str, int]:
                 continue
             counts[domain] = counts.get(domain, 0) + 1
     return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
+
+
+SITE_NAME_PATTERNS = (
+    r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']{2,80})["\']',
+    r'<meta[^>]+content=["\']([^"\']{2,80})["\'][^>]+property=["\']og:site_name["\']',
+    r'"@type"\s*:\s*"(?:Organization|WebSite|Store|OnlineStore)"[^{}]*?'
+    r'"name"\s*:\s*"([^"]{2,80})"',
+)
+TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
+# Übliche Trennzeichen zwischen Seitentitel und Markenname
+TITEL_TRENNER = re.compile(r"\s+[–—|·»-]\s+")
+
+
+def site_name(pages: list[Page]) -> str | None:
+    """Name der Anwendung, wie die Seite selbst ihn nennt.
+
+    Zuerst die ausdrücklichen Angaben (og:site_name, schema.org), erst danach
+    der Seitentitel – dessen letzter Abschnitt ist meist der Markenname.
+    """
+    for page in pages:
+        html = page.html or ""
+        for pattern in SITE_NAME_PATTERNS:
+            treffer = re.search(pattern, html, re.I | re.S)
+            if treffer:
+                name = treffer.group(1).strip()
+                if name:
+                    return name
+    for page in pages:
+        match = TITLE_RE.search(page.html or "")
+        if not match:
+            continue
+        titel = re.sub(r"\s+", " ", match.group(1)).strip()
+        if not titel:
+            continue
+        teile = [t.strip() for t in TITEL_TRENNER.split(titel) if t.strip()]
+        # Der Markenname steht üblicherweise hinten und ist kurz.
+        if len(teile) > 1 and len(teile[-1]) <= 40:
+            return teile[-1]
+        return titel[:80]
+    return None

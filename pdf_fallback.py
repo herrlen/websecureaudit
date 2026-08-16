@@ -1,16 +1,19 @@
-"""PDF-Ausweichweg ohne Browser.
+"""PDF-Ausweichweg für dieses Hosting – bewusst außerhalb von webaudit.
 
-Der reguläre Weg ist `pdf.html_zu_pdf`: Chromium druckt den HTML-Report,
-damit sind HTML und PDF identisch. Auf geteiltem Hosting steht das nicht zur
-Verfügung – im Container von websecureaudit.de fehlen sowohl Chromium als
-auch dessen Systembibliotheken (libnss3, libgbm, libxkbcommon, libatk,
-libcups) und ebenso Cairo/Pango für WeasyPrint. Ohne diesen Ausweichweg
-könnte der Dienst gar kein PDF verschicken.
+webaudit erzeugt PDF über den Druckpfad des Browsers (`report.html_zu_pdf`),
+damit HTML und PDF dieselbe Vorlage teilen. Das ist die richtige Bauweise und
+bleibt unangetastet.
 
-Dieses Modul setzt den Bericht deshalb mit ReportLab direkt aus den
-Scan-Daten. Es ist ein zweites, eigenständiges Layout: Es folgt dem Aufbau
-des HTML-Reports, übernimmt aber dessen Gestaltung nicht. Änderungen am
-Design des HTML-Reports schlagen hier nicht durch.
+Nur: Im Container von websecureaudit.de gibt es keinen Browser. Chromium fehlt
+samt Systembibliotheken (libnss3, libgbm, libxkbcommon, libatk, libcups),
+Cairo/Pango für WeasyPrint ebenso, und auf geteiltem Hosting lässt sich das
+nicht nachinstallieren – geprüft, nicht vermutet. Ohne diesen Ausweg könnte
+der Dienst überhaupt kein PDF verschicken.
+
+Deshalb steht dieses zweite, eigenständige Layout hier bei der Landingpage
+und nicht im Werkzeug: Es ist eine Eigenheit dieses Hostings, keine
+Eigenschaft von webaudit. Es folgt dem Aufbau des HTML-Reports, übernimmt
+dessen Gestaltung aber nicht.
 """
 from __future__ import annotations
 
@@ -25,8 +28,8 @@ from reportlab.lib.units import mm
 from reportlab.platypus import (KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
-from ..models import Category, ScanResult, Severity
-from .html import _verdict_text
+from webaudit.models import Category, ScanResult, Severity
+from webaudit.report.html import _verdict_text
 
 SEVERITY_COLOR = {
     "blocker": "#7f1d1d",

@@ -65,14 +65,23 @@ def run(ctx: Context) -> list[Finding]:
         detail = ctx.scope.evidence_detail(key)
 
         if have:
+            zustand = ctx.scope.evidence_status(key)
+            selbstauskunft = zustand == "declared"
             out.append(Finding(
                 id=f"evid.{key}.ok", category=E, severity=Severity.OK,
-                title=f"Nachweis vorhanden: {item['titel']}",
+                title=(f"Nachweis erklärt: {item['titel']}" if selbstauskunft
+                       else f"Nachweis vorhanden: {item['titel']}"),
                 summary=f"Hinterlegt als: {detail}",
                 frameworks=list(item["frameworks"]),
-                effort_hours=(0, 0), automated=False, status="evidenced",
-                manual_check="Inhaltliche Prüfung auf Aktualität und "
-                             "Vollständigkeit bleibt Aufgabe der Fachfunktion."))
+                effort_hours=(0, 0), automated=False,
+                status="declared" if selbstauskunft else "evidenced",
+                manual_check=("Selbstauskunft ohne hinterlegtes Artefakt. Für die "
+                              "Rechenschaftspflicht das Dokument anfordern und "
+                              "unter `evidence." + key + "` als Pfad oder URL "
+                              "hinterlegen."
+                              if selbstauskunft else
+                              "Inhaltliche Prüfung auf Aktualität und "
+                              "Vollständigkeit bleibt Aufgabe der Fachfunktion.")))
             continue
 
         if not required:

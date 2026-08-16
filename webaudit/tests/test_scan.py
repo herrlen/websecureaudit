@@ -287,11 +287,22 @@ def test_evidence_controls_present(result):
 
 
 def test_scope_gates_are_conditional(result):
+    """Offen bleibt nur, was der Crawl nicht beantworten kann."""
     conditionals = {f.id for f in result.findings
                     if f.severity.key == "conditional"}
-    assert "dsa.scope.unknown" in conditionals
     assert "nis2.scope.unknown" in conditionals
     assert "a11y.bfsg.scope_unknown" in conditionals
+
+
+def test_inferred_scope_reaches_the_gates(result):
+    """Die Ableitung muss vor den scope-abhängigen Prüfungen greifen –
+    sonst fragt der Report nach etwas, das er längst gesehen hat."""
+    inferred = result.meta["scope"]["inferred"]
+    assert inferred["dsa_rolle"]["wert"] == "no"
+    assert {f.id for f in result.findings} & {"dsa.scope.unknown"} == set()
+    # Signalabhängige Ableitungen dürfen nicht vor den Prüfmodulen entstehen:
+    # der Mock-Server hat eine Anmeldefläche, sie muss erkannt werden.
+    assert inferred["accounts"]["wert"] == "yes"
 
 
 def test_manual_checks_are_declared(result):

@@ -79,6 +79,42 @@ def _dsa(ctx: Context) -> list[Finding]:
     # Ab hier: DSA-Rolle bejaht
     contact = bool(re.search(r"(meldung|melden|report|beschwerde|missbrauch|"
                              r"illegale\s+inhalte|notice)", html, re.I))
+    kontaktstelle = bool(re.search(
+        r"(kontaktstelle|point of contact|behördliche\s+anfragen)", html, re.I))
+    if contact and kontaktstelle:
+        out.append(Finding(
+            id="dsa.elements.ok", category=DSA, severity=Severity.OK,
+            title="Meldeweg und Kontaktstelle sind auf der Seite auffindbar",
+            summary="Beide nach Art. 11 und Art. 16 DSA verlangten Einstiegs"
+                    "punkte sind im Seiteninhalt erkennbar. Geprüft ist damit "
+                    "die Auffindbarkeit, nicht die Qualität des dahinter "
+                    "liegenden Verfahrens.",
+            evidence=[f"Plattform-Signal: {s}" for s in signals] +
+                     ["Meldeweg im Seiteninhalt verlinkt",
+                      "Kontaktstelle im Seiteninhalt benannt"],
+            effort_hours=(0, 0), automated=True, confidence=0.7,
+            manual_check="Verfahren dahinter prüfen: Eingangsbestätigung, "
+                         "Bearbeitungsfrist, begründete Entscheidung nach "
+                         "Art. 17 DSA und Beschwerdemanagement nach Art. 20."))
+
+    # Pflichten, die sich einer Außenprüfung entziehen – sie werden ausgewiesen,
+    # statt sie durch Schweigen als erfüllt erscheinen zu lassen.
+    out.append(Finding(
+        id="dsa.transparency.manual", category=DSA, severity=Severity.INFO,
+        title="DSA-Transparenzpflichten sind nur intern prüfbar",
+        summary="Art. 14 verlangt verständliche AGB-Angaben zu Moderation und "
+                "eingesetzten algorithmischen Verfahren, Art. 15 einen jährlichen "
+                "Transparenzbericht, Art. 17 eine Begründung bei jeder "
+                "Inhaltsbeschränkung. Ob diese Pflichten erfüllt sind, lässt "
+                "sich von außen nicht feststellen.",
+        recommendation="AGB-Abschnitt zur Moderation, Transparenzbericht und "
+                       "Begründungsvorlagen bereitstellen und im Scope-File "
+                       "unter `evidence.dsa_prozess` verlinken.",
+        effort_hours=(4.0, 16.0), tags=["pm"], automated=False,
+        evidence_required=["dsa_prozess"], scope_dependent=True,
+        manual_check="Letzten Transparenzbericht und die AGB-Fassung "
+                     "vorlegen lassen; Veröffentlichungsdatum prüfen."))
+
     if not contact:
         out.append(Finding(
             id="dsa.notice_action.missing", category=DSA, severity=Severity.HIGH,
@@ -99,8 +135,7 @@ def _dsa(ctx: Context) -> list[Finding]:
                        "Eingangsbestätigung, Bearbeitungsworkflow, Begründung der "
                        "Entscheidung, Beschwerdemöglichkeit."))
 
-    if not re.search(r"(kontaktstelle|point of contact|behördliche\s+anfragen)",
-                     html, re.I):
+    if not kontaktstelle:
         out.append(Finding(
             id="dsa.contact_point.missing", category=DSA, severity=Severity.MEDIUM,
             title="Keine benannte Kontaktstelle für Behörden und Nutzer",

@@ -19,7 +19,12 @@ from .scope import Scope
 
 Reporter = Callable[[str], None]
 
-CHECKS: list[tuple[str, object]] = [
+# Der Scan läuft in zwei Phasen. Erst wird beobachtet – dabei entstehen die
+# Signale, aus denen sich Scope-Angaben ableiten lassen (erkannte Logins,
+# KI-Dienste, Consent-Tool, Impressumstext, Drittanbieter). Danach wird
+# abgeleitet. Erst dann laufen die Prüfungen, deren Ergebnis vom Scope
+# abhängt – sonst käme die Ableitung zu spät, um noch zu wirken.
+BEOBACHTUNG: list[tuple[str, object]] = [
     ("Sicherheits-Header, Cookies, Formulare", security_headers),
     ("TLS/Zertifikat", tls),
     ("Öffentlich erreichbare Pfade", exposure),
@@ -30,13 +35,19 @@ CHECKS: list[tuple[str, object]] = [
     ("Performance", performance),
     ("Barrierefreiheit", accessibility),
     ("Consent und § 25 TDDDG", consent),
-    ("Datenschutz-Indikatoren", privacy),
     ("Pflichtangaben und Informationspflichten", legal),
-    ("Scope-Gates: DSA, NIS2, BFSG", scope_gates),
     ("KI: AI Act und KI-Sicherheit", ai_systems),
     ("Backend (authentifiziert)", backend),
+]
+
+# Diese Prüfungen lesen den Scope und erzeugen selbst keine Signale.
+BEWERTUNG: list[tuple[str, object]] = [
+    ("Datenschutz-Indikatoren", privacy),
+    ("Scope-Gates: DSA, NIS2, BFSG", scope_gates),
     ("Dokumentarische Nachweise", evidence),
 ]
+
+CHECKS: list[tuple[str, object]] = BEOBACHTUNG + BEWERTUNG
 
 
 def scan(target: str, config: Config | None = None,
@@ -100,24 +111,36 @@ def scan(target: str, config: Config | None = None,
         result.meta["auth"] = {"mode": state.mode, "ok": state.ok,
                                "detail": state.detail}
 
-    # 5) Prüfungen
-    for label, module in CHECKS:
-        say(f"Prüfe: {label} …")
-        try:
-            findings = module.run(ctx)
-        except Exception as exc:  # pragma: no cover
-            result.errors.append(f"{label}: {exc}")
-            continue
-        for finding in findings:
-            if finding.id in config.ignore:
+    def pruefe(liste: Iterable[tuple[str, object]]) -> None:
+        for label, module in liste:
+            say(f"Prüfe: {label} …")
+            try:
+                findings = module.run(ctx)
+            except Exception as exc:  # pragma: no cover
+                result.errors.append(f"{label}: {exc}")
                 continue
-            result.add(finding)
+            for finding in findings:
+                if finding.id in config.ignore:
+                    continue
+                result.add(finding)
 
-    # 6) Scope aus dem Crawl ergänzen – erspart die meisten Rückfragen
-    ableitungen = infer_mod.infer(ctx, scope)
+    # 5a) Was sich allein aus dem Seiteninhalt ergibt, gilt schon für die
+    #     erste Phase – etwa Zielgruppe, Zahlungen oder Zielmärkte.
+    ableitungen = infer_mod.infer(ctx, scope, nur_seiteninhalt=True)
+
+    # 5b) Beobachtende Prüfungen
+    pruefe(BEOBACHTUNG)
+
+    # 6) Zweiter Durchgang: Jetzt liegen Login-Pfade, erkannte KI-Dienste,
+    #    das Consent-Tool und der Impressumstext vor. `infer` überschreibt
+    #    nie eine bereits vorhandene Antwort, ergänzt also nur.
+    ableitungen += infer_mod.infer(ctx, scope)
     if ableitungen:
         say(f"{len(ableitungen)} Scope-Angaben aus dem Crawl abgeleitet")
         result.meta["inferred_scope"] = [a.to_dict() for a in ableitungen]
+
+    # 6b) Scope-abhängige Prüfungen – sie sehen die Ableitungen
+    pruefe(BEWERTUNG)
 
     # 7) Go-Live-Bewertung: Normbezüge, Blocker-Status, Risikoakzeptanz
     golive.annotate(result, scope)
@@ -128,6 +151,7 @@ def scan(target: str, config: Config | None = None,
     say(f"Go-Live-Bewertung: {gate.verdict} – {gate.label}")
 
     result.meta.update({
+        "site_name": fingerprint.site_name(pages),
         "pages_scanned": len(pages),
         "requests": client.request_count,
         "sitemap_entries": len(ctx.extra["sitemap_urls"]),

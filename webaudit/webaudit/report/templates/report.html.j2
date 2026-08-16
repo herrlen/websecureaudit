@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
-<title>Go-Live-Audit – {{ result.target }}</title>
+<title>Go-Live-Audit – {{ result.meta.site_name or result.target }}</title>
 <style>
 {{ tokens_css }}
 {{ report_css }}
@@ -37,7 +37,8 @@
 <div class="wrap">
 
 <header class="doc">
-  <h1>Go-Live-Audit</h1>
+  <div class="eyebrow">Go-Live-Audit · Prüfbericht</div>
+  <h1>{{ result.meta.site_name or result.target }}</h1>
   <div class="meta-row">
     <span><b>{{ result.target }}</b></span>
     <span>{{ result.started_at[:10] }}, {{ result.started_at[11:16] }} Uhr</span>
@@ -174,7 +175,8 @@
 <div class="callout note">
 <b>Wie dieser Report zu lesen ist.</b> Jeder Befund führt getrennt aus, wie sicher
 die <i>Beobachtung</i> ist und wie schwer er wiegt. <b>OBSERVED</b> heißt technisch
-reproduzierbar gemessen, <b>EVIDENCED</b> zusätzlich durch ein Dokument belegt,
+reproduzierbar gemessen, <b>DECLARED</b> vom Betreiber erklärt, aber ohne
+hinterlegtes Artefakt, <b>EVIDENCED</b> durch ein hinterlegtes Dokument belegt,
 <b>VERIFIED</b> automatisiert geprüft und manuell bestätigt. Ein Scanner sieht,
 dass ein Request vor der Einwilligung erfolgt – ob er im Einzelfall erforderlich
 war, entscheidet ein Mensch.
@@ -207,14 +209,16 @@ war, entscheidet ein Mensch.
         <div class="callout"><b>Manuell zu prüfen:</b> {{ f.manual_check|md }}</div>
         {% endif %}
         <div class="tagrow">
-          {% if f.claude_fixable %}<span class="tag auto">automatisierbar</span>{% endif %}
-          {% if not f.automated %}<span class="tag manual">nur manuell prüfbar</span>{% endif %}
+          {% if f.claude_fixable %}<span class="tag auto">Behebung automatisierbar</span>{% endif %}
+          {% if not f.automated %}<span class="tag manual">Prüfung nur manuell</span>{% endif %}
           {% for fw in f.frameworks %}<span class="tag">{{ fw }}</span>{% endfor %}
         </div>
         <p class="metaline">
           <span>Aufwand {{ f.effort_hours[0] }}–{{ f.effort_hours[1] }} h</span>
-          <span>Status {{ f.status|upper }}</span>
+          <span>{{ status_label.get(f.status, f.status|upper) }}</span>
+          {% if f.automated %}
           <span>Beobachtungssicherheit {{ (f.confidence * 100)|round|int }} %</span>
+          {% endif %}
           <span class="mono">{{ f.id }}</span>
           {% if f.url %}<span><a href="{{ f.url }}">{{ f.url }}</a></span>{% endif %}
         </p>

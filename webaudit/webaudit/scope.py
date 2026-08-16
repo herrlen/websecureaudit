@@ -22,6 +22,20 @@ YES = "yes"
 NO = "no"
 TRISTATE = (YES, NO, UNKNOWN)
 
+# Dateiendungen, bei denen eine Angabe als Pfad gemeint ist. Ohne diese
+# Unterscheidung würde eine beschreibende Antwort („RoPA v4.2, Stand …")
+# als fehlende Datei gewertet.
+DOKUMENT_ENDUNGEN = (".pdf", ".md", ".doc", ".docx", ".odt", ".txt", ".rtf",
+                     ".xls", ".xlsx", ".csv", ".zip", ".json", ".yml", ".yaml")
+
+
+def _ist_pfadangabe(text: str) -> bool:
+    """Ist die Angabe als Dateipfad gemeint – und nicht als Beschreibung?"""
+    if " " in text or "," in text:
+        return False
+    return (text.startswith(("/", "./", "../", "~/"))
+            or text.lower().endswith(DOKUMENT_ENDUNGEN))
+
 
 @dataclass
 class ScopeQuestion:
@@ -237,28 +251,50 @@ class Scope:
     def answered_ratio(self) -> float:
         return 1 - len(self.unknown_keys()) / len(QUESTIONS)
 
-    def has_evidence(self, key: str) -> bool:
+    def evidence_status(self, key: str) -> str:
+        """Wie belastbar ist der hinterlegte Nachweis?
+
+        ``missing``   nichts angegeben oder ausdrücklich verneint
+        ``broken``    Pfad angegeben, Datei aber nicht auffindbar
+        ``file``      Datei liegt vor
+        ``linked``    URL hinterlegt
+        ``declared``  Freitext oder true: Selbstauskunft ohne Artefakt
+        """
         value = self.evidence.get(key)
-        if value in (None, False, "", "nicht_vorhanden", "no", "nein"):
-            return False
-        if value in (True, "vorhanden", "yes", "ja"):
-            return True
-        # Pfadangabe: nur zählen, wenn die Datei wirklich existiert
-        candidate = Path(str(value))
-        if str(value).startswith(("http://", "https://")):
-            return True
-        return candidate.exists()
+        if value is None or value is False:
+            return "missing"
+        text = str(value).strip()
+        if text.lower() in ("", "no", "nein", "false", "nicht_vorhanden", "offen",
+                            "fehlt"):
+            return "missing"
+        if text.lower().startswith(("http://", "https://")):
+            return "linked"
+        if value is True or text.lower() in ("yes", "ja", "true", "vorhanden"):
+            return "declared"
+        if _ist_pfadangabe(text):
+            return "file" if Path(text).exists() else "broken"
+        # Freitext („RoPA v4.2, Stand 2026-06-30") ist eine Selbstauskunft.
+        # Sie zählt als Nachweis, wird aber als solche ausgewiesen.
+        return "declared"
+
+    def has_evidence(self, key: str) -> bool:
+        return self.evidence_status(key) in ("file", "linked", "declared")
 
     def evidence_detail(self, key: str) -> str:
+        status = self.evidence_status(key)
         value = self.evidence.get(key)
-        if value is None:
-            return "nicht angegeben"
-        if isinstance(value, bool):
-            return "als vorhanden erklärt" if value else "als fehlend erklärt"
-        path = Path(str(value))
-        if str(value).startswith(("http://", "https://")):
-            return f"verlinkt: {value}"
-        return f"{value} ({'gefunden' if path.exists() else 'DATEI FEHLT'})"
+        text = "" if value is None else str(value).strip()
+        if status == "missing":
+            return "nicht angegeben" if value is None else "als fehlend erklärt"
+        if status == "linked":
+            return f"verlinkt: {text}"
+        if status == "file":
+            return f"{text} (Datei gefunden)"
+        if status == "broken":
+            return f"{text} (DATEI FEHLT)"
+        if value is True or text.lower() in ("yes", "ja", "true", "vorhanden"):
+            return "als vorhanden erklärt (Selbstauskunft, kein Artefakt hinterlegt)"
+        return f"{text} (Selbstauskunft, kein Artefakt hinterlegt)"
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -414,8 +450,9 @@ def template_yaml() -> str:
         lines.append("")
     lines += [
         "# ------------------------------------------------------------------",
-        "# Nachweise. Entweder ein Pfad zur Datei, eine URL, true/false",
-        "# oder 'vorhanden' / 'nicht_vorhanden'.",
+        "# Nachweise. Am belastbarsten ist ein Pfad zur Datei oder eine URL.",
+        "# Freitext oder true zaehlt als Selbstauskunft und wird im Report als",
+        "# solche ausgewiesen. 'nicht_vorhanden' / false bedeutet: fehlt.",
         "evidence:",
     ]
     for key, item in EVIDENCE_ITEMS.items():

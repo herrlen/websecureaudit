@@ -24,6 +24,15 @@ SEVERITY_GLYPH = {
     "blocker": "⛔", "critical": "!", "high": "▲", "medium": "◆",
     "low": "•", "conditional": "?", "info": "i", "ok": "✓",
 }
+# Nachweisstufen. „observed" heißt technisch beobachtet, „declared" eine
+# Selbstauskunft ohne Artefakt, „evidenced" ein hinterlegtes Dokument,
+# „verified" zusätzlich manuell bestätigt.
+STATUS_LABEL = {
+    "observed": "OBSERVED · technisch beobachtet",
+    "declared": "DECLARED · Selbstauskunft",
+    "evidenced": "EVIDENCED · Dokument hinterlegt",
+    "verified": "VERIFIED · manuell bestätigt",
+}
 VERDICT_STYLE = {
     "PASS": ("#0ca30c", "#e7f6e7", "✓"),
     "REVIEW_REQUIRED": ("#fab219", "#fdf3dd", "?"),
@@ -123,7 +132,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         by_category=by_category, stack=result.stack, version=version,
         verdict_text=_verdict_text(result, summary), gate=result.gate,
         verdict_color=v_color, verdict_bg=v_bg, verdict_mark=v_mark,
-        severity_glyph=SEVERITY_GLYPH,
+        severity_glyph=SEVERITY_GLYPH, status_label=STATUS_LABEL,
         severity_label={s.key: s.label_de for s in Severity},
         severity_legend=legend,
         scope=scope_data, scope_questions=QUESTIONS,

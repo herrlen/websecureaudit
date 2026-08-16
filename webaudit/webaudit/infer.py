@@ -346,9 +346,25 @@ REGELN = [_zielgruppe, _zahlungsdaten, _accounts, _admin_erreichbar, _dsa_rolle,
           _zielmaerkte, _hosting_land, _branche, _datenarten]
 
 
-def infer(ctx, scope: Scope) -> list[Ableitung]:
+# Diese Ableitungen brauchen Signale, die erst die Prüfmodule erzeugen
+# (gefundene Anmeldeflächen, erkannte KI-Dienste, Impressumstext, Consent-Tool).
+# Vor deren Lauf würden sie aus dem Fehlen der Signale ein „nein" ableiten –
+# und weil eine einmal gesetzte Antwort nicht mehr überschrieben wird, bliebe
+# dieses falsche Nein stehen.
+SIGNALABHAENGIG = {
+    "accounts", "admin_zugang_oeffentlich", "ki_einsatz", "ki_provider",
+    "ki_rolle", "ki_agenten", "ki_entscheidungen", "betreiber_land", "datenarten",
+}
+
+
+def infer(ctx, scope: Scope, nur_seiteninhalt: bool = False) -> list[Ableitung]:
     """Füllt offene Scope-Fragen aus dem Crawl. Bereits beantwortete Fragen
-    werden nie überschrieben."""
+    werden nie überschrieben.
+
+    ``nur_seiteninhalt`` beschränkt den Lauf auf Regeln, die allein aus dem
+    ausgelieferten HTML entscheiden können – für den Durchgang vor den
+    Prüfmodulen.
+    """
     abgeleitet: list[Ableitung] = []
     for regel in REGELN:
         try:
@@ -356,6 +372,8 @@ def infer(ctx, scope: Scope) -> list[Ableitung]:
         except Exception:
             continue
         if not ergebnis or ergebnis.confidence < 0.5 or not scope.is_unknown(ergebnis.key):
+            continue
+        if nur_seiteninhalt and ergebnis.key in SIGNALABHAENGIG:
             continue
         setattr(scope, ergebnis.key, ergebnis.wert)
         scope.inferred[ergebnis.key] = ergebnis.to_dict()

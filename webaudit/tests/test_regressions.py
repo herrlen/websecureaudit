@@ -245,3 +245,137 @@ def test_report_css_is_not_html_escaped(tmp_path):
     assert ':root[data-theme="dark"]' in kopf
     assert '"Segoe UI"' in kopf
     assert "&amp;" not in kopf
+
+
+# 10 – beschreibende Nachweis-Angaben dürfen nicht als fehlende Datei gelten
+def test_evidence_freitext_zaehlt_als_selbstauskunft(tmp_path):
+    from webaudit.scope import Scope
+    datei = tmp_path / "ropa.pdf"
+    datei.write_text("x", encoding="utf-8")
+    scope = Scope()
+    scope.evidence = {
+        "ropa": "RoPA v4.2, Stand 2026-06-30, Freigabe DSB",
+        "dpa": str(datei),
+        "lia": "https://intranet.test/lia",
+        "isms": "./fehlt/isms.pdf",
+        "sbom": "nicht_vorhanden",
+        "pentest": True,
+    }
+    assert scope.evidence_status("ropa") == "declared"
+    assert scope.evidence_status("dpa") == "file"
+    assert scope.evidence_status("lia") == "linked"
+    assert scope.evidence_status("isms") == "broken"
+    assert scope.evidence_status("sbom") == "missing"
+    assert scope.evidence_status("pentest") == "declared"
+
+    assert scope.has_evidence("ropa") and scope.has_evidence("dpa")
+    assert scope.has_evidence("lia") and scope.has_evidence("pentest")
+    assert not scope.has_evidence("isms")      # Pfad zeigt ins Leere
+    assert not scope.has_evidence("sbom")
+    assert not scope.has_evidence("dsar_prozess")   # gar nicht angegeben
+
+    assert "Selbstauskunft" in scope.evidence_detail("ropa")
+    assert "DATEI FEHLT" in scope.evidence_detail("isms")
+
+
+def test_selbstauskunft_wird_im_befund_ausgewiesen():
+    from webaudit.checks import evidence as evidence_check
+    from webaudit.scope import Scope
+    ctx = _ctx("<html></html>")
+    ctx.scope = Scope()
+    ctx.scope.evidence = {"ropa": "RoPA v4.2, Stand 2026-06-30"}
+    findings = {f.id: f for f in evidence_check.run(ctx)}
+    ok = findings["evid.ropa.ok"]
+    assert ok.severity is Severity.OK
+    assert ok.status == "declared"
+    assert "Artefakt" in ok.manual_check
+    assert "evid.ropa" not in findings          # nicht zusätzlich als fehlend
+
+
+# 11 – der Report braucht einen Betreff, nicht nur eine URL
+@pytest.mark.parametrize("html,erwartet", [
+    ('<meta property="og:site_name" content="Alsterwerk Marktplatz">',
+     "Alsterwerk Marktplatz"),
+    ('<title>Damenmode kaufen – Nordwerk</title>', "Nordwerk"),
+    ('<title>Nordwerk</title>', "Nordwerk"),
+    ('<script type="application/ld+json">{"@type":"Organization",'
+     '"name":"Werk GmbH"}</script>', "Werk GmbH"),
+    ('<html><body>ohne alles</body></html>', None),
+])
+def test_site_name_detection(html, erwartet):
+    from webaudit import fingerprint
+    assert fingerprint.site_name([_page(html)]) == erwartet
+
+
+def test_site_name_prefers_explicit_over_title():
+    from webaudit import fingerprint
+    seiten = [_page("<title>Startseite – Marke A</title>"),
+              _page('<meta property="og:site_name" content="Marke B">')]
+    assert fingerprint.site_name(seiten) == "Marke B"
+
+
+# 12 – Ableitungen aus dem Crawl müssen vor den scope-abhängigen Prüfungen
+#      entstehen, dürfen aber nicht aus fehlenden Signalen ein „nein" machen
+def test_infer_phase_skips_signal_dependent_rules():
+    from webaudit import infer as infer_mod
+    from webaudit.scope import Scope
+
+    ctx = _ctx("<html><body><a href='/warenkorb'>Warenkorb</a>"
+               "<a href='/kasse'>Zur Kasse</a></body></html>")
+    scope = Scope()
+    frueh = infer_mod.infer(ctx, scope, nur_seiteninhalt=True)
+    keys = {a.key for a in frueh}
+    assert "zahlungsdaten" in keys                    # rein aus dem HTML
+    assert not keys & infer_mod.SIGNALABHAENGIG       # braucht Prüfmodule
+    assert scope.is_unknown("accounts")
+
+    # zweiter Durchgang, jetzt mit den Signalen der Prüfmodule
+    ctx.extra["login_urls"] = ["https://example.test/wp-login.php"]
+    spaet = infer_mod.infer(ctx, scope)
+    assert scope.accounts == "yes"
+    assert {a.key for a in spaet} & {"accounts"}
+    # bereits Abgeleitetes wird nicht doppelt gezählt
+    assert "zahlungsdaten" not in {a.key for a in spaet}
+
+
+def test_infer_never_overwrites_a_human_answer():
+    from webaudit import infer as infer_mod
+    from webaudit.scope import Scope
+    ctx = _ctx("<html><body>Warenkorb Kasse</body></html>")
+    scope = Scope()
+    scope.zahlungsdaten = "no"          # ausdrückliche Angabe
+    infer_mod.infer(ctx, scope)
+    assert scope.zahlungsdaten == "no"
+    assert "zahlungsdaten" not in scope.inferred
+
+
+# 13 – E-Mail und Report nennen die Anwendung, nicht nur den Host
+def test_email_uses_site_name(tmp_path):
+    from webaudit import claudeplan, golive
+    from webaudit.report import render_email_html, render_email_text
+    from webaudit.roadmap import build as build_roadmap
+    from webaudit.scope import Scope
+
+    result = ScanResult(target="https://127.0.0.1:8444/",
+                        started_at="2026-08-16T09:00:00",
+                        finished_at="2026-08-16T09:00:10")
+    result.meta.update({"pages_scanned": 3, "requests": 9, "intel_notes": [],
+                        "site_name": "Alsterwerk Handels GmbH"})
+    result.add(Finding(id="sec.hsts", title="HSTS fehlt",
+                       category=Category.SECURITY, severity=Severity.HIGH,
+                       effort_hours=(1, 2)))
+    scope = Scope()
+    golive.annotate(result, scope)
+    result.gate = golive.evaluate(result, scope)
+    summary = summarize(result)
+    plan = build_roadmap(result, Config().rates)
+    info = claudeplan.generate(result, plan, tmp_path)
+
+    html = render_email_html(result, summary, plan, info)
+    text = render_email_text(result, summary, plan, info)
+    for ausgabe in (html, text):
+        assert "Alsterwerk Handels GmbH" in ausgabe
+        assert "127.0.0.1:8444" in ausgabe      # Host bleibt sichtbar
+
+    result.meta["site_name"] = None             # ohne erkannten Namen
+    assert "127.0.0.1:8444" in render_email_text(result, summary, plan, info)
