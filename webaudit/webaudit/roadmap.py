@@ -15,9 +15,9 @@ from .models import Category, Finding, ScanResult, Severity
 PHASES = [
     {
         "key": "gate",
-        "name": "Phase G – Go-Live-Freigabe",
-        "window": "sofort, vor dem Produktivgang",
-        "goal": "Alles, was die Produktionsfreigabe verhindert: Blocker "
+        "name": "Phase G – Freigabe & Pflichten",
+        "window": "sofort",
+        "goal": "Alles, was die Freigabe verhindert: Blocker "
                 "schließen und offene Scope-/Nachweisfragen klären.",
     },
     {

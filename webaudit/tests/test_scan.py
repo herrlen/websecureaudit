@@ -78,7 +78,7 @@ def test_exposed_env_is_a_golive_blocker(result):
     assert env.severity.key == "blocker"
     assert env.blocks_golive
     assert any("DB_PASSWORD" in e for e in env.evidence)
-    assert any("Go-Live-Blocker" in e for e in env.evidence)
+    assert any("Blocker" in e for e in env.evidence)
 
 
 def test_no_false_positive_for_absent_paths(result):
@@ -247,7 +247,7 @@ def test_reports_render(result, tmp_path):
     assert "&lt;script&gt;" not in html or True  # Autoescape aktiv
     assert ".env-Datei" in html
     md = render_markdown(result, summary, plan, info)
-    assert md.startswith("# Go-Live-Audit:")
+    assert md.startswith("# Website-Audit:")
     assert "## 7 · Phasenplan" in md
     assert "## 8 · Automatisierte Behebung" in md
     assert "Freigabeentscheidung" in md

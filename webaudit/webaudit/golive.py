@@ -1,6 +1,6 @@
-"""Go-Live-Gate: aus Befunden, Scope und Nachweisen eine Freigabeentscheidung.
+"""Freigabe-Gate: aus Befunden, Scope und Nachweisen eine Freigabeentscheidung.
 
-    GO-LIVE = PASS
+    FREIGEGEBEN = PASS
       nur wenn
         keine BLOCKER offen
         UND alle Pflicht-Scope-Fragen beantwortet
@@ -21,9 +21,9 @@ REVIEW = "REVIEW_REQUIRED"
 BLOCKED = "BLOCKED"
 
 VERDICT_LABEL = {
-    PASS: "Go-Live freigegeben",
-    REVIEW: "Go-Live nur nach manueller Freigabe",
-    BLOCKED: "Go-Live blockiert",
+    PASS: "Freigegeben",
+    REVIEW: "Freigabe nur nach manueller Prüfung",
+    BLOCKED: "Freigabe blockiert",
 }
 VERDICT_COLOR = {PASS: "#16a34a", REVIEW: "#ca8a04", BLOCKED: "#dc2626"}
 
@@ -96,7 +96,7 @@ def annotate(result: ScanResult, scope: Scope) -> None:
             finding.blocks_golive = True
             finding.severity = Severity.BLOCKER
             if reason not in finding.evidence:
-                finding.evidence.insert(0, f"Go-Live-Blocker: {reason}")
+                finding.evidence.insert(0, f"Blocker: {reason}")
             continue
 
         # Regel würde greifen, aber Beobachtung oder Scope-Angabe sind noch
@@ -105,10 +105,10 @@ def annotate(result: ScanResult, scope: Scope) -> None:
         if not latent:
             continue
         if finding.confidence < MIN_BLOCKER_CONFIDENCE:
-            hint = (f"Wird zum Go-Live-Blocker, sobald die Beobachtung bestätigt "
+            hint = (f"Wird zum Blocker, sobald die Beobachtung bestätigt "
                     f"ist (aktuell nur {finding.confidence:.0%} Sicherheit): {latent}")
         else:
-            hint = (f"Wird zum Go-Live-Blocker, sobald die aus dem Crawl "
+            hint = (f"Wird zum Blocker, sobald die aus dem Crawl "
                     f"abgeleitete Scope-Angabe bestätigt ist: {latent}")
         if hint not in finding.manual_check:
             finding.manual_check = (finding.manual_check + " " + hint).strip()
@@ -142,7 +142,7 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
     if gate.blockers:
         gate.verdict = BLOCKED
         gate.reasons.append(
-            f"{len(gate.blockers)} Go-Live-Blocker offen: "
+            f"{len(gate.blockers)} Blocker offen: "
             + ", ".join(f.title for f in gate.blockers[:5])
             + (" …" if len(gate.blockers) > 5 else ""))
         return gate

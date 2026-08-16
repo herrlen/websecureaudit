@@ -75,7 +75,7 @@ def _verdict_text(result: ScanResult, summary: dict) -> str:
     teile = [f"Geprüft wurde eine **{platform}**-Anwendung auf "
              f"{result.meta.get('pages_scanned', 0)} Seiten."]
     if c["blocker"]:
-        teile.append(f"**{c['blocker']} Befunde blockieren die Produktionsfreigabe** "
+        teile.append(f"**{c['blocker']} Befunde blockieren die Freigabe** "
                      f"und stehen in Phase G des Maßnahmenplans.")
     elif c["critical"]:
         teile.append(f"**{c['critical']} kritische Befunde** erfordern sofortiges Handeln.")

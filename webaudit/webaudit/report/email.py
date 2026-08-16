@@ -81,7 +81,7 @@ def render_email_html(result: ScanResult, summary: dict, plan: dict,
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="x-apple-disable-message-reformatting">
-<title>Go-Live-Audit {_e(ziel)}</title>
+<title>Website-Audit {_e(ziel)}</title>
 </head>
 <body style="margin:0;padding:0;background:#f4f4f1;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">
@@ -98,7 +98,7 @@ Priorität. Gesamtnote {summary['overall']} von 100.
 
     <tr><td style="padding:26px 28px 6px;">
       <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;
-                  color:#898781;font-weight:600;">Go-Live-Audit</div>
+                  color:#898781;font-weight:600;">Website-Audit</div>
       <div style="font-size:21px;font-weight:700;color:#0b0b0b;margin-top:4px;">
         {_e(ziel)}</div>
       <div style="font-size:13px;color:#898781;margin-top:2px;">
@@ -125,7 +125,7 @@ Priorität. Gesamtnote {summary['overall']} von 100.
     <tr><td style="padding:22px 28px 4px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         {zeile("Gesamtnote", f"{summary['overall']} / 100 &nbsp;· Note {summary['grade']}")}
-        {zeile("Go-Live-Blocker", str(counts['blocker']),
+        {zeile("Blocker", str(counts['blocker']),
                SEV_COLOR['blocker'] if counts['blocker'] else '#0ca30c')}
         {zeile("Hohe Priorität", str(counts['high']), SEV_COLOR['high'])}
         {zeile("Mittel / Niedrig", f"{counts['medium']} / {counts['low']}")}
@@ -182,7 +182,7 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
     top = sorted(result.issues, key=lambda f: -f.severity.weight)[:5]
 
     zeilen = [
-        f"GO-LIVE-AUDIT · {ziel}",
+        f"WEBSITE-AUDIT · {ziel}",
         f"{host} · {result.started_at[:10]} · {result.meta.get('pages_scanned', 0)} Seiten geprüft",
         "=" * 62,
         "",
@@ -195,7 +195,7 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
         zeilen.append("")
     zeilen += [
         f"Gesamtnote          {summary['overall']}/100 (Note {summary['grade']})",
-        f"Go-Live-Blocker     {counts['blocker']}",
+        f"Blocker     {counts['blocker']}",
         f"Hohe Priorität      {counts['high']}",
         f"Mittel / Niedrig    {counts['medium']} / {counts['low']}",
         f"Offene Rückfragen   {len(gate.open_scope) if gate else 0}",

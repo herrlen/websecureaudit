@@ -1,4 +1,4 @@
-"""Scope-Modell für das Go-Live-Audit.
+"""Scope-Modell für das Website-Audit.
 
 Rechtsfolgen hängen von Merkmalen ab, die eine Website von außen nicht
 preisgibt: Unternehmensgröße, Rolle, Datenarten, Zielgruppe, NIS2-Status.
@@ -228,7 +228,7 @@ class Scope:
         """Sicht ohne die aus dem Crawl abgeleiteten Werte.
 
         Für Blocker-Entscheidungen: eine Annahme aus dem Crawl darf eine
-        Produktionsfreigabe nicht verhindern, eine Aussage des
+        Freigabe nicht verhindern, eine Aussage des
         Verantwortlichen schon.
         """
         import copy
@@ -370,7 +370,7 @@ EVIDENCE_ITEMS: dict[str, dict[str, Any]] = {
     "pentest": {
         "titel": "Penetrationstest oder Sicherheitsprüfung",
         "frameworks": ["GDPR-Art-32-1-d", "NIS2-§30-BSIG"],
-        "wann": "vor Go-Live bei relevanter Datenverarbeitung",
+        "wann": "vor der Verarbeitung bei relevanter Datenverarbeitung",
         "severity": "medium",
     },
     "sbom": {
@@ -433,7 +433,7 @@ EVIDENCE_ITEMS: dict[str, dict[str, Any]] = {
 def template_yaml() -> str:
     """Erzeugt einen kommentierten Fragebogen zum Ausfüllen."""
     lines = [
-        "# webaudit – Scope-Fragebogen für das Go-Live-Audit",
+        "# webaudit – Scope-Fragebogen für das Website-Audit",
         "#",
         "# Jede Frage ist mit 'yes', 'no' oder einem konkreten Wert zu beantworten.",
         "# 'unknown' bedeutet: das Audit kann keine Freigabe erteilen, sondern",
@@ -464,7 +464,7 @@ def template_yaml() -> str:
         "# ------------------------------------------------------------------",
         "# Formal akzeptierte Restrisiken. Schlüssel = Befund-ID, Wert = Begründung",
         "# inkl. Freigebendem und Datum. Akzeptierte Befunde blockieren den",
-        "# Go-Live nicht mehr, bleiben aber im Report sichtbar.",
+        "# die Freigabe nicht mehr, bleiben aber im Report sichtbar.",
         "accepted_risks: {}",
         "#  sec.csp: \"Risiko akzeptiert bis 2026-10-01, Freigabe: M. Muster (CISO)\"",
         "",

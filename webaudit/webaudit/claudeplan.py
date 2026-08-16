@@ -208,8 +208,8 @@ def _prompt_body(finding: Finding, result: ScanResult) -> str:
     needed = ("\n## Erforderliche Nachweise\n"
               + "\n".join(f"- {e}" for e in finding.evidence_required) + "\n") \
         if finding.evidence_required else ""
-    blocker = ("\n> **Dieser Befund blockiert den Go-Live.** Er ist vor der "
-               "Produktionsfreigabe zu schließen.\n") if finding.blocks_golive else ""
+    blocker = ("\n> **Dieser Befund blockiert die Freigabe.** Er ist vor der "
+               "Freigabe zu schließen.\n") if finding.blocks_golive else ""
     return f"""# Arbeitsauftrag: {finding.title}
 
 **Befund-ID:** `{finding.id}`

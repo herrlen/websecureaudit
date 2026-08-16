@@ -196,7 +196,7 @@ def _dpia_triggers(ctx: Context) -> list[Finding]:
                 "erkannt – die Schwellwertentscheidung selbst ist fachlich zu treffen.",
         evidence=triggers,
         recommendation="Schwellwertanalyse dokumentieren; bei Erforderlichkeit "
-                       "DPIA vor dem Go-Live abschließen.",
+                       "DPIA vor der Verarbeitung abschließen.",
         effort_hours=(0, 0) if have else (8.0, 40.0), tags=["pm"],
         automated=True, confidence=0.5, scope_dependent=True,
         evidence_required=["dpia"],

@@ -40,9 +40,9 @@ BEISPIEL_REPORT = "/beispiel-report"
 # erneutes Nachschlagen im Report wieder eingeblendet werden können.
 LANDING_PHASES = [
     {
-        "name": "Phase G – Go-Live-Freigabe",
-        "window": "sofort, vor dem Produktivgang",
-        "goal": "Alles, was die Produktionsfreigabe verhindert: Blocker "
+        "name": "Phase G – Freigabe & Pflichten",
+        "window": "sofort",
+        "goal": "Alles, was die Freigabe verhindert: Blocker "
                 "schließen, offene Scope- und Nachweisfragen klären.",
         "items": ["§ 30 BSIG: 3 von 10 Maßnahmenfamilien ohne Nachweis",
                   "Prompt-Injection-Resistenz nicht nachgewiesen",
@@ -488,11 +488,11 @@ def _subject(domain: str, summary: dict, verdict: str) -> str:
     alarmieren."""
     blockers = summary["counts"].get("blocker", 0)
     if blockers:
-        return (f"Go-Live-Audit {domain} – {blockers} Blocker vor der Freigabe")
+        return (f"Website-Audit {domain} – {blockers} Blocker vor der Freigabe")
     if verdict == "PASS":
-        return f"Go-Live-Audit {domain} – freigegeben, {summary['overall']}/100"
+        return f"Website-Audit {domain} – freigegeben, {summary['overall']}/100"
     high = summary["counts"].get("high", 0)
-    return (f"Go-Live-Audit {domain} – {summary['overall']}/100, "
+    return (f"Website-Audit {domain} – {summary['overall']}/100, "
             f"{high} Punkte mit hoher Priorität")
 
 
@@ -702,6 +702,12 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                 dass der Befund weg ist.</p>
             </li>
           </ol>
+          <p class="honest" id="backend-hinweis"><strong>Was von außen sichtbar ist, hat
+            eine Grenze.</strong> Die kostenlose Prüfung sieht nur, was ein Besucher auch
+            sieht – Seiten, Header, Zertifikat, ausgelieferte Skripte. Alles hinter einer
+            Anmeldung bleibt zu: Benutzerkonten, Plugin-Stände, Datenbank,
+            Server-Konfiguration. Dafür gibt es das
+            <a href="#backend">Backend-Audit</a>.</p>
           <p class="honest"><strong>Automatisierbar heißt „Claude erstellt den Entwurf",
             nicht „läuft ohne Aufsicht durch".</strong> Rechtliche Einordnungen, Nachweise
             und Freigaben bleiben beim Menschen. Die 98 % im Beispiel sind der Anteil der
@@ -733,7 +739,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <div class="mini">
             <h3>Warum wichtig?</h3>
             <ul>
-              <li>Go-Live-Check für neue Projekte</li>
+              <li>Wiederkehrende Prüfung für neue Projekte</li>
               <li>DSGVO- und TDDDG-Compliance</li>
               <li>SEO/GEO-Performance im Blick</li>
               <li>KI/AI-Act und technische Sicherheit</li>
@@ -771,8 +777,54 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           </div>
         </div>
 
+        <section class="section" id="backend">
+          <h2>Backend-Audit – auf Anfrage und kostenpflichtig</h2>
+          <p class="intro">Die kostenlose Prüfung ist passiv: Sie meldet sich nirgends an
+            und sieht deshalb nur die Außenseite. Wer wissen will, wie es hinter der
+            Anmeldung aussieht, braucht ein Audit mit Zugang – und das läuft über eine
+            Anfrage, nicht über das Formular.</p>
+          <div class="grid-3">
+            <div class="mini">
+              <h3>Was dabei zusätzlich geprüft wird</h3>
+              <ul>
+                <li>Benutzerkonten, Rollen und verwaiste Zugänge</li>
+                <li>Plugin- und Theme-Stände samt bekannter Schwachstellen</li>
+                <li>Ausstehende Updates und ihre Dringlichkeit</li>
+                <li>Systemdiagnose und Konfigurationsfehler</li>
+                <li>Datenverarbeitung, die von außen nicht sichtbar ist</li>
+              </ul>
+            </div>
+            <div class="mini">
+              <h3>Womit das geht</h3>
+              <ul>
+                <li>WordPress und WooCommerce – Konto mit Leserechten</li>
+                <li>Shopify – Admin-API-Token mit Leserechten</li>
+                <li>Andere Systeme – Zugang per Basic-Auth oder Session-Cookie</li>
+              </ul>
+              <p class="hint" style="margin-top:10px;">Leserechte genügen. Es wird nichts
+                geändert, nichts installiert und nichts gelöscht.</p>
+            </div>
+            <div class="mini">
+              <h3>Wie wir damit umgehen</h3>
+              <ul>
+                <li>Zugang nur für den vereinbarten Zeitraum, danach von Ihnen entzogen</li>
+                <li>Eigenes Konto für die Prüfung, kein geteiltes Admin-Passwort</li>
+                <li>Zugangsdaten kommen nie über dieses Formular</li>
+                <li>Umfang, Aufwand und Preis werden vorher schriftlich vereinbart</li>
+              </ul>
+            </div>
+          </div>
+          <p class="calc">
+            <strong>Anfragen:</strong> Schreiben Sie an
+            <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a> mit der Domain und
+            dem eingesetzten System. Sie bekommen einen Vorschlag über Umfang und Preis;
+            der Zugang wird erst danach eingerichtet.
+            <strong>Kostenpflichtig, keine Selbstbedienung.</strong>
+          </p>
+        </section>
+
         <section class="section" id="phasen">
-          <h2>Die fünf Phasen bis zum Go-Live</h2>
+          <h2>Die fünf Phasen</h2>
           <p class="intro">Jeder Befund landet in genau einer Phase. Die Fenster und Ziele
             stammen aus dem Werkzeug selbst, die Zahlen aus dem
             <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
@@ -1079,15 +1131,52 @@ def _hilfe_html() -> str:
         <p>Wie das im Ergebnis aussieht, zeigt der
            <a href="/beispiel-report">Beispiel-Report</a>.</p>
 
+        <h2>Welche Systeme lassen sich prüfen?</h2>
+        <p><strong>Jede Website, die über HTTP oder HTTPS erreichbar ist</strong> – die
+           eingesetzte Technik spielt für den größten Teil der Prüfung keine Rolle.
+           Header, Zertifikat, Consent, Pflichtangaben, SEO und Barrierefreiheit werden
+           unabhängig davon bewertet, womit die Seite gebaut wurde.</p>
+        <p>Für Versions- und Aktualitätsprüfungen muss das System erkannt werden. Erkannt
+           werden derzeit unter anderem WordPress und WooCommerce, Shopify, Shopware,
+           TYPO3, Drupal, Joomla, Contao, PrestaShop und Laravel, dazu verbreitete
+           Frontend-Bibliotheken wie React, Vue, Nuxt, Alpine, htmx und jQuery sowie
+           vorgelagerte Dienste wie Cloudflare, Akamai oder Netlify. Wird nichts davon
+           erkannt, läuft die Prüfung trotzdem – nur die systemspezifischen Befunde
+           entfallen.</p>
+
+        <h3>Was gelesen und ausgewertet wird</h3>
+        <ul>
+          <li>HTML der abgerufenen Seiten</li>
+          <li>HTTP-Header und Cookies</li>
+          <li><code>robots.txt</code>, <code>sitemap.xml</code>, <code>llms.txt</code></li>
+          <li>Strukturierte Daten (JSON-LD) und Metaangaben</li>
+          <li>Eingebundene Skripte und deren Versionsangaben</li>
+          <li>TLS-Zertifikat und Verbindungsparameter</li>
+        </ul>
+
+        <h3>Was von außen nicht geht</h3>
+        <p>Nicht jede Syntax lässt sich analysieren – ausgewertet wird, was der Server
+           ausliefert. <strong>Quelltext, der auf dem Server bleibt, ist unsichtbar:</strong>
+           PHP, Python, Java, Datenbankinhalte, Konfigurationsdateien. Ebenso alles hinter
+           einer Anmeldung: Benutzerkonten, Plugin-Stände, Systemdiagnose. Reine APIs ohne
+           HTML-Oberfläche und native Apps sind ebenfalls kein Ziel dieser Prüfung.</p>
+        <p>Genau dafür gibt es das <a href="/#backend">Backend-Audit</a>: mit einem
+           Lesezugang für WordPress, WooCommerce oder Shopify – oder per Basic-Auth
+           beziehungsweise Session-Cookie für andere Systeme. Das ist
+           <strong>kostenpflichtig und läuft nur über eine Anfrage</strong>, nicht über das
+           Formular auf der Startseite. Zugangsdaten schicken Sie bitte nie über das
+           Formular; Umfang und Preis werden vorher vereinbart, der Zugang gilt nur für
+           den vereinbarten Zeitraum und braucht lediglich Leserechte.</p>
+
         <h2>Das Freigabeurteil verstehen</h2>
         <table>
           <tr><th>Freigabe erteilt</th>
-              <td>Kein Befund steht dem Produktivgang entgegen.</td></tr>
+              <td>Kein Befund steht der Freigabe entgegen.</td></tr>
           <tr><th>Freigabe nach Prüfung</th>
               <td>Keine Blocker, aber Punkte, die vor der Freigabe jemand bewerten
                   muss.</td></tr>
           <tr><th>Freigabe blockiert</th>
-              <td>Mindestens ein Befund verhindert den Produktivgang – etwa ein
+              <td>Mindestens ein Befund verhindert die Freigabe – etwa ein
                   fehlendes Impressum oder eine fehlende Datenschutzerklärung.</td></tr>
         </table>
 
@@ -1160,7 +1249,7 @@ def _preview_page_html() -> str:
     <body>
       <div class="wrap">
         <p class="meta">Preview / Beispiel-Output</p>
-        <h1>Go-Live-Audit</h1>
+        <h1>Website-Audit</h1>
         <p><strong>Domain:</strong> example.de</p>
         <p><strong>Ergebnis:</strong> REVIEW_REQUIRED</p>
         <p><strong>Gesamtnote:</strong> 71/100</p>

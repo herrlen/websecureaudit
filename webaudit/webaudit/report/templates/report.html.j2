@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="color-scheme" content="light dark">
-<title>Go-Live-Audit – {{ result.meta.site_name or result.target }}</title>
+<title>Website-Audit – {{ result.meta.site_name or result.target }}</title>
 <style>
 {{ tokens_css }}
 {{ report_css }}
@@ -15,7 +15,7 @@
 
 <div class="topbar no-print">
   <div class="topbar-inner">
-    <a class="brand" href="https://websecureaudit.de/">websecureaudit <span>· Go-Live-Audit</span></a>
+    <a class="brand" href="https://websecureaudit.de/">websecureaudit <span>· Website-Audit</span></a>
     <nav class="nav">
       <a href="#freigabe">Freigabe</a>
       <a href="#ueberblick">Überblick</a>
@@ -37,7 +37,7 @@
 <div class="wrap">
 
 <header class="doc">
-  <div class="eyebrow">Go-Live-Audit · Prüfbericht</div>
+  <div class="eyebrow">Website-Audit · Prüfbericht</div>
   <h1>{{ result.meta.site_name or result.target }}</h1>
   <div class="meta-row">
     <span><b>{{ result.target }}</b></span>
@@ -63,7 +63,7 @@
       {% for reason in gate.reasons %}<li>{{ reason|md }}</li>{% endfor %}
     </ul>
     <div class="tiles">
-      <div class="tile"><div class="k">Go-Live-Blocker</div>
+      <div class="tile"><div class="k">Blocker</div>
         <div class="v" style="color:{{ 'var(--critical)' if gate.blockers else 'inherit' }}">{{ gate.blockers|length }}</div></div>
       <div class="tile"><div class="k">Hoch, offen</div><div class="v">{{ gate.high|length }}</div></div>
       <div class="tile"><div class="k">Offene Fragen</div><div class="v">{{ gate.open_scope|length }}</div></div>
@@ -74,7 +74,7 @@
   </div>
 
   {% if gate.blockers %}
-  <h3>Was den Go-Live blockiert</h3>
+  <h3>Was die Freigabe blockiert</h3>
   <div class="table-card">
     <table>
       <thead><tr><th>Befund</th><th>Bereich</th><th>Normbezug</th><th class="num">Aufwand</th></tr></thead>

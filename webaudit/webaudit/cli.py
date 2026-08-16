@@ -58,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
   webaudit compare alt.json neu.json
 
 Exit-Codes: 0 ok · 1 Schwelle --fail-on erreicht · 2 Fehler ·
-3 --expect-resolved nicht erfuellt · 4 Go-Live BLOCKED · 5 REVIEW_REQUIRED
+3 --expect-resolved nicht erfuellt · 4 Freigabe BLOCKED · 5 REVIEW_REQUIRED
 """)
     p.add_argument("--version", action="version", version=f"webaudit {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
@@ -123,7 +123,7 @@ Exit-Codes: 0 ok · 1 Schwelle --fail-on erreicht · 2 Fehler ·
                                         "medium"],
                    default="never", help="Exit-Code 1 ab diesem Schweregrad (CI)")
     o.add_argument("--gate", action="store_true",
-                   help="Go-Live-Gate erzwingen: Exit-Code 4 bei BLOCKED, "
+                   help="Freigabe-Gate erzwingen: Exit-Code 4 bei BLOCKED, "
                         "5 bei REVIEW_REQUIRED")
 
     cmp_ = sub.add_parser("compare", help="Zwei JSON-Reports vergleichen")
@@ -132,7 +132,7 @@ Exit-Codes: 0 ok · 1 Schwelle --fail-on erreicht · 2 Fehler ·
 
     sub.add_parser("init-config", help="Beispielkonfiguration ausgeben")
     sub.add_parser("init-scope",
-                   help="Scope-Fragebogen für das Go-Live-Audit ausgeben")
+                   help="Scope-Fragebogen für das Website-Audit ausgeben")
     sub.add_parser("mcp", help="Als MCP-Server starten (stdio) – für Claude Code")
     return p
 
@@ -288,7 +288,7 @@ def _print_summary(result, summary, plan, claude, written, quiet) -> None:
     print(c("─" * 66, "dim"))
     if gate is not None:
         color, icon = VERDICT_STYLE.get(gate.verdict, ("info", "•"))
-        print(f"  {c(icon + '  GO-LIVE: ' + gate.verdict, color)}  –  {gate.label}")
+        print(f"  {c(icon + '  FREIGABE: ' + gate.verdict, color)}  –  {gate.label}")
         for reason in gate.reasons:
             print(f"     {c('·', 'dim')} {reason}")
         print(c("─" * 66, "dim"))

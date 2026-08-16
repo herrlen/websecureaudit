@@ -1,4 +1,4 @@
-"""Tests für Go-Live-Gate, Scope, Consent, Recht und KI."""
+"""Tests für das Freigabe-Gate, Scope, Consent, Recht und KI."""
 from __future__ import annotations
 
 import pytest
@@ -99,7 +99,7 @@ def test_gate_blocks_on_blocker():
     assert gate.verdict == golive.BLOCKED
     assert result.findings[0].severity is Severity.BLOCKER
     assert result.findings[0].blocks_golive
-    assert any("Go-Live-Blocker" in e for e in result.findings[0].evidence)
+    assert any("Blocker" in e for e in result.findings[0].evidence)
 
 
 def test_gate_review_when_scope_unknown():
@@ -202,7 +202,7 @@ def test_ai_blocker_needs_hard_observation_or_declaration():
 
 
 def test_low_confidence_never_blocks():
-    """Eine 50-%-Heuristik darf keine Produktionsfreigabe verhindern."""
+    """Eine 50-%-Heuristik darf keine Freigabe verhindern."""
     weak = _finding("consent.no_reject", Severity.HIGH, Category.CONSENT)
     weak.confidence = 0.55
     assert blocker_reason(weak, Scope()) is None
@@ -219,7 +219,7 @@ def test_latent_blocker_is_flagged_in_manual_check():
     result.add(weak)
     golive.annotate(result, Scope())
     assert weak.severity is Severity.HIGH
-    assert "Wird zum Go-Live-Blocker" in weak.manual_check
+    assert "Wird zum Blocker" in weak.manual_check
 
 
 def test_live_chat_alone_does_not_block():
@@ -622,11 +622,11 @@ def test_email_and_pdf_outputs(tmp_path):
     assert "https://audit.example/1" in html
     assert "Muster GmbH" in html
     assert 'role="presentation"' in html
-    assert "Go-Live blockiert" in html
+    assert "Freigabe blockiert" in html
 
     text = render_email_text(result, summary, plan, info,
                              report_url="https://audit.example/1")
-    assert "GO-LIVE-AUDIT" in text and "FREIGABEENTSCHEIDUNG" in text
+    assert "WEBSITE-AUDIT" in text and "FREIGABEENTSCHEIDUNG" in text
     assert "https://audit.example/1" in text
 
 

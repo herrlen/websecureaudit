@@ -10,12 +10,12 @@ from typing import Any
 class Severity(enum.Enum):
     """Schweregrad eines Befunds.
 
-    BLOCKER und CONDITIONAL steuern zusätzlich die Go-Live-Entscheidung:
+    BLOCKER und CONDITIONAL steuern zusätzlich die Freigabeentscheidung:
     BLOCKER verhindert die Freigabe, CONDITIONAL bedeutet „Scope ungeklärt –
     Freigabe erst nach Klärung".
     """
 
-    BLOCKER = ("blocker", 6, "Go-Live-Blocker")
+    BLOCKER = ("blocker", 6, "Blocker")
     CRITICAL = ("critical", 5, "Kritisch")
     HIGH = ("high", 4, "Hoch")
     MEDIUM = ("medium", 3, "Mittel")
@@ -91,7 +91,7 @@ class Finding:
     tags: list[str] = field(default_factory=list)
     platform: str | None = None    # wordpress | woocommerce | shopify | generic
 
-    # --- Go-Live-/Compliance-Dimensionen -------------------------------
+    # --- Freigabe- und Compliance-Dimensionen -------------------------------
     frameworks: list[str] = field(default_factory=list)
     # z.B. ["GDPR-Art-7", "TDDDG-25", "OWASP-ASVS-5.0"]
     confidence: float = 0.9        # wie sicher ist die *Beobachtung* (nicht die Rechtsfolge)
@@ -99,7 +99,7 @@ class Finding:
     automated: bool = True         # maschinell festgestellt?
     manual_check: str = ""         # was ein Mensch zusätzlich prüfen muss
     evidence_required: list[str] = field(default_factory=list)
-    blocks_golive: bool = False    # verhindert die Produktionsfreigabe
+    blocks_golive: bool = False    # verhindert die Freigabe
     scope_dependent: bool = False  # gilt nur, wenn ein Scope-Merkmal zutrifft
     accepted: bool = False         # formal akzeptiertes Restrisiko
 

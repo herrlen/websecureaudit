@@ -347,7 +347,7 @@ def render_pdf(result: ScanResult, summary: dict, plan: dict, claude: dict,
         leftMargin=MARGIN, rightMargin=MARGIN,
         topMargin=MARGIN, bottomMargin=MARGIN + 6,
         title=f"WebSecureAudit – {domain}",
-        author="WebSecureAudit", subject="Go-Live-Audit",
+        author="WebSecureAudit", subject="Website-Audit",
     )
     doc.footer_left = f"WebSecureAudit · {domain} · webaudit {version}"
 

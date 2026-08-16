@@ -142,13 +142,13 @@ def scan(target: str, config: Config | None = None,
     # 6b) Scope-abhängige Prüfungen – sie sehen die Ableitungen
     pruefe(BEWERTUNG)
 
-    # 7) Go-Live-Bewertung: Normbezüge, Blocker-Status, Risikoakzeptanz
+    # 7) Freigabe-Bewertung: Normbezüge, Blocker-Status, Risikoakzeptanz
     golive.annotate(result, scope)
     gate = golive.evaluate(result, scope)
     result.gate = gate
     result.meta["gate"] = gate.to_dict()
     result.meta["scope"] = scope.to_dict()
-    say(f"Go-Live-Bewertung: {gate.verdict} – {gate.label}")
+    say(f"Freigabe-Bewertung: {gate.verdict} – {gate.label}")
 
     result.meta.update({
         "site_name": fingerprint.site_name(pages),

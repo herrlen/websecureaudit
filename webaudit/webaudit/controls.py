@@ -1,7 +1,7 @@
 """Kontrollkatalog: Framework-Zuordnung, Blocker-Regeln, Standard-Referenzen.
 
 Hier steht, welcher technische Befund auf welche Rechts- bzw. Standardnorm
-einzahlt und unter welchen Bedingungen er die Produktionsfreigabe verhindert.
+einzahlt und unter welchen Bedingungen er die Freigabe verhindert.
 Die Zuordnung ist bewusst datengetrieben, damit sie ohne Codeänderung
 gepflegt werden kann.
 """
@@ -87,7 +87,7 @@ def frameworks_for(finding_id: str) -> list[str]:
 Condition = Callable[["Finding", Scope], bool]
 
 # Unterhalb dieser Beobachtungssicherheit wird nie zum Blocker eskaliert –
-# eine 50-%-Heuristik darf keine Produktionsfreigabe verhindern.
+# eine 50-%-Heuristik darf keine Freigabe verhindern.
 MIN_BLOCKER_CONFIDENCE = 0.75
 
 
@@ -212,7 +212,7 @@ BLOCKER_RULES: list[tuple[str, Condition, str]] = [
 
 
 def blocker_reason(finding, scope: Scope) -> str | None:
-    """Begründung, warum dieser Befund den Go-Live verhindert – sonst None.
+    """Begründung, warum dieser Befund die Freigabe verhindert – sonst None.
 
     `finding` darf auch eine Befund-ID sein; dann wird eine belastbare
     Beobachtung unterstellt (nützlich für Tests und Regelprüfungen).

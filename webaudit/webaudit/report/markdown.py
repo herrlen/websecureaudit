@@ -33,7 +33,7 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
     stack = result.stack
     gate = result.gate
     L += [
-        f"# Go-Live-Audit: {result.target}",
+        f"# Website-Audit: {result.target}",
         "",
         f"**Datum:** {result.started_at[:16].replace('T', ' ')} · "
         f"**Seiten:** {result.meta.get('pages_scanned', 0)} · "
@@ -51,7 +51,7 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
         L += [f"- {r}" for r in gate.reasons]
         L.append("")
         if gate.blockers:
-            L += ["### Go-Live-Blocker", ""]
+            L += ["### Blocker", ""]
             for f in gate.blockers:
                 L.append(f"- ⛔ **{f.title}** (`{f.id}`)"
                          + (f" – {', '.join(f.frameworks[:3])}" if f.frameworks else ""))
