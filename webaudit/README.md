@@ -146,9 +146,17 @@ nicht existierende Datei, gilt der Nachweis als fehlend.
 
 ### Ausgabe
 
+```bash
+webaudit scan meinshop.de --pdf --email \
+  --report-url https://audit.example/2026-08 --absender "Meine Agentur"
+```
+
 ```
 webaudit-meinshop.de/
-├── report.html          ← der Report (eine Datei, offline lesbar, druckbar)
+├── report.html          ← der Report (eine Datei, offline lesbar, hell/dunkel)
+├── report.pdf           ← derselbe Report gedruckt (Chromium oder weasyprint)
+├── email.html           ← versandfertige Zusammenfassung für den Kunden
+├── email.txt            ← Nur-Text-Alternative
 ├── report.md            ← dieselben Inhalte für Tickets und Repos
 ├── report.json          ← maschinenlesbar, Basis für compare/CI
 └── claude-fixes/
@@ -300,6 +308,16 @@ Frontend, Datenschutz, Abhängigkeiten, Konfiguration) plus 8 manuelle
 Kontrollen. Das Regelwerk steht in `WEBSECURE.md`; ein Test schlägt fehl,
 sobald Dokument und Code auseinanderlaufen.
 
+## Design und Anpassung
+
+Drei fertige Prompts liegen unter `prompts/`:
+
+| Datei | Wofür |
+|---|---|
+| `report-design.md` | Report-Layout an die eigene Marke anpassen – mit den Regeln, die nicht gebrochen werden dürfen (eine Datei, Farbe trägt nie allein die Bedeutung, Druckformatierung bleibt funktionsfähig) |
+| `email-design.md` | Die Versand-Mail überarbeiten – inklusive der Regeln, die E-Mail-Clients erzwingen (Tabellen-Layout, Inline-Stile, kein `<style>`-Block) |
+| `vscode-anpassung.md` | webaudit in VS Code weiterentwickeln – Kontext-Prompt plus Aufgaben-Prompts für neue Prüfungen, Fehlalarm-Korrekturen und Kostenmodell |
+
 ## Erweitern
 
 Ein neues Prüfmodul ist eine Datei unter `webaudit/checks/` mit einer Funktion
@@ -311,7 +329,7 @@ automatisch in Phasenplan, Kostenrechnung und den Claude-Arbeitsaufträgen.
 
 ```bash
 pip install -e ".[dev]"
-pytest -q          # 191 Tests, u.a. gegen einen Mock-Server mit bekannten Mängeln
+pytest -q          # 198 Tests, u.a. gegen einen Mock-Server mit bekannten Mängeln
 ```
 
 ## Haftungsausschluss

@@ -83,6 +83,8 @@ def summarize(result: ScanResult) -> dict:
               for s in Severity}
     letter, label, color = grade(overall)
 
+    # Reihenfolge nach Gewicht der Gruppe, nicht alphabetisch
+    GROUP_ORDER = ["security", "legal", "ai", "currency", "visibility", "evidence"]
     groups: dict[str, list[str]] = {}
     for c in present:
         groups.setdefault(c.group, []).append(c.key)
@@ -90,6 +92,8 @@ def summarize(result: ScanResult) -> dict:
         group: round(sum(scores[Category.from_key(k)] for k in keys) / len(keys))
         for group, keys in groups.items()
     }
+    reihenfolge = [g for g in GROUP_ORDER if g in group_scores]
+    reihenfolge += [g for g in group_scores if g not in reihenfolge]
     return {
         "overall": round(overall),
         "grade": letter,
@@ -100,7 +104,7 @@ def summarize(result: ScanResult) -> dict:
         "counts": counts,
         "issue_count": len(result.issues),
         "categories_present": [c.key for c in present],
-        "groups": {g: {"label": GROUP_LABELS.get(g, g), "score": s,
+        "groups": {g: {"label": GROUP_LABELS.get(g, g), "score": group_scores[g],
                        "categories": groups[g]}
-                   for g, s in sorted(group_scores.items())},
+                   for g in reihenfolge},
     }

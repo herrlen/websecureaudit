@@ -9,7 +9,9 @@ from pathlib import Path
 from . import __version__
 from .config import Config
 from .models import Severity
-from .report import render_html, render_markdown, render_pdf
+from .report import (PDFNichtVerfuegbar, html_zu_pdf, render_email_html,
+                     render_pdf,
+                     render_email_text, render_html, render_markdown)
 from .roadmap import build as build_roadmap
 from .roadmap import to_dict as roadmap_to_dict
 from .scope import Scope, template_yaml
@@ -103,7 +105,16 @@ Exit-Codes: 0 ok · 1 Schwelle --fail-on erreicht · 2 Fehler ·
     r.add_argument("--currency", default=None, help="Währung (Standard EUR)")
 
     o = s.add_argument_group("Ausgabe")
-    o.add_argument("--format", choices=["all", "html", "md", "json", "pdf"], default="all")
+    o.add_argument("--format", choices=["all", "html", "md", "json"], default="all")
+    o.add_argument("--pdf", action="store_true",
+                   help="Report zusätzlich als PDF ausgeben (nutzt Chromium "
+                        "bzw. weasyprint)")
+    o.add_argument("--email", action="store_true",
+                   help="Versandfertige Zusammenfassung als email.html und "
+                        "email.txt erzeugen")
+    o.add_argument("--report-url",
+                   help="Link zum vollständigen Report für die E-Mail")
+    o.add_argument("--absender", help="Signaturzeile der E-Mail")
     o.add_argument("--open", action="store_true", help="Report danach öffnen")
     o.add_argument("-q", "--quiet", action="store_true")
     o.add_argument("--expect-resolved", metavar="ID",
@@ -226,10 +237,31 @@ def cmd_scan(args) -> int:
         path.write_text(render_html(result, summary, plan, claude, __version__),
                         encoding="utf-8")
         written.append(path)
-    if args.format in ("all", "pdf"):
-        path = out_dir / "report.pdf"
-        path.write_bytes(render_pdf(result, summary, plan, claude, __version__))
-        written.append(path)
+
+    if args.pdf:
+        pfad = out_dir / "report.pdf"
+        try:
+            written.append(html_zu_pdf(out_dir / "report.html", pfad))
+        except (PDFNichtVerfuegbar, FileNotFoundError):
+            # Ohne Browser: eigenes Satzlayout statt gar keiner Datei.
+            pfad.write_bytes(render_pdf(result, summary, plan, claude, __version__))
+            written.append(pfad)
+            print(c("\n  PDF ohne Browser gesetzt – eigenes Layout, nicht "
+                    "die Druckansicht des HTML-Reports.", "medium"))
+
+    if args.email:
+        html_mail = out_dir / "email.html"
+        html_mail.write_text(
+            render_email_html(result, summary, plan, claude,
+                              report_url=args.report_url or "",
+                              absender=args.absender or ""),
+            encoding="utf-8")
+        text_mail = out_dir / "email.txt"
+        text_mail.write_text(
+            render_email_text(result, summary, plan, claude,
+                              report_url=args.report_url or ""),
+            encoding="utf-8")
+        written += [html_mail, text_mail]
 
     _print_summary(result, summary, plan, claude, written, quiet)
 

@@ -14,10 +14,11 @@ C = Category.SECURITY
 WEAK_PROTOCOLS = {"SSLv2", "SSLv3", "TLSv1", "TLSv1.1"}
 
 
-def _cert_info(host: str, port: int = 443, timeout: float = 8.0) -> dict:
+def _cert_info(host: str, port: int = 443, timeout: float = 8.0,
+               verify: bool = True) -> dict:
     ctx = ssl.create_default_context()
-    ctx.check_hostname = True
-    ctx.verify_mode = ssl.CERT_REQUIRED
+    ctx.check_hostname = verify
+    ctx.verify_mode = ssl.CERT_REQUIRED if verify else ssl.CERT_NONE
     info: dict = {}
     with socket.create_connection((host, port), timeout=timeout) as sock:
         with ctx.wrap_socket(sock, server_hostname=host) as ssock:
@@ -47,8 +48,16 @@ def run(ctx: Context) -> list[Finding]:
     host = parsed.hostname or ""
     port = parsed.port or 443
 
+    verify = ctx.config.verify_tls
+    if not verify:
+        out.append(Finding(
+            id="sec.tls.verification_off", category=C, severity=Severity.INFO,
+            title="Zertifikatsprüfung für diesen Scan deaktiviert",
+            summary="Der Scan lief mit --insecure. Aussagen zur Gültigkeit der "
+                    "Zertifikatskette sind deshalb nicht belastbar.",
+            effort_hours=(0, 0)))
     try:
-        info = _cert_info(host, port)
+        info = _cert_info(host, port, verify=verify)
     except ssl.SSLCertVerificationError as exc:
         return [Finding(
             id="sec.tls.invalid_cert", category=C, severity=Severity.CRITICAL,

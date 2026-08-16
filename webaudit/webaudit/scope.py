@@ -163,6 +163,8 @@ class Scope:
     evidence: dict[str, Any] = field(default_factory=dict)
     # formal akzeptierte Restrisiken: {"finding_id": "Begründung"}
     accepted_risks: dict[str, str] = field(default_factory=dict)
+    # aus dem Crawl abgeleitete Antworten: {"key": {wert, confidence, belege}}
+    inferred: dict[str, Any] = field(default_factory=dict)
 
     # ------------------------------------------------------------------
     @classmethod
@@ -202,6 +204,36 @@ class Scope:
     def unknown_keys(self) -> list[str]:
         return [q.key for q in QUESTIONS if self.is_unknown(q.key)]
 
+    def is_inferred(self, key: str) -> bool:
+        return key in self.inferred
+
+    def confidence_of(self, key: str) -> float:
+        return float(self.inferred.get(key, {}).get("confidence", 1.0))
+
+    def confirmed(self) -> "Scope":
+        """Sicht ohne die aus dem Crawl abgeleiteten Werte.
+
+        Für Blocker-Entscheidungen: eine Annahme aus dem Crawl darf eine
+        Produktionsfreigabe nicht verhindern, eine Aussage des
+        Verantwortlichen schon.
+        """
+        import copy
+        strikt = copy.copy(self)
+        strikt.inferred = {}
+        for key in self.inferred:
+            setattr(strikt, key, UNKNOWN)
+        return strikt
+
+    def unbestaetigt(self, mindest_konfidenz: float = 0.6) -> list[str]:
+        """Abgeleitete Angaben, die zu unsicher sind, um sie stehen zu lassen."""
+        return [k for k, v in self.inferred.items()
+                if float(v.get("confidence", 0)) < mindest_konfidenz]
+
+    def confirmed_keys(self) -> list[str]:
+        """Vom Menschen beantwortet – nicht abgeleitet."""
+        return [q.key for q in QUESTIONS
+                if not self.is_unknown(q.key) and not self.is_inferred(q.key)]
+
     def answered_ratio(self) -> float:
         return 1 - len(self.unknown_keys()) / len(QUESTIONS)
 
@@ -231,6 +263,8 @@ class Scope:
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["unknown_count"] = len(self.unknown_keys())
+        d["inferred_count"] = len(self.inferred)
+        d["confirmed_count"] = len(self.confirmed_keys())
         d["answered_ratio"] = round(self.answered_ratio(), 2)
         return d
 

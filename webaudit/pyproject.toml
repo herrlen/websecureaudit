@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "webaudit"
-version = "1.3.0"
+version = "1.4.2"
 description = "Go-Live-Audit für Webanwendungen (DE/EU): Sicherheit, Aktualität, SEO/GEO, Recht und Datenschutz, KI/AI Act, Freigabe-Gate, Phasenplan mit Kosten und automatisierter Behebungsplan für Claude"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -30,4 +30,4 @@ websecure = "websecure.cli:main"
 include = ["webaudit*", "websecure*"]
 
 [tool.setuptools.package-data]
-"webaudit.report" = ["templates/*.j2"]
+"webaudit.report" = ["templates/*.j2", "templates/*.css"]

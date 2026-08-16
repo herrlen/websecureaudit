@@ -32,6 +32,10 @@ class Client:
         adapter = HTTPAdapter(max_retries=retry, pool_maxsize=config.concurrency * 2)
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
+        if not config.verify_tls:
+            # Bei bewusst deaktivierter Prüfung nicht bei jedem Request warnen
+            import urllib3
+            urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
         if config.auth.cookie:
             self.session.headers["Cookie"] = config.auth.cookie
         if config.auth.headers:

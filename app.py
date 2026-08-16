@@ -27,6 +27,7 @@ AUDIT_USER_AGENT = ("Mozilla/5.0 (compatible; WebSecureAudit/1.0; "
 AUDIT_MAX_PAGES = int(os.getenv("AUDIT_MAX_PAGES", "8"))
 AUDIT_QUEUE_SIZE = int(os.getenv("AUDIT_QUEUE_SIZE", "20"))
 AUDIT_MAX_PER_WINDOW = int(os.getenv("AUDIT_MAX_PER_HOUR", "3"))
+MAIL_SENDER_NAME = os.getenv("MAIL_SENDER_NAME", "WebSecureAudit")
 AUDIT_RATE_WINDOW_S = 3600.0
 
 _LOG = logging.getLogger("websecureaudit")
@@ -200,12 +201,34 @@ def _rate_limited(key: str) -> bool:
         return False
 
 
-def _run_audit(domain: str) -> tuple[bytes, dict]:
-    """Prüft die Domain mit webaudit und liefert (PDF-Report, Kennzahlen)."""
+def _build_pdf(result, summary, plan, claude, version) -> bytes:
+    """PDF möglichst über die Druckansicht des HTML-Reports.
+
+    Auf diesem Hosting fehlt jeder Browser, deshalb greift dort der
+    ReportLab-Weg. Die Reihenfolge steht trotzdem so, damit dieselbe
+    Funktion auf einer Maschine mit Chromium das identische Layout
+    liefert wie der HTML-Report.
+    """
+    from webaudit.report import (PDFNichtVerfuegbar, html_zu_pdf, render_html,
+                                 render_pdf)
+
+    with tempfile.TemporaryDirectory(prefix="websecureaudit-pdf-") as tmp:
+        html_path = Path(tmp) / "report.html"
+        pdf_path = Path(tmp) / "report.pdf"
+        html_path.write_text(render_html(result, summary, plan, claude, version),
+                             encoding="utf-8")
+        try:
+            return html_zu_pdf(html_path, pdf_path).read_bytes()
+        except (PDFNichtVerfuegbar, FileNotFoundError):
+            return render_pdf(result, summary, plan, claude, version)
+
+
+def _run_audit(domain: str) -> tuple[bytes, dict, dict]:
+    """Prüft die Domain und liefert (PDF, Kennzahlen, Mailfassungen)."""
     from webaudit import __version__ as webaudit_version
     from webaudit import claudeplan, scoring
     from webaudit.config import Config
-    from webaudit.report import render_pdf
+    from webaudit.report import render_email_html, render_email_text
     from webaudit.roadmap import build as build_roadmap
     from webaudit.scanner import scan
 
@@ -218,8 +241,14 @@ def _run_audit(domain: str) -> tuple[bytes, dict]:
     plan = build_roadmap(result, config.rates)
     with tempfile.TemporaryDirectory(prefix="websecureaudit-") as tmp:
         claude = claudeplan.generate(result, plan, Path(tmp))
-        report = render_pdf(result, summary, plan, claude, webaudit_version)
-    return report, summary
+        pdf = _build_pdf(result, summary, plan, claude, webaudit_version)
+        mail = {
+            "html": render_email_html(result, summary, plan, claude,
+                                      absender=MAIL_SENDER_NAME),
+            "text": render_email_text(result, summary, plan, claude),
+            "verdict": result.gate.verdict if result.gate else "REVIEW_REQUIRED",
+        }
+    return pdf, summary, mail
 
 
 def _audit_worker() -> None:
@@ -231,8 +260,8 @@ def _audit_worker() -> None:
     while True:
         domain, recipient = _audit_queue.get()
         try:
-            report, summary = _run_audit(domain)
-            _send_report_mail(recipient, domain, report, summary)
+            report, summary, mail = _run_audit(domain)
+            _send_report_mail(recipient, domain, report, summary, mail)
             _LOG.info("Bericht für %s versendet (%s/100)", domain, summary["overall"])
         except Exception as exc:  # noqa: BLE001 - der Worker darf nie sterben
             _LOG.exception("Prüfung für %s fehlgeschlagen", domain)
@@ -327,39 +356,24 @@ def _mail_frame(inner: str) -> str:
         """
 
 
+def _subject(domain: str, summary: dict, verdict: str) -> str:
+    """Betreff nennt den Entscheid, nicht nur eine Zahl – erkennbar, ohne zu
+    alarmieren."""
+    blockers = summary["counts"].get("blocker", 0)
+    if blockers:
+        return (f"Go-Live-Audit {domain} – {blockers} Blocker vor der Freigabe")
+    if verdict == "PASS":
+        return f"Go-Live-Audit {domain} – freigegeben, {summary['overall']}/100"
+    high = summary["counts"].get("high", 0)
+    return (f"Go-Live-Audit {domain} – {summary['overall']}/100, "
+            f"{high} Punkte mit hoher Priorität")
+
+
 def _send_report_mail(recipient: str, domain: str, report_pdf: bytes,
-                      summary: dict) -> None:
-    counts = summary["counts"]
-    safe_domain = html.escape(domain)
-    rows = "".join(
-        f"<tr><td style='padding:4px 12px 4px 0;'>{html.escape(label)}</td>"
-        f"<td style='padding:4px 0; font-weight:bold;'>{count}</td></tr>"
-        for label, count in (("Kritisch", counts.get("critical", 0)),
-                             ("Hoch", counts.get("high", 0)),
-                             ("Mittel", counts.get("medium", 0)),
-                             ("Niedrig", counts.get("low", 0)))
-    )
-    subject = (f"WebSecureAudit – {domain}: {summary['overall']}/100 "
-               f"(Note {summary['grade']})")
-    text = (f"Der Bericht für {domain} ist fertig.\n\n"
-            f"Gesamtergebnis: {summary['overall']}/100 – Note {summary['grade']} "
-            f"({summary['grade_label']})\n"
-            f"Befunde: {summary['issue_count']}\n\n"
-            f"Der vollständige Bericht liegt als PDF im Anhang.")
-    inner = f"""
-              <h1 style="margin-top:0;">Bericht für {safe_domain}</h1>
-              <p style="font-size:28px; font-weight:bold; margin:8px 0;">
-                {summary['overall']}/100 – Note {html.escape(str(summary['grade']))}
-                <span style="font-size:16px; font-weight:normal;">({html.escape(str(summary['grade_label']))})</span>
-              </p>
-              <p>{summary['issue_count']} Befund(e) insgesamt:</p>
-              <table style="border-collapse:collapse;">{rows}</table>
-              <p><strong>Der vollständige Bericht liegt dieser E-Mail als PDF
-              bei</strong> – mit Einzelbefunden, Belegen samt Quellenangabe,
-              Maßnahmenplan und Kostenindikation.</p>
-    """
-    _send_mail(recipient, subject, text, _mail_frame(inner),
-               attachment=(f"websecureaudit-{domain}.pdf", report_pdf))
+                      summary: dict, mail: dict) -> None:
+    _send_mail(recipient, _subject(domain, summary, mail["verdict"]),
+               mail["text"], mail["html"],
+               attachment=(f"go-live-audit-{domain}.pdf", report_pdf))
 
 
 def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:

@@ -213,3 +213,35 @@ def test_json_report_is_serialisable(tmp_path):
     payload = json.dumps(result.to_dict(), ensure_ascii=False)
     assert '"severity": "high"' in payload
     assert '"category": "security"' in payload
+
+
+def test_report_css_is_not_html_escaped(tmp_path):
+    """Regression: Autoescaping hat Anführungszeichen im eingebetteten CSS
+    ersetzt – damit brachen Schriftnamen und der Attributselektor für den
+    Dunkelmodus."""
+    from webaudit import claudeplan, golive
+    from webaudit.config import Config
+    from webaudit.report import render_html
+    from webaudit.roadmap import build as build_roadmap
+    from webaudit.scope import Scope
+    from webaudit.scoring import summarize
+
+    result = ScanResult(target="https://example.test/",
+                        started_at="2026-08-16T09:00:00",
+                        finished_at="2026-08-16T09:00:10")
+    result.meta.update({"pages_scanned": 1, "requests": 2, "intel_notes": []})
+    result.add(Finding(id="sec.hsts", title="x", category=Category.SECURITY,
+                       severity=Severity.HIGH, effort_hours=(1, 2)))
+    scope = Scope()
+    golive.annotate(result, scope)
+    result.gate = golive.evaluate(result, scope)
+    summary = summarize(result)
+    plan = build_roadmap(result, Config().rates)
+    info = claudeplan.generate(result, plan, tmp_path)
+    html = render_html(result, summary, plan, info)
+
+    kopf = html[:html.index("</style>")]
+    assert "&#34;" not in kopf and "&quot;" not in kopf, "CSS wurde escaped"
+    assert ':root[data-theme="dark"]' in kopf
+    assert '"Segoe UI"' in kopf
+    assert "&amp;" not in kopf

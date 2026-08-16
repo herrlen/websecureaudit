@@ -496,3 +496,131 @@ def test_ai_disclosure_must_be_visible_to_users():
     ids_ = {f.id for f in ai_systems.run(_ctx(sichtbar))}
     assert "ai.transparency.ok" in ids_
     assert "ai.transparency.missing" not in ids_
+
+
+# --------------------------------------------------- Scope-Inferenz und Report
+def test_inference_fills_scope_and_records_evidence():
+    from webaudit import infer as infer_mod
+    html = ('<html lang="de"><body><a href="/mein-konto">Mein Konto</a>'
+            '<button class="single_add_to_cart_button">In den Warenkorb</button>'
+            '<p>Preise inkl. MwSt. · Widerrufsrecht 14 Tage</p>'
+            '<script src="https://js.stripe.com/v3"></script></body></html>')
+    ctx = _ctx(html, third_party={"connect.facebook.net": 2})
+    scope = Scope()
+    abgeleitet = infer_mod.infer(ctx, scope)
+    keys = {a.key for a in abgeleitet}
+    assert "zahlungsdaten" in keys and scope.zahlungsdaten == "yes"
+    assert "zielgruppe" in keys and scope.zielgruppe == "b2c"
+    assert "drittlandtransfer" in keys and scope.drittlandtransfer == "yes"
+    for a in abgeleitet:
+        assert a.belege, f"{a.key} ohne Beleg"
+        assert 0 < a.confidence <= 1
+    assert scope.is_inferred("zahlungsdaten")
+    assert "zahlungsdaten" not in scope.unknown_keys()
+
+
+def test_inference_never_overwrites_a_human_answer():
+    from webaudit import infer as infer_mod
+    scope = Scope()
+    scope.zielgruppe = "b2b"          # vom Menschen beantwortet
+    infer_mod.infer(_ctx("<html><body>Warenkorb inkl. MwSt.</body></html>"), scope)
+    assert scope.zielgruppe == "b2b"
+    assert not scope.is_inferred("zielgruppe")
+
+
+def test_inferred_scope_does_not_create_blockers():
+    """Eine Annahme aus dem Crawl darf keine Freigabe verhindern."""
+    scope = Scope()
+    scope.nis2_status = "yes"
+    scope.inferred["nis2_status"] = {"key": "nis2_status", "wert": "yes",
+                                     "confidence": 0.9, "belege": ["geraten"]}
+    result = ScanResult(target="https://example.test/")
+    f = _finding("nis2.measures.missing", Severity.HIGH, Category.NIS2)
+    result.add(f)
+    golive.annotate(result, scope)
+    assert not f.blocks_golive
+    assert "abgeleitete Scope-Angabe bestätigt" in f.manual_check
+
+    # dieselbe Angabe bestätigt -> Blocker
+    scope2 = Scope()
+    scope2.nis2_status = "yes"
+    result2 = ScanResult(target="https://example.test/")
+    f2 = _finding("nis2.measures.missing", Severity.HIGH, Category.NIS2)
+    result2.add(f2)
+    golive.annotate(result2, scope2)
+    assert f2.blocks_golive
+
+
+def test_confirmed_view_strips_inferred_values():
+    scope = Scope()
+    scope.ki_agenten = "yes"
+    scope.inferred["ki_agenten"] = {"key": "ki_agenten", "wert": "yes",
+                                    "confidence": 0.8, "belege": []}
+    strikt = scope.confirmed()
+    assert strikt.is_unknown("ki_agenten")
+    assert scope.is_yes("ki_agenten")      # Original bleibt unangetastet
+
+
+def test_email_and_pdf_outputs(tmp_path):
+    from webaudit.report import render_email_html, render_email_text
+    from webaudit.roadmap import build as build_roadmap
+    from webaudit.scoring import summarize
+    from webaudit import claudeplan
+    from webaudit.config import Config
+
+    result = ScanResult(target="https://example.test/",
+                        started_at="2026-08-16T09:00:00",
+                        finished_at="2026-08-16T09:00:20")
+    result.meta.update({"pages_scanned": 6, "requests": 40, "intel_notes": []})
+    result.add(_finding("consent.pre_consent_tracking", Severity.HIGH,
+                        Category.CONSENT))
+    scope = Scope()
+    golive.annotate(result, scope)
+    result.gate = golive.evaluate(result, scope)
+    summary = summarize(result)
+    plan = build_roadmap(result, Config().rates)
+    info = claudeplan.generate(result, plan, tmp_path)
+
+    html = render_email_html(result, summary, plan, info,
+                             report_url="https://audit.example/1",
+                             absender="Muster GmbH")
+    assert "<style" not in html.lower(), "E-Mail darf keinen style-Block haben"
+    assert "class=" not in html, "E-Mail darf keine Klassen nutzen"
+    assert "https://audit.example/1" in html
+    assert "Muster GmbH" in html
+    assert 'role="presentation"' in html
+    assert "Go-Live blockiert" in html
+
+    text = render_email_text(result, summary, plan, info,
+                             report_url="https://audit.example/1")
+    assert "GO-LIVE-AUDIT" in text and "FREIGABEENTSCHEIDUNG" in text
+    assert "https://audit.example/1" in text
+
+
+def test_report_shows_inferred_section(tmp_path):
+    from webaudit.report import render_html
+    from webaudit.roadmap import build as build_roadmap
+    from webaudit.scoring import summarize
+    from webaudit import claudeplan
+    from webaudit.config import Config
+
+    result = ScanResult(target="https://example.test/",
+                        started_at="2026-08-16T09:00:00",
+                        finished_at="2026-08-16T09:00:20")
+    result.meta.update({"pages_scanned": 3, "requests": 12, "intel_notes": []})
+    result.add(_finding("seo.title.missing", Severity.MEDIUM, Category.SEO))
+    scope = Scope()
+    scope.zielgruppe = "b2c"
+    scope.inferred["zielgruppe"] = {"key": "zielgruppe", "wert": "b2c",
+                                    "confidence": 0.75,
+                                    "belege": ["12 Verbraucher-Signale"]}
+    golive.annotate(result, scope)
+    result.gate = golive.evaluate(result, scope)
+    result.meta["scope"] = scope.to_dict()
+    summary = summarize(result)
+    plan = build_roadmap(result, Config().rates)
+    info = claudeplan.generate(result, plan, tmp_path)
+    html = render_html(result, summary, plan, info, "1.3.0")
+    assert "Aus dem Crawl abgeleitete Angaben" in html
+    assert "12 Verbraucher-Signale" in html
+    assert "75 % sicher" in html

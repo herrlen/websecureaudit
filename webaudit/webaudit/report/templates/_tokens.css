@@ -1,0 +1,80 @@
+/* Design-Tokens des Reports.
+   Farbwerte aus einer gegen Farbfehlsichtigkeit validierten Palette.
+   Regel: Farbe verstärkt die Bedeutung, sie trägt sie nie allein –
+   jede Schwere erscheint zusätzlich als Kürzel und als Wort. */
+:root {
+  color-scheme: light dark;
+
+  /* Flächen und Schrift */
+  --plane:        #f9f9f7;
+  --surface:      #fcfcfb;
+  --surface-2:    #f2f1ed;
+  --border:       rgba(11, 11, 11, .12);
+  --border-soft:  rgba(11, 11, 11, .07);
+  --ink:          #0b0b0b;
+  --ink-2:        #52514e;
+  --ink-3:        #898781;
+  --accent:       #2a78d6;
+  --accent-soft:  #e8f0fc;
+
+  /* Status – fest, nie für etwas anderes verwendet */
+  --critical:     #d03b3b;
+  --serious:      #ec835a;
+  --warning:      #fab219;
+  --good:         #0ca30c;
+  --good-text:    #006300;
+  --info:         #2a78d6;
+  --open:         #4a3aa7;
+
+  --critical-bg:  #fbeceb;
+  --serious-bg:   #fdefe8;
+  --warning-bg:   #fdf3dd;
+  --good-bg:      #e7f6e7;
+  --info-bg:      #e8f0fc;
+  --open-bg:      #eeecf9;
+
+  --radius:   12px;
+  --radius-s: 8px;
+  --shadow:   0 1px 2px rgba(11,11,11,.05), 0 8px 24px -12px rgba(11,11,11,.15);
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  /* Konkrete Familien zuerst: `system-ui`/`BlinkMacSystemFont` lösen
+     auf manchen Linux-Systemen zu einer Serifenschrift auf. */
+  --sans: "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial,
+          "Noto Sans", "DejaVu Sans", "Liberation Sans", system-ui,
+          sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --plane:       #0d0d0d;
+    --surface:     #1a1a19;
+    --surface-2:   #232322;
+    --border:      rgba(255, 255, 255, .14);
+    --border-soft: rgba(255, 255, 255, .08);
+    --ink:         #ffffff;
+    --ink-2:       #c3c2b7;
+    --ink-3:       #898781;
+    --accent:      #3987e5;
+    --accent-soft: #16233a;
+
+    --good-text:   #0ca30c;
+    --info:        #3987e5;
+    --open:        #9085e9;
+
+    --critical-bg: #2e1614;
+    --serious-bg:  #2d1c13;
+    --warning-bg:  #2b2210;
+    --good-bg:     #10230f;
+    --info-bg:     #16233a;
+    --open-bg:     #1e1a33;
+  }
+}
+:root[data-theme="dark"] {
+  --plane:#0d0d0d; --surface:#1a1a19; --surface-2:#232322;
+  --border:rgba(255,255,255,.14); --border-soft:rgba(255,255,255,.08);
+  --ink:#fff; --ink-2:#c3c2b7; --ink-3:#898781;
+  --accent:#3987e5; --accent-soft:#16233a; --good-text:#0ca30c;
+  --info:#3987e5; --open:#9085e9;
+  --critical-bg:#2e1614; --serious-bg:#2d1c13; --warning-bg:#2b2210;
+  --good-bg:#10230f; --info-bg:#16233a; --open-bg:#1e1a33;
+}

@@ -36,6 +36,8 @@ class Gate:
     conditionals: list[Finding] = field(default_factory=list)
     accepted: list[Finding] = field(default_factory=list)
     open_scope: list[str] = field(default_factory=list)
+    inferred: list[dict] = field(default_factory=list)
+    unconfirmed: list[str] = field(default_factory=list)
     missing_evidence: list[dict] = field(default_factory=list)
     reasons: list[str] = field(default_factory=list)
     manual_reviews: list[Finding] = field(default_factory=list)
@@ -58,13 +60,21 @@ class Gate:
             "conditionals": [f.id for f in self.conditionals],
             "accepted": [f.id for f in self.accepted],
             "open_scope_questions": self.open_scope,
+            "inferred_scope": [i["key"] for i in self.inferred],
+            "unconfirmed_scope": self.unconfirmed,
             "missing_evidence": [e["key"] for e in self.missing_evidence],
             "manual_reviews": [f.id for f in self.manual_reviews],
         }
 
 
 def annotate(result: ScanResult, scope: Scope) -> None:
-    """Reichert alle Befunde um Normbezüge, Blocker-Status und Akzeptanz an."""
+    """Reichert alle Befunde um Normbezüge, Blocker-Status und Akzeptanz an.
+
+    Blocker werden ausschließlich gegen **bestätigte** Scope-Angaben vergeben.
+    Was nur aus dem Crawl abgeleitet wurde, erzeugt stattdessen den Hinweis
+    „wird zum Blocker, sobald bestätigt“.
+    """
+    strikt = scope.confirmed()
     for finding in result.findings:
         if not finding.frameworks:
             finding.frameworks = frameworks_for(finding.id)
@@ -81,7 +91,7 @@ def annotate(result: ScanResult, scope: Scope) -> None:
         if finding.accepted:
             continue
 
-        reason = blocker_reason(finding, scope)
+        reason = blocker_reason(finding, strikt)
         if reason:
             finding.blocks_golive = True
             finding.severity = Severity.BLOCKER
@@ -89,12 +99,18 @@ def annotate(result: ScanResult, scope: Scope) -> None:
                 finding.evidence.insert(0, f"Go-Live-Blocker: {reason}")
             continue
 
-        # Regel würde greifen, die Beobachtung ist aber zu unsicher für einen
-        # Blocker. Das wird ausgewiesen, statt es stillschweigend zu schlucken.
+        # Regel würde greifen, aber Beobachtung oder Scope-Angabe sind noch
+        # nicht belastbar genug. Das wird ausgewiesen, statt es zu schlucken.
         latent = would_block(finding, scope)
-        if latent and finding.confidence < MIN_BLOCKER_CONFIDENCE:
+        if not latent:
+            continue
+        if finding.confidence < MIN_BLOCKER_CONFIDENCE:
             hint = (f"Wird zum Go-Live-Blocker, sobald die Beobachtung bestätigt "
                     f"ist (aktuell nur {finding.confidence:.0%} Sicherheit): {latent}")
+        else:
+            hint = (f"Wird zum Go-Live-Blocker, sobald die aus dem Crawl "
+                    f"abgeleitete Scope-Angabe bestätigt ist: {latent}")
+        if hint not in finding.manual_check:
             finding.manual_check = (finding.manual_check + " " + hint).strip()
 
 
@@ -114,6 +130,8 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
     gate.manual_reviews = [f for f in result.findings
                            if f.needs_manual_review and f.is_issue]
     gate.open_scope = scope.unknown_keys()
+    gate.inferred = [dict(v, key=k) for k, v in scope.inferred.items()]
+    gate.unconfirmed = scope.unbestaetigt()
     gate.missing_evidence = [
         {"key": f.id.removeprefix("evid."),
          "titel": EVIDENCE_ITEMS.get(f.id.removeprefix("evid."), {}).get("titel", f.title)}
@@ -150,6 +168,13 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
             f"{'Nachweis fehlt' if n == 1 else 'Nachweise fehlen'}: "
             + ", ".join(e["titel"] for e in gate.missing_evidence[:4])
             + (" …" if len(gate.missing_evidence) > 4 else ""))
+    if gate.unconfirmed:
+        gate.verdict = REVIEW
+        n = len(gate.unconfirmed)
+        gate.reasons.append(
+            f"{n} aus dem Crawl abgeleitete Scope-{'Angabe ist' if n == 1 else 'Angaben sind'} "
+            f"zu unsicher und {'muss' if n == 1 else 'müssen'} bestätigt werden: "
+            + ", ".join(gate.unconfirmed))
     if gate.conditionals:
         gate.verdict = REVIEW
         n = len(gate.conditionals)
@@ -163,6 +188,11 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
         gate.reasons.append(
             "Keine Blocker, keine offenen Scope-Fragen, keine unbehandelten "
             "Hochrisiko-Befunde, alle erforderlichen Nachweise vorhanden.")
+        if gate.inferred:
+            gate.reasons.append(
+                f"{len(gate.inferred)} Scope-Angaben wurden aus dem Crawl "
+                f"abgeleitet und sind im Anhang mit Beleg ausgewiesen – sie "
+                f"gelten als Annahme, nicht als Zusicherung.")
         if gate.accepted:
             gate.reasons.append(
                 f"{len(gate.accepted)} Restrisiken wurden formal akzeptiert und "

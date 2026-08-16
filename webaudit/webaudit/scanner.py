@@ -5,7 +5,7 @@ import datetime as dt
 import time
 from typing import Callable, Iterable
 
-from . import crawl, fingerprint, golive
+from . import crawl, fingerprint, golive, infer as infer_mod
 from .auth import login
 from .checks import (accessibility, ai_systems, authn, backend, consent,
                      currency, evidence, exposure, geo, legal, performance,
@@ -113,7 +113,13 @@ def scan(target: str, config: Config | None = None,
                 continue
             result.add(finding)
 
-    # 6) Go-Live-Bewertung: Normbezüge, Blocker-Status, Risikoakzeptanz
+    # 6) Scope aus dem Crawl ergänzen – erspart die meisten Rückfragen
+    ableitungen = infer_mod.infer(ctx, scope)
+    if ableitungen:
+        say(f"{len(ableitungen)} Scope-Angaben aus dem Crawl abgeleitet")
+        result.meta["inferred_scope"] = [a.to_dict() for a in ableitungen]
+
+    # 7) Go-Live-Bewertung: Normbezüge, Blocker-Status, Risikoakzeptanz
     golive.annotate(result, scope)
     gate = golive.evaluate(result, scope)
     result.gate = gate
