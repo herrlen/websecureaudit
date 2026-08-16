@@ -73,8 +73,12 @@ def grade(score: float) -> tuple[str, str, str]:
 
 def summarize(result: ScanResult) -> dict:
     scores = {c: category_score(result.findings, c) for c in Category}
+    # Nachweise bleiben aussen vor: Ob ein Dokument existiert, laesst sich von
+    # aussen nicht pruefen. Eine Note dafuer waere eine Bewertung des
+    # Nichtwissens – die Liste ist eine Checkliste, keine Messung.
     present = {c: s for c, s in scores.items()
-               if any(f.category is c for f in result.findings)}
+               if c is not Category.EVIDENCE
+               and any(f.category is c for f in result.findings)}
     weight_of = lambda cat: WEIGHTS.get(cat, DEFAULT_WEIGHT)  # noqa: E731
     total_weight = sum(weight_of(c) for c in present) or 1
     overall = sum(scores[c] * weight_of(c) for c in present) / total_weight

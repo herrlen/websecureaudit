@@ -310,6 +310,13 @@ Browser-Gegenprüfung.</p>
 <h2>6 · Nachweise und Dokumentation</h2>
 <p class="sub">Ein Scanner kann feststellen, <i>dass</i> ein Drittanbieter
 kontaktiert wird – nicht, ob dafür ein Auftragsverarbeitungsvertrag existiert.</p>
+<div class="callout note">
+<b>Dieser Abschnitt ist eine Checkliste, keine Bewertung.</b> Ob die genannten
+Dokumente vorliegen, ist von außen grundsätzlich nicht feststellbar. Deshalb
+fließt er <b>nicht in die Gesamtnote</b> ein und ändert das Freigabeurteil nicht.
+Er nennt, was die einschlägigen Normen an Rechenschaft verlangen – abhaken kann
+das nur, wer in die Unterlagen sieht.
+</div>
 {{ findings_block(by_category.evidence) }}
 </section>
 
@@ -335,7 +342,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
   </div>
   <table>
     <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
-      <th class="num">Kosten ({{ plan.currency }})</th><th>Claude</th></tr></thead>
+      <th class="num">Kosten ({{ plan.currency }})</th></tr></thead>
     <tbody>
     {% for item in phase.items %}
       <tr>
@@ -343,7 +350,6 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
         <td>{{ sev_badge(item.finding.severity) }}</td>
         <td class="num">{{ item.hours_min }}–{{ item.hours_max }}</td>
         <td class="num">{{ money(item.cost_min) }}–{{ money(item.cost_max) }}</td>
-        <td>{{ "ja" if item.finding.claude_fixable else "–" }}</td>
       </tr>
     {% endfor %}
     </tbody>

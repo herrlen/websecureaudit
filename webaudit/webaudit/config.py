@@ -87,6 +87,9 @@ class Config:
     concurrency: int = 4
     user_agent: str = DEFAULT_UA
     verify_tls: bool = True
+    # Standardmaessig nur oeffentlich routbare Ziele. Fuer Scans gegen
+    # localhost (Tests, eigene Staging-Umgebung) bewusst abschaltbar.
+    nur_oeffentliche_ziele: bool = False
     follow_robots: bool = True
     check_exposed_paths: bool = True
     check_external_intel: bool = True   # wordpress.org / OSV / endoflife.date

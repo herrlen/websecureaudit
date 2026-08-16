@@ -122,9 +122,11 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
     gate.blockers = [f for f in result.findings
                      if f.blocks_golive and not f.accepted]
     gate.accepted = [f for f in result.findings if f.accepted]
+    # Nachweise zaehlen hier nicht mit: Sie sind von aussen nicht pruefbar und
+    # stehen als Checkliste im Report.
     gate.high = [f for f in result.findings
                  if f.severity in (Severity.HIGH, Severity.CRITICAL)
-                 and not f.accepted]
+                 and not f.accepted and not f.id.startswith("evid.")]
     gate.conditionals = [f for f in result.findings
                          if f.severity is Severity.CONDITIONAL and not f.accepted]
     gate.manual_reviews = [f for f in result.findings
@@ -161,13 +163,16 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
             f"{n} {'Befund mit hoher Priorität ist' if n == 1 else 'Befunde mit hoher Priorität sind'}"
             f" weder behoben noch formal akzeptiert.")
     if gate.missing_evidence:
-        gate.verdict = REVIEW
+        # Bewusst ohne Einfluss auf das Urteil: Ein Scanner sieht nicht, ob ein
+        # Dokument existiert. Der Hinweis nennt die Checkliste, mehr nicht.
         n = len(gate.missing_evidence)
         gate.reasons.append(
-            f"{n} erforderliche{'r' if n == 1 else ''} "
-            f"{'Nachweis fehlt' if n == 1 else 'Nachweise fehlen'}: "
+            f"Hinweis, ohne Einfluss auf dieses Urteil: "
+            f"{n} Nachweis{'' if n == 1 else 'e'} der Checkliste "
+            f"{'ist' if n == 1 else 'sind'} nicht hinterlegt – "
             + ", ".join(e["titel"] for e in gate.missing_evidence[:4])
-            + (" …" if len(gate.missing_evidence) > 4 else ""))
+            + (" …" if len(gate.missing_evidence) > 4 else "")
+            + ". Ob sie vorliegen, kann von aussen niemand feststellen.")
     if gate.unconfirmed:
         gate.verdict = REVIEW
         n = len(gate.unconfirmed)

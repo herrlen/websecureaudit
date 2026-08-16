@@ -33,6 +33,7 @@ AUDIT_MAX_PAGES = int(os.getenv("AUDIT_MAX_PAGES", "8"))
 AUDIT_QUEUE_SIZE = int(os.getenv("AUDIT_QUEUE_SIZE", "20"))
 AUDIT_MAX_PER_WINDOW = int(os.getenv("AUDIT_MAX_PER_HOUR", "3"))
 MAIL_SENDER_NAME = os.getenv("MAIL_SENDER_NAME", "WebSecureAudit")
+MAX_BODY_BYTES = 64 * 1024
 
 # Rechtsstand, auf den sich die geprüften Normen beziehen.
 RECHTSSTAND = "2026-08-16"
@@ -327,8 +328,11 @@ class WebSecureAuditApp:
                 self._antwort(response)
 
             def do_POST(self):
-                length = int(self.headers.get("Content-Length", "0"))
-                raw = self.rfile.read(length).decode("utf-8", errors="replace")
+                length = int(self.headers.get("Content-Length", "0") or 0)
+                if length > MAX_BODY_BYTES:
+                    return self._antwort(Response(
+                        _landing_page_html(form_error="Die Anfrage ist zu groß."), 413))
+                raw = self.rfile.read(max(0, length)).decode("utf-8", errors="replace")
                 form = {}
                 for key, values in parse_qs(raw, keep_blank_values=True).items():
                     form[key] = values[0]
@@ -460,7 +464,8 @@ def _run_audit(domain: str) -> tuple[bytes, dict, dict]:
     from webaudit.roadmap import build as build_roadmap
     from webaudit.scanner import scan
 
-    config = Config(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT)
+    config = Config(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT,
+                    nur_oeffentliche_ziele=True)
     result = scan(f"https://{domain}", config)
     if result.errors and not result.findings:
         raise ValueError("; ".join(result.errors))
@@ -531,6 +536,11 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
             f"Minuten an {recipient} gesendet.")
 
 
+def _kopfzeile(wert: str) -> str:
+    """Entfernt Steuerzeichen, die eine Mail-Kopfzeile aufbrechen könnten."""
+    return re.sub(r"[\r\n\t]+", " ", wert or "").strip()
+
+
 def _smtp_configured() -> bool:
     host = os.getenv("MAIL_HOST")
     user = os.getenv("MAIL_USER")
@@ -549,6 +559,11 @@ def _send_mail(recipient: str, subject: str, text: str, html_body: str,
     mail_from = os.getenv("MAIL_FROM", smtp_user or "noreply@websecureaudit.de")
 
     message = EmailMessage()
+    # Zeilenumbrueche aus Formulardaten wuerden sonst eigene Kopfzeilen
+    # erzeugen (Header-Injection).
+    subject = _kopfzeile(subject)
+    recipient = _kopfzeile(recipient)
+    reply_to = _kopfzeile(reply_to)
     message["Subject"] = subject
     message["From"] = mail_from
     message["To"] = recipient
@@ -1836,9 +1851,28 @@ def _system_audit_html(form: dict[str, str] | None = None,
           {hinweis}
         </div>
 
+        <h2>Code-Analyse</h2>
+        <p>Von außen ist der Quelltext unsichtbar – die häufigsten schweren Fehler
+           stecken aber genau dort. Liegt der Code vor (Repository-Zugang oder
+           Archiv), wird er zusätzlich gegen einen festen Regelkatalog geprüft:</p>
+        <ul>
+          <li><strong>Geheimnisse im Code</strong> – Schlüssel, Token, Passwörter,
+            versehentlich eingecheckte <code>.env</code>-Dateien</li>
+          <li><strong>SQL ohne Platzhalter</strong>, unescapte Ausgaben, fehlende
+            Eingabebereinigung – die Wege zu SQL-Injection und XSS</li>
+          <li><strong>Fehlende Rechte- und Nonce-Prüfungen</strong> vor
+            schreibenden Aktionen</li>
+          <li><strong>Tracking vor der Einwilligung</strong> im Template</li>
+          <li><strong>Entwicklungsartefakte</strong> im Auslieferungsstand:
+            Debug-Ausgaben, Testzugänge, offene Konfiguration</li>
+        </ul>
+        <p>Das Ergebnis ist eine Liste mit Datei und Zeile, dazu die Regel, die
+           verletzt wurde – nachvollziehbar und wiederholbar prüfbar.</p>
+
         <h2>Was Sie bekommen</h2>
         <ul>
           <li>Bericht über den öffentlichen und den angemeldeten Teil</li>
+          <li>Befunde aus der Code-Analyse mit Datei und Zeile, sofern Code vorliegt</li>
           <li>Benutzerkonten, Rollen und verwaiste Zugänge</li>
           <li>Plugin- und Theme-Stände samt bekannter Schwachstellen</li>
           <li>Ausstehende Updates mit Dringlichkeit</li>

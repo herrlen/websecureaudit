@@ -6,12 +6,47 @@ import time
 import urllib.parse as urlparse
 from typing import Any
 
+import ipaddress
+import socket
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from .config import Config
 from .models import Page
+
+
+
+class ZielNichtErlaubt(ValueError):
+    """Das Ziel zeigt auf eine nicht öffentlich routbare Adresse."""
+
+
+def _ist_oeffentlich(host: str) -> bool:
+    """Löst den Host auf und verlangt öffentlich routbare Adressen."""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except socket.gaierror:
+        return False
+    for info in infos:
+        adresse = ipaddress.ip_address(info[4][0])
+        if not adresse.is_global or adresse.is_multicast:
+            return False
+    return True
+
+
+def pruefe_ziel(url: str) -> None:
+    """Wirft ZielNichtErlaubt, wenn die URL ins private Netz zeigt.
+
+    Wird vor jedem Request geprüft, nicht nur beim Start: Eine öffentliche
+    Adresse kann per Weiterleitung auf 127.0.0.1 oder ins interne Netz
+    verweisen. Ohne diese Prüfung wäre jeder Scan ein Werkzeug, um fremde
+    Netze von innen abzuklopfen.
+    """
+    host = urlparse.urlparse(url).hostname or ""
+    if not host or not _ist_oeffentlich(host):
+        raise ZielNichtErlaubt(f"Ziel nicht erlaubt: {host or url}")
+
 
 
 class Client:
@@ -58,6 +93,12 @@ class Client:
         key = f"{method}:{url}:{allow_redirects}"
         if use_cache and key in self._cache:
             return self._cache[key]
+        if self.config.nur_oeffentliche_ziele:
+            try:
+                pruefe_ziel(url)
+            except ZielNichtErlaubt as exc:
+                return Page(url=url, status=0, headers={}, html="", elapsed_ms=0.0,
+                            bytes=0, error=str(exc))
         self._throttle()
         self.request_count += 1
         started = time.monotonic()
@@ -69,6 +110,9 @@ class Client:
                 verify=self.config.verify_tls,
                 **kwargs,
             )
+            # Auch das Ziel nach Weiterleitungen muss oeffentlich sein.
+            if self.config.nur_oeffentliche_ziele and resp.history:
+                pruefe_ziel(resp.url)
             elapsed = (time.monotonic() - started) * 1000
             ctype = resp.headers.get("Content-Type", "")
             is_text = any(t in ctype for t in
@@ -87,6 +131,9 @@ class Client:
         except requests.exceptions.SSLError as exc:
             page = Page(url=url, status=0, headers={}, html="", elapsed_ms=0,
                         bytes=0, final_url=url, error=f"TLS-Fehler: {exc}")
+        except ZielNichtErlaubt as exc:
+            return Page(url=url, status=0, headers={}, html="", elapsed_ms=0.0,
+                        bytes=0, error=str(exc))
         except requests.RequestException as exc:
             page = Page(url=url, status=0, headers={}, html="", elapsed_ms=0,
                         bytes=0, final_url=url, error=str(exc))
