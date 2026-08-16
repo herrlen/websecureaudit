@@ -200,12 +200,12 @@ def _rate_limited(key: str) -> bool:
         return False
 
 
-def _run_audit(domain: str) -> tuple[str, dict]:
-    """Prüft die Domain mit webaudit und liefert (HTML-Report, Kennzahlen)."""
+def _run_audit(domain: str) -> tuple[bytes, dict]:
+    """Prüft die Domain mit webaudit und liefert (PDF-Report, Kennzahlen)."""
     from webaudit import __version__ as webaudit_version
     from webaudit import claudeplan, scoring
     from webaudit.config import Config
-    from webaudit.report import render_html
+    from webaudit.report import render_pdf
     from webaudit.roadmap import build as build_roadmap
     from webaudit.scanner import scan
 
@@ -218,7 +218,7 @@ def _run_audit(domain: str) -> tuple[str, dict]:
     plan = build_roadmap(result, config.rates)
     with tempfile.TemporaryDirectory(prefix="websecureaudit-") as tmp:
         claude = claudeplan.generate(result, plan, Path(tmp))
-        report = render_html(result, summary, plan, claude, webaudit_version)
+        report = render_pdf(result, summary, plan, claude, webaudit_version)
     return report, summary
 
 
@@ -282,7 +282,7 @@ def _smtp_configured() -> bool:
 
 
 def _send_mail(recipient: str, subject: str, text: str, html_body: str,
-               attachment: tuple[str, str] | None = None) -> None:
+               attachment: tuple[str, bytes] | None = None) -> None:
     """Verschickt eine Mail; wirft bei Fehlern, damit der Worker es protokolliert."""
     smtp_host = os.getenv("MAIL_HOST")
     smtp_user = os.getenv("MAIL_USER")
@@ -298,8 +298,8 @@ def _send_mail(recipient: str, subject: str, text: str, html_body: str,
     message.add_alternative(html_body, subtype="html")
     if attachment:
         filename, content = attachment
-        message.add_attachment(content.encode("utf-8"), maintype="text",
-                               subtype="html", filename=filename)
+        message.add_attachment(content, maintype="application", subtype="pdf",
+                               filename=filename)
 
     with smtplib.SMTP(smtp_host, smtp_port, timeout=60) as server:
         if os.getenv("MAIL_USE_TLS", "true").lower() == "true":
@@ -327,7 +327,7 @@ def _mail_frame(inner: str) -> str:
         """
 
 
-def _send_report_mail(recipient: str, domain: str, report_html: str,
+def _send_report_mail(recipient: str, domain: str, report_pdf: bytes,
                       summary: dict) -> None:
     counts = summary["counts"]
     safe_domain = html.escape(domain)
@@ -345,7 +345,7 @@ def _send_report_mail(recipient: str, domain: str, report_html: str,
             f"Gesamtergebnis: {summary['overall']}/100 – Note {summary['grade']} "
             f"({summary['grade_label']})\n"
             f"Befunde: {summary['issue_count']}\n\n"
-            f"Der vollständige Bericht liegt als HTML-Datei im Anhang.")
+            f"Der vollständige Bericht liegt als PDF im Anhang.")
     inner = f"""
               <h1 style="margin-top:0;">Bericht für {safe_domain}</h1>
               <p style="font-size:28px; font-weight:bold; margin:8px 0;">
@@ -354,12 +354,12 @@ def _send_report_mail(recipient: str, domain: str, report_html: str,
               </p>
               <p>{summary['issue_count']} Befund(e) insgesamt:</p>
               <table style="border-collapse:collapse;">{rows}</table>
-              <p><strong>Der vollständige Bericht liegt dieser E-Mail als
-              HTML-Datei bei</strong> – mit Einzelbefunden, Belegen,
+              <p><strong>Der vollständige Bericht liegt dieser E-Mail als PDF
+              bei</strong> – mit Einzelbefunden, Belegen samt Quellenangabe,
               Maßnahmenplan und Kostenindikation.</p>
     """
     _send_mail(recipient, subject, text, _mail_frame(inner),
-               attachment=(f"websecureaudit-{domain}.html", report_html))
+               attachment=(f"websecureaudit-{domain}.pdf", report_pdf))
 
 
 def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:

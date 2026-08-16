@@ -9,7 +9,7 @@ from pathlib import Path
 from . import __version__
 from .config import Config
 from .models import Severity
-from .report import render_html, render_markdown
+from .report import render_html, render_markdown, render_pdf
 from .roadmap import build as build_roadmap
 from .roadmap import to_dict as roadmap_to_dict
 from .scope import Scope, template_yaml
@@ -103,7 +103,7 @@ Exit-Codes: 0 ok · 1 Schwelle --fail-on erreicht · 2 Fehler ·
     r.add_argument("--currency", default=None, help="Währung (Standard EUR)")
 
     o = s.add_argument_group("Ausgabe")
-    o.add_argument("--format", choices=["all", "html", "md", "json"], default="all")
+    o.add_argument("--format", choices=["all", "html", "md", "json", "pdf"], default="all")
     o.add_argument("--open", action="store_true", help="Report danach öffnen")
     o.add_argument("-q", "--quiet", action="store_true")
     o.add_argument("--expect-resolved", metavar="ID",
@@ -225,6 +225,10 @@ def cmd_scan(args) -> int:
         path = out_dir / "report.html"
         path.write_text(render_html(result, summary, plan, claude, __version__),
                         encoding="utf-8")
+        written.append(path)
+    if args.format in ("all", "pdf"):
+        path = out_dir / "report.pdf"
+        path.write_bytes(render_pdf(result, summary, plan, claude, __version__))
         written.append(path)
 
     _print_summary(result, summary, plan, claude, written, quiet)

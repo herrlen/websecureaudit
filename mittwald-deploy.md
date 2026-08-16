@@ -29,14 +29,16 @@ rsync -av -e "$SSH_P" app.py start.sh requirements.txt README.md "$REMOTE/"
 rsync -a --delete --exclude __pycache__ -e "$SSH_P" webaudit/ "$REMOTE/webaudit-src/"
 ```
 
-After changing `webaudit/`, reinstall it inside the app container. Note that
+After changing `webaudit/`, reinstall it inside the app container. Two traps:
 Mittwald pins `pip` to a target directory via `PIP_TARGET`, so `--user` fails —
-install without any location flag:
+install without any location flag. And pip skips a reinstall when the version in
+`pyproject.toml` is unchanged, so **bump the version** (or pass
+`--force-reinstall`), otherwise the old code silently stays in place:
 
 ```bash
 ssh -l len.messerschmidt@gmail.com@a-pe8dwc -i ~/.ssh/mittwald_vouchmi \
   ssh.schmalge.project.host \
-  'cd /home/p-apz27n/html/websecureaudit-y4irc && python -m pip install ./webaudit-src'
+  'cd /home/p-apz27n/html/websecureaudit-y4irc && python -m pip install --upgrade ./webaudit-src'
 ```
 
 **The platform does not restart the app when files change** — you have to restart
@@ -72,9 +74,16 @@ The app entry is [app.py](app.py); all HTML of the page itself is inline.
 
 **The form runs a real audit.** On submit the domain goes into an in-process
 queue; a single background worker scans it with `webaudit` (~25 s for a small
-site) and mails the rendered `report.html` as an attachment. The page answers
-immediately with "wird erstellt und in wenigen Minuten gesendet" — nothing is
-computed inside the request.
+site) and mails the report as a **PDF attachment** (~47 KB / 14 pages for a small
+site). The page answers immediately with "wird erstellt und in wenigen Minuten
+gesendet" — nothing is computed inside the request.
+
+The PDF is set directly from the scan data by
+[webaudit/webaudit/report/pdf.py](webaudit/webaudit/report/pdf.py) using
+ReportLab, not converted from the HTML report: WeasyPrint needs
+`libgobject`/Cairo/Pango and Chromium is not available on this hosting, so
+HTML→PDF conversion is not an option here. Same data source as the HTML report,
+separate print layout.
 
 Guard rails, all in [app.py](app.py):
 
