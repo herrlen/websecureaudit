@@ -1,3 +1,8 @@
-# No external dependencies required for this static Python landing page.
-# If you want to use a production WSGI server later, add:
-# gunicorn==22.0.0
+# Die Landingpage selbst kommt ohne Fremdpakete aus.
+# Für die echte Domain-Prüfung wird das Werkzeug aus webaudit/ importiert;
+# dessen Abhängigkeiten stehen in webaudit/pyproject.toml und werden auf dem
+# Server mit `pip install --user ./webaudit-src` mitinstalliert.
+requests>=2.31
+beautifulsoup4>=4.12
+jinja2>=3.1
+pyyaml>=6.0

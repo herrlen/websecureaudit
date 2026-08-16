@@ -2,10 +2,18 @@
 from __future__ import annotations
 
 import html
+import ipaddress
+import logging
 import os
+import queue
 import re
 import smtplib
+import socket
+import tempfile
+import threading
+import time
 from email.message import EmailMessage
+from pathlib import Path
 from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
@@ -13,6 +21,24 @@ PAYPAL_DONATE_URL = (
     "https://www.paypal.com/donate/?business=Len.Messerschmidt%40outlook.com"
     "&no_note=1&currency_code=EUR"
 )
+
+AUDIT_USER_AGENT = ("Mozilla/5.0 (compatible; WebSecureAudit/1.0; "
+                    "+https://websecureaudit.de/) AuditBot")
+AUDIT_MAX_PAGES = int(os.getenv("AUDIT_MAX_PAGES", "8"))
+AUDIT_QUEUE_SIZE = int(os.getenv("AUDIT_QUEUE_SIZE", "20"))
+AUDIT_MAX_PER_WINDOW = int(os.getenv("AUDIT_MAX_PER_HOUR", "3"))
+AUDIT_RATE_WINDOW_S = 3600.0
+
+_LOG = logging.getLogger("websecureaudit")
+_audit_queue: "queue.Queue[tuple[str, str]]" = queue.Queue(maxsize=AUDIT_QUEUE_SIZE)
+_worker: threading.Thread | None = None
+_worker_lock = threading.Lock()
+_rate_hits: dict[str, list[float]] = {}
+_rate_lock = threading.Lock()
+
+# Interner Formularschlüssel, unter dem der HTTP-Handler die Client-IP
+# durchreicht; aus einem echten Formular kann er nicht stammen.
+CLIENT_IP_FIELD = "_client_ip"
 
 
 def _load_env_file(path: str | None = None) -> None:
@@ -98,6 +124,10 @@ class WebSecureAuditApp:
                 form = {}
                 for key, values in parse_qs(raw, keep_blank_values=True).items():
                     form[key] = values[0]
+                # Vom Client gesendete Werte dürfen die IP nicht überschreiben.
+                forwarded = self.headers.get("X-Forwarded-For", "")
+                form[CLIENT_IP_FIELD] = (forwarded.split(",")[0].strip()
+                                         or self.client_address[0])
                 parsed = urlparse(self.path)
                 response = self.server.app.dispatch("POST", parsed.path, form)
                 self.send_response(response.status_code)
@@ -109,8 +139,10 @@ class WebSecureAuditApp:
             def log_message(self, format, *args):
                 return
 
-        class Server(socketserver.TCPServer):
+        class Server(socketserver.ThreadingTCPServer):
+            # Ohne Threads blockiert ein langsamer Client die gesamte Seite.
             allow_reuse_address = True
+            daemon_threads = True
 
         server = Server((host, port), Handler)
         server.app = self
@@ -139,92 +171,213 @@ def _validate_domain(value: str) -> str:
     return domain
 
 
-def _demo_report(domain: str) -> str:
-    return f"""
-    <h1>Go-Live-Audit</h1>
-    <p><strong>Domain:</strong> {html.escape(domain)}</p>
-    <p><strong>Ergebnis:</strong> REVIEW_REQUIRED</p>
-    <p><strong>Gesamtnote:</strong> 71/100</p>
-    <div class="audit-grid">
-      <section>
-        <h2>Sicherheit</h2>
-        <ul>
-          <li>HSTS, X-Frame-Options und CSP prüfen</li>
-          <li>Cookie-Sicherheit, CSRF und Mixed Content prüfen</li>
-          <li>Offene Dateien wie .env, .git, .bak und Debug-Logs prüfen</li>
-        </ul>
-      </section>
-      <section>
-        <h2>SEO &amp; GEO</h2>
-        <ul>
-          <li>Title, Description, Canonical, Open Graph, hreflang</li>
-          <li>llms.txt, Sitemap, robots.txt und strukturierte Daten</li>
-          <li>KI-Crawler-Sichtbarkeit und Indexierungsregeln prüfen</li>
-        </ul>
-      </section>
-      <section>
-        <h2>Datenschutz &amp; DSGVO</h2>
-        <ul>
-          <li>Consent-Mechanik und Tracker vor Einwilligung prüfen</li>
-          <li>Impressum, Kontaktwege und Datenschutzhinweise prüfen</li>
-          <li>Nachweise für Verarbeitung, Betroffenenrechte und Logging prüfen</li>
-        </ul>
-      </section>
-    </div>
-    <h2>Empfohlene Maßnahmen</h2>
-    <ul>
-      <li>Security Headers ergänzen und CSP in Report-Only prüfen</li>
-      <li>llms.txt und Sitemap ergänzen</li>
-      <li>Consent-Mechanik und Nachweisdokumente korrigieren</li>
-    </ul>
+def _assert_scannable(domain: str) -> None:
+    """Nur öffentlich erreichbare Ziele prüfen.
+
+    Ohne diese Sperre wäre das Formular ein Werkzeug, um aus dem Hosting
+    heraus interne Adressen abzuklopfen (SSRF).
     """
+    try:
+        infos = socket.getaddrinfo(domain, None)
+    except socket.gaierror:
+        raise ValueError("Diese Domain ist im DNS nicht auflösbar.")
+    for info in infos:
+        address = ipaddress.ip_address(info[4][0])
+        if not address.is_global or address.is_multicast:
+            raise ValueError("Diese Adresse wird nicht geprüft.")
 
 
-def _send_email(recipient: str, domain: str, html_report: str) -> tuple[bool, str]:
+def _rate_limited(key: str) -> bool:
+    """Einfaches Zeitfensterlimit je Absender-IP und je Empfängeradresse."""
+    now = time.monotonic()
+    with _rate_lock:
+        hits = [t for t in _rate_hits.get(key, []) if now - t < AUDIT_RATE_WINDOW_S]
+        if len(hits) >= AUDIT_MAX_PER_WINDOW:
+            _rate_hits[key] = hits
+            return True
+        hits.append(now)
+        _rate_hits[key] = hits
+        return False
+
+
+def _run_audit(domain: str) -> tuple[str, dict]:
+    """Prüft die Domain mit webaudit und liefert (HTML-Report, Kennzahlen)."""
+    from webaudit import __version__ as webaudit_version
+    from webaudit import claudeplan, scoring
+    from webaudit.config import Config
+    from webaudit.report import render_html
+    from webaudit.roadmap import build as build_roadmap
+    from webaudit.scanner import scan
+
+    config = Config(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT)
+    result = scan(f"https://{domain}", config)
+    if result.errors and not result.findings:
+        raise ValueError("; ".join(result.errors))
+
+    summary = scoring.summarize(result)
+    plan = build_roadmap(result, config.rates)
+    with tempfile.TemporaryDirectory(prefix="websecureaudit-") as tmp:
+        claude = claudeplan.generate(result, plan, Path(tmp))
+        report = render_html(result, summary, plan, claude, webaudit_version)
+    return report, summary
+
+
+def _audit_worker() -> None:
+    """Arbeitet die Prüfaufträge nacheinander ab.
+
+    Bewusst ein einzelner Worker: ein Scan erzeugt Last auf einer fremden
+    Seite, mehrere gleichzeitig wären weder höflich noch nötig.
+    """
+    while True:
+        domain, recipient = _audit_queue.get()
+        try:
+            report, summary = _run_audit(domain)
+            _send_report_mail(recipient, domain, report, summary)
+            _LOG.info("Bericht für %s versendet (%s/100)", domain, summary["overall"])
+        except Exception as exc:  # noqa: BLE001 - der Worker darf nie sterben
+            _LOG.exception("Prüfung für %s fehlgeschlagen", domain)
+            try:
+                _send_failure_mail(recipient, domain, str(exc))
+            except Exception:  # noqa: BLE001
+                _LOG.exception("Fehlermeldung an %s nicht zustellbar", recipient)
+        finally:
+            _audit_queue.task_done()
+
+
+def _ensure_worker() -> None:
+    global _worker
+    with _worker_lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_audit_worker,
+                                       name="audit-worker", daemon=True)
+            _worker.start()
+
+
+def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
+    """Nimmt einen Prüfauftrag an; gibt die Bestätigung für die Seite zurück."""
+    if not _smtp_configured():
+        raise ValueError("Der Versand ist derzeit nicht konfiguriert. "
+                         "Bitte versuchen Sie es später erneut.")
+    _assert_scannable(domain)
+    for key in (f"ip:{client_ip}" if client_ip else "", f"mail:{recipient.lower()}"):
+        if key and _rate_limited(key):
+            raise ValueError(f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Prüfungen "
+                             f"pro Stunde möglich. Bitte später erneut versuchen.")
+
+    _ensure_worker()
+    try:
+        _audit_queue.put_nowait((domain, recipient))
+    except queue.Full:
+        raise ValueError("Es warten derzeit zu viele Prüfungen. "
+                         "Bitte versuchen Sie es in einigen Minuten erneut.")
+    return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
+            f"Minuten an {recipient} gesendet.")
+
+
+def _smtp_configured() -> bool:
+    host = os.getenv("MAIL_HOST")
+    user = os.getenv("MAIL_USER")
+    password = os.getenv("MAIL_PASSWORD")
+    return bool(host) and not (user and not password)
+
+
+def _send_mail(recipient: str, subject: str, text: str, html_body: str,
+               attachment: tuple[str, str] | None = None) -> None:
+    """Verschickt eine Mail; wirft bei Fehlern, damit der Worker es protokolliert."""
     smtp_host = os.getenv("MAIL_HOST")
     smtp_user = os.getenv("MAIL_USER")
     smtp_password = os.getenv("MAIL_PASSWORD")
     smtp_port = int(os.getenv("MAIL_PORT", "587"))
     mail_from = os.getenv("MAIL_FROM", smtp_user or "noreply@websecureaudit.de")
 
-    if not smtp_host or (smtp_user and not smtp_password):
-        return False, "SMTP ist nicht konfiguriert; der Bericht wurde als Demo ausgegeben."
-
     message = EmailMessage()
-    message["Subject"] = f"WebSecureAudit – Ergebnis für {domain}"
+    message["Subject"] = subject
     message["From"] = mail_from
     message["To"] = recipient
-    message.set_content("Der vollständige WebSecureAudit-Bericht liegt im HTML-Teil dieser E-Mail vor.")
-    message.add_alternative(
-        """
+    message.set_content(text)
+    message.add_alternative(html_body, subtype="html")
+    if attachment:
+        filename, content = attachment
+        message.add_attachment(content.encode("utf-8"), maintype="text",
+                               subtype="html", filename=filename)
+
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=60) as server:
+        if os.getenv("MAIL_USE_TLS", "true").lower() == "true":
+            server.starttls()
+        if smtp_user and smtp_password:
+            server.login(smtp_user, smtp_password)
+        server.send_message(message)
+
+
+def _mail_frame(inner: str) -> str:
+    return f"""
         <html>
           <body style="font-family: Arial, sans-serif; background:#f8fafc; color:#0f172a; padding:24px;">
-            <div style="max-width:900px; margin:0 auto; background:#fff; border-radius:16px; padding:24px; border:1px solid #e2e8f0;">
-              <h1>WebSecureAudit – Ergebnis</h1>
-              <p><strong>Domain:</strong> """ + html.escape(domain) + """</p>
-              <p>Im Bericht sind Sicherheit, SEO/GEO, Datenschutz und Nachweise zusammengefasst.</p>
-              <p><a href="""" + PAYPAL_DONATE_URL + """" target="_blank">PayPal unterstützen</a></p>
-              <hr />
-              """ + html_report + """
-              <hr />
-              <p>Spendenkonto: Len.Messerschmidt@outlook.com</p>
+            <div style="max-width:640px; margin:0 auto; background:#fff; border-radius:16px; padding:24px; border:1px solid #e2e8f0;">
+              {inner}
+              <hr style="border:0; border-top:1px solid #e2e8f0; margin:24px 0;" />
+              <p style="font-size:13px; color:#475569;">
+                Diese Prüfung ist automatisiert und ersetzt kein manuelles Sicherheitsaudit.
+                Unterstützen können Sie das Projekt per
+                <a href="{PAYPAL_DONATE_URL}">PayPal</a>.
+              </p>
             </div>
           </body>
         </html>
-        """,
-        subtype="html",
-    )
+        """
 
-    try:
-        with smtplib.SMTP(smtp_host, smtp_port, timeout=20) as server:
-            if os.getenv("MAIL_USE_TLS", "true").lower() == "true":
-                server.starttls()
-            if smtp_user and smtp_password:
-                server.login(smtp_user, smtp_password)
-            server.send_message(message)
-        return True, "Audit wurde erfolgreich an die E-Mail-Adresse versendet."
-    except Exception as exc:  # pragma: no cover - SMTP-Verbindung kann lokal fehlen
-        return False, f"E-Mail-Versand fehlgeschlagen: {exc}"
+
+def _send_report_mail(recipient: str, domain: str, report_html: str,
+                      summary: dict) -> None:
+    counts = summary["counts"]
+    safe_domain = html.escape(domain)
+    rows = "".join(
+        f"<tr><td style='padding:4px 12px 4px 0;'>{html.escape(label)}</td>"
+        f"<td style='padding:4px 0; font-weight:bold;'>{count}</td></tr>"
+        for label, count in (("Kritisch", counts.get("critical", 0)),
+                             ("Hoch", counts.get("high", 0)),
+                             ("Mittel", counts.get("medium", 0)),
+                             ("Niedrig", counts.get("low", 0)))
+    )
+    subject = (f"WebSecureAudit – {domain}: {summary['overall']}/100 "
+               f"(Note {summary['grade']})")
+    text = (f"Der Bericht für {domain} ist fertig.\n\n"
+            f"Gesamtergebnis: {summary['overall']}/100 – Note {summary['grade']} "
+            f"({summary['grade_label']})\n"
+            f"Befunde: {summary['issue_count']}\n\n"
+            f"Der vollständige Bericht liegt als HTML-Datei im Anhang.")
+    inner = f"""
+              <h1 style="margin-top:0;">Bericht für {safe_domain}</h1>
+              <p style="font-size:28px; font-weight:bold; margin:8px 0;">
+                {summary['overall']}/100 – Note {html.escape(str(summary['grade']))}
+                <span style="font-size:16px; font-weight:normal;">({html.escape(str(summary['grade_label']))})</span>
+              </p>
+              <p>{summary['issue_count']} Befund(e) insgesamt:</p>
+              <table style="border-collapse:collapse;">{rows}</table>
+              <p><strong>Der vollständige Bericht liegt dieser E-Mail als
+              HTML-Datei bei</strong> – mit Einzelbefunden, Belegen,
+              Maßnahmenplan und Kostenindikation.</p>
+    """
+    _send_mail(recipient, subject, text, _mail_frame(inner),
+               attachment=(f"websecureaudit-{domain}.html", report_html))
+
+
+def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:
+    safe_domain = html.escape(domain)
+    subject = f"WebSecureAudit – Prüfung für {domain} nicht möglich"
+    text = (f"Die Prüfung von {domain} konnte nicht abgeschlossen werden.\n\n"
+            f"Grund: {reason}\n\n"
+            f"Häufigste Ursache: Die Seite war nicht erreichbar oder hat die "
+            f"Prüfung blockiert.")
+    inner = f"""
+              <h1 style="margin-top:0;">Prüfung für {safe_domain} nicht möglich</h1>
+              <p>Die Analyse konnte nicht abgeschlossen werden.</p>
+              <p style="color:#b91c1c;"><strong>Grund:</strong> {html.escape(reason)}</p>
+              <p>Häufigste Ursache ist eine nicht erreichbare Seite oder eine
+              Firewall, die automatisierte Zugriffe blockiert. Sie können es
+              später erneut versuchen.</p>
+    """
+    _send_mail(recipient, subject, text, _mail_frame(inner))
 
 
 def _landing_page_html(form_error: str | None = None, success_msg: str | None = None) -> str:
@@ -426,13 +579,13 @@ def create_app() -> WebSecureAuditApp:
         if form:
             domain = (form.get("domain") or "").strip()
             email = (form.get("email") or "").strip()
+            client_ip = form.get(CLIENT_IP_FIELD, "")
             try:
                 checked_domain = _validate_domain(domain)
                 if "@" not in email:
                     raise ValueError("Bitte geben Sie eine gültige E-Mail-Adresse ein.")
-                report = _demo_report(checked_domain)
-                message = _send_email(email, checked_domain, report)
-                return Response(_landing_page_html(success_msg=f"{message[1]} ({checked_domain})"), 200)
+                message = _queue_audit(checked_domain, email, client_ip)
+                return Response(_landing_page_html(success_msg=message), 200)
             except ValueError as exc:
                 return Response(_landing_page_html(form_error=str(exc)), 200)
         return Response(_landing_page_html(), 200)

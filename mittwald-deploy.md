@@ -19,18 +19,34 @@ The runtime only provides `python`, not `python3`, so the entrypoint calls
 ## 2) Deploy an update
 
 ```bash
-rsync -av -e "ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n" \
-  app.py start.sh requirements.txt README.md \
-  ssh.schmalge.project.host:/home/p-apz27n/html/websecureaudit-y4irc/
+REMOTE=ssh.schmalge.project.host:/home/p-apz27n/html/websecureaudit-y4irc
+SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
+
+# Landingpage
+rsync -av -e "$SSH_P" app.py start.sh requirements.txt README.md "$REMOTE/"
+
+# Prüfwerkzeug (nur nötig, wenn sich webaudit/ geändert hat)
+rsync -a --delete --exclude __pycache__ -e "$SSH_P" webaudit/ "$REMOTE/webaudit-src/"
+```
+
+After changing `webaudit/`, reinstall it inside the app container. Note that
+Mittwald pins `pip` to a target directory via `PIP_TARGET`, so `--user` fails —
+install without any location flag:
+
+```bash
+ssh -l len.messerschmidt@gmail.com@a-pe8dwc -i ~/.ssh/mittwald_vouchmi \
+  ssh.schmalge.project.host \
+  'cd /home/p-apz27n/html/websecureaudit-y4irc && python -m pip install ./webaudit-src'
 ```
 
 **The platform does not restart the app when files change** — you have to restart
 it yourself, otherwise the old process keeps serving the old code and the old
-`.env`:
+`.env`. There is no `pkill` in the container, so kill the PID:
 
 ```bash
 ssh -l len.messerschmidt@gmail.com@a-pe8dwc -i ~/.ssh/mittwald_vouchmi \
-  ssh.schmalge.project.host 'pkill -f "app.py"'
+  ssh.schmalge.project.host \
+  'for p in $(ps -eo pid,cmd | grep "python.bin app.py" | grep -v grep | awk "{print \$1}"); do kill $p; done'
 ```
 
 The supervisor starts a fresh process within a few seconds. Note the two different
@@ -48,11 +64,30 @@ The `server.py` in the app directory is the Mittwald scaffold and is unused.
 
 ## 3) App entry point
 
-The app entry is [app.py](app.py) — no external dependencies, all HTML is inline.
+The app entry is [app.py](app.py); all HTML of the page itself is inline.
 
 - Landing page: `/`
 - Preview: `/preview`
 - PayPal donation link is fixed to Len.Messerschmidt@outlook.com
+
+**The form runs a real audit.** On submit the domain goes into an in-process
+queue; a single background worker scans it with `webaudit` (~25 s for a small
+site) and mails the rendered `report.html` as an attachment. The page answers
+immediately with "wird erstellt und in wenigen Minuten gesendet" — nothing is
+computed inside the request.
+
+Guard rails, all in [app.py](app.py):
+
+| | |
+|---|---|
+| `AUDIT_MAX_PAGES` | pages crawled per scan (default 8) |
+| `AUDIT_MAX_PER_HOUR` | scans per IP and per recipient address (default 3) |
+| `AUDIT_QUEUE_SIZE` | queued jobs before the form refuses (default 20) |
+| `_assert_scannable` | rejects targets resolving to private/loopback/reserved IPs (SSRF) |
+
+One worker on purpose: a scan puts load on someone else's site, several at once
+would be neither polite nor necessary. If a scan fails, the requester gets a mail
+saying why instead of silence.
 
 ## 4) E-mail
 
