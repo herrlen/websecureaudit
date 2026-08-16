@@ -438,7 +438,8 @@ def _smtp_configured() -> bool:
 
 
 def _send_mail(recipient: str, subject: str, text: str, html_body: str,
-               attachment: tuple[str, bytes] | None = None) -> None:
+               attachment: tuple[str, bytes] | None = None,
+               reply_to: str = "") -> None:
     """Verschickt eine Mail; wirft bei Fehlern, damit der Worker es protokolliert."""
     smtp_host = os.getenv("MAIL_HOST")
     smtp_user = os.getenv("MAIL_USER")
@@ -450,6 +451,8 @@ def _send_mail(recipient: str, subject: str, text: str, html_body: str,
     message["Subject"] = subject
     message["From"] = mail_from
     message["To"] = recipient
+    if reply_to:
+        message["Reply-To"] = reply_to
     message.set_content(text)
     message.add_alternative(html_body, subtype="html")
     if attachment:
@@ -545,6 +548,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
     error_box = "" if not form_error else f'<div class="error" role="alert">{html.escape(form_error)}</div>'
     success_box = "" if not success_msg else f'<div class="status" role="status">{html.escape(success_msg)}</div>'
     phase_cards = _phase_cards_html()
+    topbar = _topbar("/")
+    theme_script = THEME_SCRIPT
     return f"""
     <!doctype html>
     <html lang="de">
@@ -553,96 +558,173 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>WebSecureAudit</title>
       <style>
-        :root {{ --bg: #0f172a; --panel: #111827; --card: #fff; --muted: #475569; --line: #e2e8f0; --accent: #2563eb; --accent-2: #0ea5e9; --success: #16a34a; --error: #ef4444; }}
+        /* Hell ist der Standard. Dunkel gibt es nur über den Umschalter,
+           deshalb bewusst kein prefers-color-scheme. Kontraste geprüft:
+           Fließtext #41464d auf #ffffff 9.0:1, Links #0369a1 auf #ffffff
+           5.9:1, weiße Schrift auf dem Knopf #0369a1 ebenfalls 5.9:1. */
+        :root {{
+          --plane:#ffffff; --surface:#f8fafc; --surface-2:#eef2f7;
+          --ink:#0b0b0b; --ink-2:#41464d; --ink-3:#6b7280;
+          --line:#e2e8f0; --line-strong:#cbd5e1;
+          --link:#0369a1; --link-hover:#075985;
+          --cta:#0369a1; --cta-ink:#ffffff;
+          --ok-bg:#e7f6e7; --ok-ink:#0a5c0a; --ok-line:#8fd08f;
+          --err-bg:#fbeceb; --err-ink:#a02020; --err-line:#e8a3a0;
+        }}
+        :root[data-theme="dark"] {{
+          --plane:#0f172a; --surface:#141d33; --surface-2:#1c2540;
+          --ink:#f1f5f9; --ink-2:#cbd5e1; --ink-3:#94a3b8;
+          --line:#243049; --line-strong:#33415c;
+          --link:#7dd3fc; --link-hover:#bae6fd;
+          --cta:#0284c7; --cta-ink:#ffffff;
+          --ok-bg:#0d2a16; --ok-ink:#b7f0c2; --ok-line:#1f5c33;
+          --err-bg:#2c1214; --err-ink:#fecaca; --err-line:#7f2a2a;
+        }}
         * {{ box-sizing: border-box; }}
-        body {{ margin:0; font-family: Arial, sans-serif; background: linear-gradient(180deg,#081120 0%, #0f172a 100%); color:#e2e8f0; }}
-        .container {{ max-width: 1180px; margin:0 auto; padding:48px 20px 80px; }}
-        .hero {{ display:grid; grid-template-columns:1.15fr 0.85fr; gap:32px; align-items:center; }}
-        .eyebrow {{ display:inline-block; background:#132340; color:#7dd3fc; border:1px solid #1d4ed8; border-radius:999px; padding:7px 12px; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; }}
-        h1 {{ font-size:clamp(2.5rem, 5vw, 4.2rem); line-height:1.05; margin:18px 0 16px; }}
-        p.lead {{ color:#cbd5e1; font-size:1.08rem; line-height:1.7; }}
-        .cta-row {{ display:flex; flex-wrap:wrap; gap:14px; margin-top:24px; }}
-        .btn {{ display:inline-flex; align-items:center; justify-content:center; border-radius:12px; padding:14px 20px; text-decoration:none; font-weight:700; }}
-        .btn.primary {{ background:linear-gradient(135deg, var(--accent), var(--accent-2)); color:#fff; }}
-        .btn.secondary {{ background:transparent; border:1px solid rgba(148,163,184,0.5); color:#e2e8f0; }}
-        .card {{ background: rgba(15,23,42,0.8); border:1px solid rgba(148,163,184,0.2); border-radius:22px; padding:26px; box-shadow:0 20px 45px rgba(15,23,42,0.35); }}
+        body {{ margin:0; font-family: Arial, Helvetica, sans-serif; background:var(--plane);
+                color:var(--ink-2); line-height:1.65; }}
+        a {{ color:var(--link); }}
+        a:hover {{ color:var(--link-hover); }}
+        h1, h2, h3, h4 {{ color:var(--ink); line-height:1.2; }}
+
+        /* Kopfleiste mit Sprungmarken */
+        .topbar {{ position:sticky; top:0; z-index:20; background:var(--plane);
+                   border-bottom:1px solid var(--line); }}
+        .topbar-inner {{ max-width:1180px; margin:0 auto; padding:10px 20px;
+                         display:flex; align-items:center; gap:14px; flex-wrap:wrap; }}
+        .topbar .brand {{ font-weight:700; color:var(--ink); text-decoration:none;
+                          font-size:1.02rem; margin-right:auto; }}
+        .topnav {{ display:flex; gap:2px; flex-wrap:wrap; }}
+        .topnav a {{ font-size:0.9rem; text-decoration:none; color:var(--ink-2);
+                     padding:6px 10px; border-radius:999px; }}
+        .topnav a:hover {{ background:var(--surface-2); color:var(--ink); }}
+        .topbar .btn.small {{ padding:7px 14px; font-size:0.9rem; }}
+        .theme-toggle {{ border:1px solid var(--line-strong); background:var(--surface);
+                         color:var(--ink-2); border-radius:999px; padding:6px 13px;
+                         font:inherit; font-size:0.88rem; cursor:pointer; width:auto; }}
+        .theme-toggle:hover {{ color:var(--ink); }}
+
+        .container {{ max-width:1180px; margin:0 auto; padding:44px 20px 80px; }}
+        .hero {{ display:grid; grid-template-columns:1.15fr 0.85fr; gap:32px; align-items:start; }}
+        .eyebrow {{ display:inline-block; background:var(--surface-2); color:var(--link);
+                    border:1px solid var(--line-strong); border-radius:999px; padding:6px 12px;
+                    font-size:12px; letter-spacing:0.08em; text-transform:uppercase; }}
+        h1 {{ font-size:clamp(2.1rem, 4.4vw, 3.4rem); margin:18px 0 16px; }}
+        p.lead {{ color:var(--ink-2); font-size:1.08rem; line-height:1.7; }}
+        .cta-row {{ display:flex; flex-wrap:wrap; gap:12px; margin-top:24px; }}
+        .btn {{ display:inline-flex; align-items:center; justify-content:center;
+                border-radius:11px; padding:13px 20px; text-decoration:none; font-weight:700; }}
+        .btn.primary {{ background:var(--cta); color:var(--cta-ink); }}
+        .btn.primary:hover {{ background:var(--link-hover); color:var(--cta-ink); }}
+        .btn.secondary {{ background:var(--surface); border:1px solid var(--line-strong);
+                          color:var(--link); }}
+        .btn.secondary:hover {{ background:var(--surface-2); }}
+        .card {{ background:var(--surface); border:1px solid var(--line); border-radius:18px;
+                 padding:24px; }}
         .form-grid {{ display:grid; gap:16px; }}
-        label {{ display:block; font-weight:700; margin-bottom:8px; color:#dbeafe; }}
-        input {{ width:100%; border:1px solid rgba(148,163,184,0.35); background:#020817; color:#f8fafc; border-radius:12px; padding:14px 16px; font-size:1rem; }}
-        button {{ width:100%; border:none; border-radius:12px; background:linear-gradient(135deg, var(--accent), var(--accent-2)); color:#fff; font-size:1rem; font-weight:700; padding:14px 20px; cursor:pointer; }}
-        .grid-3 {{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px; margin-top:52px; }}
-        .mini {{ background: rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.2); border-radius:18px; padding:20px; }}
-        .mini h3 {{ margin-top:0; color:#f8fafc; }}
-        .mini ul {{ margin:12px 0 0 18px; color:#dbeafe; line-height:1.8; }}
-        .audit-section {{ margin-top:72px; }}
-        .audit-grid {{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:22px; }}
-        .audit-grid section {{ background: rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.2); border-radius:18px; padding:22px; }}
-        .audit-grid h3 {{ margin-top:0; }}
-        .status {{ margin-top:18px; background: rgba(22,163,74,0.12); color:#dcfce7; border:1px solid rgba(34,197,94,0.35); border-radius:12px; padding:14px 16px; }}
-        .error {{ margin-top:18px; background: rgba(239,68,68,0.12); color:#fecaca; border:1px solid rgba(239,68,68,0.35); border-radius:12px; padding:14px 16px; }}
-        .field-hint {{ margin:6px 0 0; color:#cbd5e1; font-size:0.86rem; line-height:1.5; }}
+        label {{ display:block; font-weight:700; margin-bottom:8px; color:var(--ink); }}
+        input[type=text], input[type=email], select, textarea {{
+          width:100%; border:1px solid var(--line-strong); background:var(--plane);
+          color:var(--ink); border-radius:11px; padding:13px 15px; font-size:1rem;
+          font-family:inherit; }}
+        textarea {{ min-height:130px; resize:vertical; }}
+        button[type=submit] {{ width:100%; border:none; border-radius:11px;
+          background:var(--cta); color:var(--cta-ink); font-size:1rem; font-weight:700;
+          padding:14px 20px; cursor:pointer; }}
+        button[type=submit]:hover {{ background:var(--link-hover); }}
+        .field-hint {{ margin:6px 0 0; color:var(--ink-3); font-size:0.86rem; line-height:1.5; }}
         .consent {{ display:flex; gap:10px; align-items:flex-start; }}
         .consent input {{ width:20px; height:20px; flex:none; margin-top:2px; }}
-        .consent label {{ font-weight:400; color:#dbeafe; line-height:1.55; font-size:0.92rem; margin:0; }}
-        .consent a {{ color:#7dd3fc; }}
-        .paypal {{ display:inline-block; margin-top:26px; background:#fff; color:#003087; text-decoration:none; border-radius:12px; padding:12px 18px; font-weight:700; }}
+        .consent label {{ font-weight:400; color:var(--ink-2); line-height:1.55;
+                          font-size:0.92rem; margin:0; }}
+        .grid-3 {{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px;
+                   margin-top:24px; }}
+        .mini {{ background:var(--surface); border:1px solid var(--line); border-radius:16px;
+                 padding:20px; }}
+        .mini h3 {{ margin-top:0; font-size:1.05rem; }}
+        .mini ul {{ margin:12px 0 0 18px; padding:0; line-height:1.75; }}
+        .audit-section {{ margin-top:72px; }}
+        .audit-grid {{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px; }}
+        .audit-grid section {{ background:var(--surface); border:1px solid var(--line);
+                               border-radius:16px; padding:20px; }}
+        .audit-grid h3 {{ margin-top:0; font-size:1.05rem; }}
+        .status {{ margin-top:18px; background:var(--ok-bg); color:var(--ok-ink);
+                   border:1px solid var(--ok-line); border-radius:11px; padding:13px 15px; }}
+        .error {{ margin-top:18px; background:var(--err-bg); color:var(--err-ink);
+                  border:1px solid var(--err-line); border-radius:11px; padding:13px 15px; }}
+        .paypal {{ display:inline-block; margin-top:22px; background:var(--surface-2);
+                   border:1px solid var(--line-strong); color:var(--link);
+                   text-decoration:none; border-radius:11px; padding:11px 17px; font-weight:700; }}
+        .hint {{ color:var(--ink-3); font-size:0.86rem; line-height:1.55; }}
 
-
-        /* Phasen */
         .section {{ margin-top:76px; }}
-        .section > h2 {{ font-size:clamp(1.7rem, 3vw, 2.4rem); margin:0 0 10px; }}
-        .section > p.intro {{ color:#cbd5e1; font-size:1.05rem; line-height:1.7; max-width:70ch; margin:0 0 28px; }}
+        .section > h2 {{ font-size:clamp(1.6rem, 3vw, 2.2rem); margin:0 0 10px; }}
+        .section > p.intro {{ color:var(--ink-2); font-size:1.05rem; max-width:70ch; margin:0 0 24px; }}
         .phases {{ display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; }}
-        .phase {{ background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:16px; font-size:0.86rem; }}
-        .phase h3 {{ margin:0; font-size:0.98rem; color:#f8fafc; }}
-        .phase .window {{ margin:4px 0 10px; color:#7dd3fc; font-size:0.82rem; }}
-        .phase .goal {{ color:#dbeafe; line-height:1.65; margin:0 0 18px; }}
-        .phase h4 {{ margin:14px 0 5px; font-size:0.72rem; letter-spacing:0.09em; text-transform:uppercase; color:#cbd5e1; }}
-        .phase .items {{ margin:6px 0 0 16px; padding:0; color:#e2e8f0; line-height:1.5; }}
+        .phase {{ background:var(--surface); border:1px solid var(--line); border-radius:14px;
+                  padding:16px; font-size:0.86rem; }}
+        .phase h3 {{ margin:0; font-size:0.98rem; }}
+        .phase .window {{ margin:4px 0 10px; color:var(--link); font-size:0.82rem; }}
+        .phase .goal {{ color:var(--ink-2); line-height:1.55; margin:0 0 14px; }}
+        .phase h4 {{ margin:14px 0 5px; font-size:0.72rem; letter-spacing:0.09em;
+                     text-transform:uppercase; color:var(--ink-3); }}
+        .phase .items {{ margin:6px 0 0 16px; padding:0; line-height:1.5; }}
         .phase .items li {{ margin-bottom:6px; }}
-        .phase .hint {{ color:#cbd5e1; font-size:0.88rem; margin:6px 0 0; }}
-        .phase .hint a {{ color:#7dd3fc; }}
-        .calc {{ margin-top:24px; background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:20px; color:#dbeafe; line-height:1.7; }}
-        .calc strong {{ color:#f8fafc; }}
+        .phase .hint {{ margin:6px 0 0; }}
+        .calc {{ margin-top:22px; background:var(--surface); border:1px solid var(--line);
+                 border-radius:14px; padding:18px 20px; color:var(--ink-2); }}
+        .calc strong {{ color:var(--ink); }}
 
-        /* Ablauf */
-        .steps {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:18px; list-style:none; margin:0; padding:0; counter-reset:step; }}
-        .steps li {{ background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:20px; }}
-        .steps .step {{ display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:999px; background:#132340; border:1px solid #1d4ed8; color:#7dd3fc; font-weight:700; margin-bottom:10px; }}
-        .steps h3 {{ margin:0 0 6px; font-size:1.05rem; color:#f8fafc; }}
-        .steps p {{ margin:0; color:#dbeafe; line-height:1.6; }}
-        .steps code {{ background:#020817; border:1px solid rgba(148,163,184,0.3); border-radius:6px; padding:1px 5px; }}
-        .honest {{ margin-top:22px; border-left:3px solid #7dd3fc; padding:4px 0 4px 16px; color:#e2e8f0; line-height:1.7; }}
+        .steps {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(230px,1fr));
+                  gap:16px; list-style:none; margin:0; padding:0; }}
+        .steps li {{ background:var(--surface); border:1px solid var(--line);
+                     border-radius:14px; padding:18px; }}
+        .steps .step {{ display:inline-flex; align-items:center; justify-content:center;
+                        width:30px; height:30px; border-radius:999px; background:var(--surface-2);
+                        border:1px solid var(--line-strong); color:var(--link);
+                        font-weight:700; margin-bottom:10px; }}
+        .steps h3 {{ margin:0 0 6px; font-size:1.02rem; }}
+        .steps p {{ margin:0; color:var(--ink-2); }}
+        code {{ background:var(--surface-2); border:1px solid var(--line);
+                border-radius:5px; padding:1px 5px; font-size:0.92em; }}
+        .honest {{ margin-top:20px; border-left:3px solid var(--link); padding:4px 0 4px 16px;
+                   color:var(--ink-2); }}
 
-        footer.legal {{ margin-top:76px; border-top:1px solid rgba(148,163,184,0.22); padding-top:22px; color:#cbd5e1; line-height:1.7; font-size:0.92rem; }}
-        footer.legal a {{ color:#7dd3fc; }}
+        footer.legal {{ margin-top:72px; border-top:1px solid var(--line); padding-top:20px;
+                        color:var(--ink-3); font-size:0.92rem; }}
 
-        a:focus-visible, button:focus-visible, input:focus-visible {{ outline:3px solid #7dd3fc; outline-offset:2px; }}
-        .skip {{ position:absolute; left:-9999px; top:0; background:#f8fafc; color:#0f172a; padding:12px 18px; border-radius:0 0 12px 0; font-weight:700; z-index:10; }}
+        a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
+        select:focus-visible {{ outline:3px solid var(--link); outline-offset:2px; }}
+        .skip {{ position:absolute; left:-9999px; top:0; background:var(--ink); color:var(--plane);
+                 padding:12px 18px; border-radius:0 0 12px 0; font-weight:700; z-index:30; }}
         .skip:focus {{ left:0; }}
-        @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }} }}
+        @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important;
+                 transition:none !important; scroll-behavior:auto !important; }} }}
         @media (max-width: 1100px) {{ .phases {{ grid-template-columns:repeat(2, minmax(0,1fr)); }} }}
         @media (max-width: 900px) {{ .hero, .grid-3, .audit-grid {{ grid-template-columns:1fr; }} }}
         @media (max-width: 640px) {{
           .phases {{ grid-template-columns:1fr; }}
-          .container {{ padding:32px 16px 56px; }}
+          .container {{ padding:30px 16px 56px; }}
+          .topbar-inner {{ padding:10px 16px; gap:10px; }}
+          .topnav {{ order:3; width:100%; overflow-x:auto; flex-wrap:nowrap; }}
+          .topnav a {{ white-space:nowrap; background:var(--surface-2); }}
           .section {{ margin-top:48px; }}
-          .card {{ padding:20px 18px; border-radius:18px; }}
+          .card {{ padding:20px 18px; }}
           .cta-row {{ flex-direction:column; }}
-          .btn {{ width:100%; }}
+          .cta-row .btn {{ width:100%; }}
           p.lead {{ font-size:1rem; }}
           .mini, .audit-grid section, .steps li {{ padding:18px 16px; }}
-          .calc, .honest {{ font-size:0.95rem; }}
           footer.legal {{ margin-top:48px; }}
         }}
         @media (max-width: 380px) {{
-          .container {{ padding:26px 13px 48px; }}
+          .container {{ padding:24px 13px 48px; }}
           .phase {{ padding:14px 13px; }}
         }}
       </style>
     </head>
     <body>
       <a class="skip" href="#inhalt">Direkt zum Inhalt</a>
+      {topbar}
       <main class="container" id="inhalt">
         <div class="hero">
           <div>
@@ -847,13 +929,6 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             stammen aus dem Werkzeug selbst, die Zahlen aus dem
             <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
           <div class="phases">{phase_cards}</div>
-          <p class="calc">
-            <strong>Wie die Zahlen zustande kommen:</strong> Aufwand × Stundensatz je
-            Gewerk – Backend 110 €, Frontend 100 €, DevOps 125 €, SEO 95 €, PM 115 € –
-            zuzüglich Projektmanagement und 15 % Risikozuschlag. Im Beispiel ergibt das
-            <a href="{BEISPIEL_REPORT}#plan">32.863–155.348 €</a> für alle Phasen zusammen.
-            <strong>Indikation für die Budgetplanung, kein Angebot.</strong>
-          </p>
         </section>
 
         <footer class="legal">
@@ -863,15 +938,72 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <p>Alle Zahlen auf dieser Seite stammen aus dem
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a>. Aufwände und Kosten sind
             Spannen zur Budgetplanung, kein Angebot.</p>
-          <p><a href="/hilfe">Hilfe</a> · <a href="/kontakt">Kontakt</a> ·
+          <p><a href="/system-audit">System Audit</a> · <a href="/hilfe">Hilfe</a> ·
+            <a href="/kontakt">Kontakt</a> ·
             <a href="/datenschutz">Datenschutz</a> · <a href="/impressum">Impressum</a> ·
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a></p>
           <p>{ANBIETER["name"]} · {ANBIETER["strasse"]} · {ANBIETER["ort"]} ·
             <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a></p>
         </footer>
       </main>
+      {theme_script}
     </body>
     </html>
+    """
+
+
+# Der Umschalter merkt sich die Wahl; ohne Wahl bleibt es hell. Kein
+# prefers-color-scheme, weil hell ausdrücklich der Standard ist.
+THEME_SCRIPT = """
+<script>
+(function () {
+  var key = 'wsa-theme';
+  var knopf = document.getElementById('theme-toggle');
+  function setzen(modus) {
+    document.documentElement.setAttribute('data-theme', modus);
+    knopf.textContent = modus === 'dark' ? 'Hell' : 'Dunkel';
+    knopf.setAttribute('aria-pressed', modus === 'dark' ? 'true' : 'false');
+  }
+  var gespeichert = 'light';
+  try { gespeichert = localStorage.getItem(key) || 'light'; } catch (e) {}
+  setzen(gespeichert);
+  knopf.addEventListener('click', function () {
+    var neu = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(key, neu); } catch (e) {}
+    setzen(neu);
+  });
+})();
+</script>
+"""
+
+MENU = [
+    ("/#anfrage", "Audit anfragen"),
+    ("/#umsetzung", "Ablauf"),
+    ("/#backend", "Backend-Audit"),
+    ("/#phasen", "Phasen"),
+    ("/beispiel-report", "Beispiel-Report"),
+    ("/hilfe", "Hilfe"),
+    ("/kontakt", "Kontakt"),
+]
+
+
+def _topbar(aktiv: str = "") -> str:
+    """Kopfleiste mit Sprungmarken, System-Audit-Knopf und Umschalter."""
+    punkte = "".join(
+        '<a href="{}"{}>{}</a>'.format(
+            ziel, ' aria-current="page"' if ziel == aktiv else "",
+            html.escape(text))
+        for ziel, text in MENU)
+    return f"""
+      <div class="topbar">
+        <div class="topbar-inner">
+          <a class="brand" href="/">websecureaudit</a>
+          <nav class="topnav" aria-label="Hauptmenü">{punkte}</nav>
+          <a class="btn primary small" href="/system-audit">System Audit</a>
+          <button class="theme-toggle" id="theme-toggle" type="button"
+                  aria-pressed="false">Dunkel</button>
+        </div>
+      </div>
     """
 
 
@@ -884,8 +1016,10 @@ ANBIETER = {
 }
 
 
-def _doc_page(title: str, body: str) -> str:
-    """Gemeinsames Gerüst für Impressum, Datenschutz, Hilfe und Kontakt."""
+def _doc_page(title: str, body: str, aktiv: str = "") -> str:
+    """Gemeinsames Gerüst für Impressum, Datenschutz, Hilfe, Kontakt und
+    System-Audit – gleiche Farbwerte und derselbe Umschalter wie die
+    Startseite."""
     return f"""
     <!doctype html>
     <html lang="de">
@@ -894,53 +1028,113 @@ def _doc_page(title: str, body: str) -> str:
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>{html.escape(title)} – WebSecureAudit</title>
       <style>
+        :root {{
+          --plane:#ffffff; --surface:#f8fafc; --surface-2:#eef2f7;
+          --ink:#0b0b0b; --ink-2:#41464d; --ink-3:#6b7280;
+          --line:#e2e8f0; --line-strong:#cbd5e1;
+          --link:#0369a1; --link-hover:#075985;
+          --cta:#0369a1; --cta-ink:#ffffff;
+          --ok-bg:#e7f6e7; --ok-ink:#0a5c0a; --ok-line:#8fd08f;
+          --err-bg:#fbeceb; --err-ink:#a02020; --err-line:#e8a3a0;
+        }}
+        :root[data-theme="dark"] {{
+          --plane:#0f172a; --surface:#141d33; --surface-2:#1c2540;
+          --ink:#f1f5f9; --ink-2:#cbd5e1; --ink-3:#94a3b8;
+          --line:#243049; --line-strong:#33415c;
+          --link:#7dd3fc; --link-hover:#bae6fd;
+          --cta:#0284c7; --cta-ink:#ffffff;
+          --ok-bg:#0d2a16; --ok-ink:#b7f0c2; --ok-line:#1f5c33;
+          --err-bg:#2c1214; --err-ink:#fecaca; --err-line:#7f2a2a;
+        }}
         * {{ box-sizing:border-box; }}
-        body {{ margin:0; font-family: Arial, sans-serif; background:#f8fafc; color:#0b0b0b; line-height:1.7; }}
-        .bar {{ background:#0f172a; }}
-        .bar-inner, .wrap {{ max-width:820px; margin:0 auto; padding:0 20px; }}
-        .bar-inner {{ display:flex; flex-wrap:wrap; gap:16px; align-items:center; padding-top:14px; padding-bottom:14px; }}
-        .bar a {{ color:#e2e8f0; text-decoration:none; font-size:0.94rem; }}
-        .bar a:hover {{ text-decoration:underline; }}
-        .bar a.home {{ font-weight:700; color:#fff; margin-right:auto; }}
-        .wrap {{ padding-top:36px; padding-bottom:64px; }}
-        h1 {{ font-size:clamp(1.8rem,4vw,2.6rem); line-height:1.2; margin:0 0 8px; }}
-        h2 {{ font-size:1.25rem; margin:36px 0 8px; }}
-        h3 {{ font-size:1.02rem; margin:24px 0 4px; }}
-        p, li {{ color:#1f2937; }}
-        a {{ color:#1d4ed8; }}
+        body {{ margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--plane);
+                color:var(--ink-2); line-height:1.7; }}
+        a {{ color:var(--link); }}
+        a:hover {{ color:var(--link-hover); }}
+        .topbar {{ position:sticky; top:0; z-index:20; background:var(--plane);
+                   border-bottom:1px solid var(--line); }}
+        .topbar-inner {{ max-width:1180px; margin:0 auto; padding:10px 20px;
+                         display:flex; align-items:center; gap:14px; flex-wrap:wrap; }}
+        .topbar .brand {{ font-weight:700; color:var(--ink); text-decoration:none;
+                          font-size:1.02rem; margin-right:auto; }}
+        .topnav {{ display:flex; gap:2px; flex-wrap:wrap; }}
+        .topnav a {{ font-size:0.9rem; text-decoration:none; color:var(--ink-2);
+                     padding:6px 10px; border-radius:999px; }}
+        .topnav a:hover {{ background:var(--surface-2); color:var(--ink); }}
+        .btn {{ display:inline-flex; align-items:center; justify-content:center;
+                border-radius:11px; padding:13px 20px; text-decoration:none; font-weight:700;
+                background:var(--cta); color:var(--cta-ink); }}
+        .btn:hover {{ background:var(--link-hover); color:var(--cta-ink); }}
+        .btn.small {{ padding:7px 14px; font-size:0.9rem; }}
+        .theme-toggle {{ border:1px solid var(--line-strong); background:var(--surface);
+                         color:var(--ink-2); border-radius:999px; padding:6px 13px;
+                         font:inherit; font-size:0.88rem; cursor:pointer; }}
+        .wrap {{ max-width:820px; margin:0 auto; padding:36px 20px 64px; }}
+        h1 {{ font-size:clamp(1.8rem,4vw,2.6rem); line-height:1.2; margin:0 0 8px;
+              color:var(--ink); }}
+        h2 {{ font-size:1.25rem; margin:36px 0 8px; color:var(--ink); }}
+        h3 {{ font-size:1.02rem; margin:24px 0 4px; color:var(--ink); }}
+        p, li {{ color:var(--ink-2); }}
         ul, ol {{ padding-left:22px; }}
         li {{ margin-bottom:6px; }}
-        address {{ font-style:normal; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; display:inline-block; }}
-        table {{ border-collapse:collapse; width:100%; margin-top:8px; background:#fff; }}
-        th, td {{ text-align:left; padding:10px 12px; border-bottom:1px solid #e2e8f0; vertical-align:top; }}
-        th {{ width:34%; }}
-        .note {{ background:#fff; border-left:3px solid #1d4ed8; padding:12px 16px; margin:18px 0; }}
-        code {{ background:#eef2f7; border-radius:5px; padding:1px 5px; }}
-        footer {{ border-top:1px solid #e2e8f0; margin-top:48px; padding-top:18px; font-size:0.9rem; color:#475569; }}
-        a:focus-visible {{ outline:3px solid #1d4ed8; outline-offset:2px; }}
+        address {{ font-style:normal; background:var(--surface); border:1px solid var(--line);
+                   border-radius:12px; padding:16px 18px; display:inline-block; }}
+        table {{ border-collapse:collapse; width:100%; margin-top:8px; background:var(--surface); }}
+        th, td {{ text-align:left; padding:10px 12px; border-bottom:1px solid var(--line);
+                  vertical-align:top; color:var(--ink-2); }}
+        th {{ width:34%; color:var(--ink); }}
+        .note {{ background:var(--surface); border-left:3px solid var(--link);
+                 padding:12px 16px; margin:18px 0; }}
+        code {{ background:var(--surface-2); border:1px solid var(--line); border-radius:5px;
+                padding:1px 5px; }}
+        .card {{ background:var(--surface); border:1px solid var(--line); border-radius:18px;
+                 padding:24px; margin-top:18px; }}
+        .form-grid {{ display:grid; gap:16px; }}
+        label {{ display:block; font-weight:700; margin-bottom:8px; color:var(--ink); }}
+        input[type=text], input[type=email], textarea {{
+          width:100%; border:1px solid var(--line-strong); background:var(--plane);
+          color:var(--ink); border-radius:11px; padding:13px 15px; font-size:1rem;
+          font-family:inherit; }}
+        textarea {{ min-height:140px; resize:vertical; }}
+        button[type=submit] {{ width:100%; border:none; border-radius:11px; background:var(--cta);
+          color:var(--cta-ink); font-size:1rem; font-weight:700; padding:14px 20px; cursor:pointer; }}
+        button[type=submit]:hover {{ background:var(--link-hover); }}
+        .field-hint {{ margin:6px 0 0; color:var(--ink-3); font-size:0.86rem; line-height:1.5; }}
+        .consent {{ display:flex; gap:10px; align-items:flex-start; }}
+        .consent input {{ width:20px; height:20px; flex:none; margin-top:2px; }}
+        .consent label {{ font-weight:400; color:var(--ink-2); font-size:0.92rem; margin:0; }}
+        .status {{ margin-top:18px; background:var(--ok-bg); color:var(--ok-ink);
+                   border:1px solid var(--ok-line); border-radius:11px; padding:13px 15px; }}
+        .error {{ margin-top:18px; background:var(--err-bg); color:var(--err-ink);
+                  border:1px solid var(--err-line); border-radius:11px; padding:13px 15px; }}
+        .steps {{ display:grid; gap:14px; list-style:none; margin:0; padding:0; }}
+        .steps li {{ background:var(--surface); border:1px solid var(--line);
+                     border-radius:14px; padding:18px; }}
+        .steps .step {{ display:inline-flex; align-items:center; justify-content:center;
+                        width:30px; height:30px; border-radius:999px; background:var(--surface-2);
+                        border:1px solid var(--line-strong); color:var(--link); font-weight:700;
+                        margin-bottom:8px; }}
+        footer {{ border-top:1px solid var(--line); margin-top:48px; padding-top:18px;
+                  font-size:0.9rem; color:var(--ink-3); }}
+        a:focus-visible, button:focus-visible, input:focus-visible,
+        textarea:focus-visible {{ outline:3px solid var(--link); outline-offset:2px; }}
         @media (max-width: 640px) {{
-          .bar-inner {{ gap:12px; padding-top:12px; padding-bottom:12px; }}
-          .bar-inner, .wrap {{ padding-left:16px; padding-right:16px; }}
-          .wrap {{ padding-top:26px; padding-bottom:48px; }}
+          .topbar-inner {{ padding:10px 16px; gap:10px; }}
+          .topnav {{ order:3; width:100%; overflow-x:auto; flex-wrap:nowrap; }}
+          .topnav a {{ white-space:nowrap; background:var(--surface-2); }}
+          .wrap {{ padding:26px 16px 48px; }}
           h2 {{ margin-top:28px; }}
           address {{ display:block; }}
           /* Zweispaltige Tabellen stapeln statt zu quetschen. */
           table, tbody, tr, th, td {{ display:block; width:100%; }}
-          tr {{ border-bottom:1px solid #e2e8f0; padding:6px 0; }}
+          tr {{ border-bottom:1px solid var(--line); padding:6px 0; }}
           th, td {{ border:0; padding:6px 12px; }}
           th {{ padding-bottom:0; font-weight:700; }}
         }}
       </style>
     </head>
     <body>
-      <div class="bar"><div class="bar-inner">
-        <a class="home" href="/">websecureaudit</a>
-        <a href="/hilfe">Hilfe</a>
-        <a href="/kontakt">Kontakt</a>
-        <a href="/datenschutz">Datenschutz</a>
-        <a href="/impressum">Impressum</a>
-        <a href="/beispiel-report">Beispiel-Report</a>
-      </div></div>
+      {_topbar(aktiv)}
       <main class="wrap">
         <h1>{html.escape(title)}</h1>
         {body}
@@ -948,6 +1142,7 @@ def _doc_page(title: str, body: str) -> str:
           <p>Rechtsstand: {RECHTSSTAND} · <a href="/">Zurück zur Startseite</a></p>
         </footer>
       </main>
+      {THEME_SCRIPT}
     </body>
     </html>
     """
@@ -1252,6 +1447,158 @@ def _hilfe_html() -> str:
     """)
 
 
+def _system_audit_html(form: dict[str, str] | None = None,
+                       fehler: str = "", erfolg: str = "") -> str:
+    form = form or {}
+
+    def wert(name: str) -> str:
+        return html.escape(form.get(name, ""))
+
+    hinweis = ""
+    if fehler:
+        hinweis = f'<div class="error" role="alert">{html.escape(fehler)}</div>'
+    elif erfolg:
+        hinweis = f'<div class="status" role="status">{html.escape(erfolg)}</div>'
+
+    return _doc_page("System Audit", f"""
+        <p>Das kostenlose Audit prüft, was von außen sichtbar ist. Das System-Audit geht
+           mit einem Lesezugang hinter die Anmeldung – für Shopsysteme, CMS, CRM und
+           eigene Webanwendungen. Es ist kostenpflichtig und beginnt immer mit einer
+           Anfrage, nie mit einem Zugang.</p>
+
+        <h2>Vorgehensweise</h2>
+        <ol class="steps">
+          <li><span class="step" aria-hidden="true">1</span>
+            <h3>Anfrage</h3>
+            <p>Sie schildern kurz, um welches System es geht und worum es Ihnen dabei
+               geht. Zugangsdaten gehören <strong>nicht</strong> in dieses Formular.</p></li>
+          <li><span class="step" aria-hidden="true">2</span>
+            <h3>Vorgespräch und Angebot</h3>
+            <p>Wir klären den Umfang und was geprüft werden soll. Sie erhalten ein
+               schriftliches Angebot mit Aufwand und Preis. Erst danach geht es weiter.</p></li>
+          <li><span class="step" aria-hidden="true">3</span>
+            <h3>Zugang einrichten</h3>
+            <p>Sie legen ein eigenes Konto mit Leserechten an – kein geteiltes
+               Admin-Passwort. Je nach System auch API-Token, Basic-Auth oder
+               Session-Cookie. Der Zugang gilt nur für den vereinbarten Zeitraum.</p></li>
+          <li><span class="step" aria-hidden="true">4</span>
+            <h3>Prüfung</h3>
+            <p>Öffentlicher Teil automatisiert, Backend je nach System automatisiert oder
+               manuell. Es wird nur gelesen: nichts geändert, nichts installiert,
+               nichts gelöscht.</p></li>
+          <li><span class="step" aria-hidden="true">5</span>
+            <h3>Bericht und Besprechung</h3>
+            <p>Sie erhalten den Bericht mit Freigabeurteil, Einzelbefunden, Phasenplan
+               und Kostenindikation – auf Wunsch mit Durchsprache.</p></li>
+          <li><span class="step" aria-hidden="true">6</span>
+            <h3>Zugang entziehen</h3>
+            <p>Nach Abschluss löschen Sie das Konto beziehungsweise widerrufen den Token.
+               Das ist Teil des Ablaufs, keine Bitte am Rande.</p></li>
+        </ol>
+
+        <h2>Anfrage stellen</h2>
+        <div class="card">
+          <form method="post" action="/system-audit">
+            <div class="form-grid">
+              <div>
+                <label for="sa-name">Name</label>
+                <input id="sa-name" name="name" type="text" value="{wert("name")}" required>
+              </div>
+              <div>
+                <label for="sa-firma">Firma <span class="field-hint"
+                  style="display:inline;">(optional)</span></label>
+                <input id="sa-firma" name="firma" type="text" value="{wert("firma")}">
+              </div>
+              <div>
+                <label for="sa-domain">Domain</label>
+                <input id="sa-domain" name="domain" type="text" placeholder="beispiel.de"
+                       value="{wert("domain")}" required>
+              </div>
+              <div>
+                <label for="sa-system">Eingesetztes System</label>
+                <input id="sa-system" name="system" type="text"
+                       placeholder="WooCommerce, Shopware, TYPO3, eigene Anwendung …"
+                       value="{wert("system")}" required>
+              </div>
+              <div>
+                <label for="sa-email">E-Mail</label>
+                <input id="sa-email" name="email" type="email" value="{wert("email")}" required>
+              </div>
+              <div>
+                <label for="sa-nachricht">Worum geht es?</label>
+                <textarea id="sa-nachricht" name="nachricht" aria-describedby="sa-hint"
+                          required>{wert("nachricht")}</textarea>
+                <p class="field-hint" id="sa-hint">Bitte keine Zugangsdaten, keine
+                  Passwörter, keine Token. Der Zugang wird später separat vereinbart.</p>
+              </div>
+              <div class="consent">
+                <input id="sa-consent" name="consent" type="checkbox" value="ja" required>
+                <label for="sa-consent">Ich habe die
+                  <a href="/datenschutz">Datenschutzbestimmungen</a> gelesen und bin damit
+                  einverstanden, dass meine Angaben zur Bearbeitung dieser Anfrage
+                  verarbeitet werden.</label>
+              </div>
+              <button type="submit">Anfrage senden</button>
+            </div>
+          </form>
+          {hinweis}
+        </div>
+
+        <h2>Was Sie bekommen</h2>
+        <ul>
+          <li>Bericht über den öffentlichen und den angemeldeten Teil</li>
+          <li>Benutzerkonten, Rollen und verwaiste Zugänge</li>
+          <li>Plugin- und Theme-Stände samt bekannter Schwachstellen</li>
+          <li>Ausstehende Updates mit Dringlichkeit</li>
+          <li>Konfigurationsfehler und Systemdiagnose</li>
+          <li>Phasenplan mit Aufwand und Kostenindikation</li>
+        </ul>
+
+        <div class="note">
+          <p>Wie ein Bericht aussieht, zeigt der
+             <a href="/beispiel-report">Beispiel-Report</a>. Fragen vorab beantworten wir
+             unter <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a>.</p>
+        </div>
+    """, aktiv="/system-audit")
+
+
+def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
+    """Prüft die Anfrage und schickt sie an den Anbieter."""
+    pflicht = {"name": "Ihren Namen", "domain": "die Domain",
+               "system": "das eingesetzte System", "email": "Ihre E-Mail-Adresse",
+               "nachricht": "eine kurze Beschreibung"}
+    for feld, text in pflicht.items():
+        if not (form.get(feld) or "").strip():
+            raise ValueError(f"Bitte geben Sie {text} an.")
+    email = form["email"].strip()
+    if email.count("@") != 1 or "." not in email.split("@")[1]:
+        raise ValueError("Bitte geben Sie eine gültige E-Mail-Adresse ein.")
+    if form.get("consent") != "ja":
+        raise ValueError("Bitte bestätigen Sie die Datenschutzbestimmungen.")
+    if not _smtp_configured():
+        raise ValueError("Der Versand ist derzeit nicht konfiguriert. Bitte schreiben "
+                         f"Sie an {ANBIETER['mail']}.")
+    if client_ip and _rate_limited(f"sa:{client_ip}"):
+        raise ValueError(f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Anfragen pro Stunde "
+                         "möglich. Bitte später erneut versuchen.")
+
+    felder = [("Name", form["name"]), ("Firma", form.get("firma", "–")),
+              ("Domain", form["domain"]), ("System", form["system"]),
+              ("E-Mail", email), ("Absender-IP", client_ip or "unbekannt")]
+    text = "\n".join(f"{k}: {v}" for k, v in felder)
+    text += "\n\nNachricht:\n" + form["nachricht"].strip()
+    zeilen = "".join(f"<tr><th align='left'>{html.escape(k)}</th>"
+                     f"<td>{html.escape(str(v))}</td></tr>" for k, v in felder)
+    koerper = _mail_frame(
+        f"<h1 style='margin-top:0;'>Anfrage System-Audit</h1>"
+        f"<table style='border-collapse:collapse;'>{zeilen}</table>"
+        f"<h2>Nachricht</h2><p>{html.escape(form['nachricht'].strip())}</p>")
+    _send_mail(ANBIETER["mail"], f"System-Audit-Anfrage: {form['domain'].strip()}",
+               text, koerper, reply_to=email)
+    return ("Danke, Ihre Anfrage ist angekommen. Wir melden uns in der Regel "
+            "innerhalb von zwei Werktagen.")
+
+
 def _beispiel_report_html() -> str | None:
     """Der echte, gerenderte Beispiel-Report – der Beleg für jede Zahl auf
     der Landingpage. Fehlt die Datei, greift die alte Kurzvorschau."""
@@ -1332,6 +1679,21 @@ def create_app() -> WebSecureAuditApp:
             except ValueError as exc:
                 return Response(_landing_page_html(form_error=str(exc)), 200)
         return Response(_landing_page_html(), 200)
+
+    @app.route("/system-audit", methods=("GET", "POST"))
+    def system_audit(form: dict[str, str]) -> Response:
+        if form:
+            try:
+                meldung = _send_system_audit_request(form, form.get(CLIENT_IP_FIELD, ""))
+                return Response(_system_audit_html(erfolg=meldung), 200)
+            except ValueError as exc:
+                return Response(_system_audit_html(form, fehler=str(exc)), 200)
+            except Exception:  # noqa: BLE001 - Versandfehler nicht durchreichen
+                _LOG.exception("System-Audit-Anfrage konnte nicht versendet werden")
+                return Response(_system_audit_html(form, fehler=(
+                    "Die Anfrage konnte gerade nicht versendet werden. Bitte "
+                    f"schreiben Sie an {ANBIETER['mail']}.")), 200)
+        return Response(_system_audit_html(), 200)
 
     @app.route("/impressum", methods=("GET",))
     def impressum(form: dict[str, str]) -> Response:
