@@ -35,6 +35,9 @@ BEISPIEL_REPORT = "/beispiel-report"
 
 # Alle Zahlen unten stammen aus beispielreport.html (Abschnitt „Phasenplan")
 # und den Fenstern in webaudit/roadmap.py. Nichts davon ist geschätzt.
+# Die Karten zeigen derzeit nur Ziel und Inhalt; "claude", "human",
+# "check", "hours", "cost" und "driver" bleiben stehen, damit sie ohne
+# erneutes Nachschlagen im Report wieder eingeblendet werden können.
 LANDING_PHASES = [
     {
         "name": "Phase G – Go-Live-Freigabe",
@@ -534,24 +537,6 @@ def _phase_cards_html() -> str:
             <h4>Was drin ist</h4>
             <p class="hint">{html.escape(phase["count"])} im Beispiel-Report:</p>
             <ul class="items">{items}</ul>
-
-            <h4>Wie umgesetzt wird</h4>
-            <dl class="how">
-              <dt>Claude übernimmt</dt><dd>{html.escape(phase["claude"])}</dd>
-              <dt>Mensch entscheidet</dt><dd>{html.escape(phase["human"])}</dd>
-              <dt>Verifikation</dt><dd>{html.escape(phase["check"])}</dd>
-            </dl>
-
-            <h4>Aufwand und Kosten</h4>
-            <p class="range">
-              <span class="num">{html.escape(phase["hours"])}</span>
-              <span class="num">{html.escape(phase["cost"])}</span>
-            </p>
-            <p class="hint">Spanne aus dem
-              <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
-
-            <h4>Was den Preis bewegt</h4>
-            <p class="driver">{html.escape(phase["driver"])}</p>
           </article>""")
     return "".join(cards)
 
@@ -617,13 +602,6 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .phase .items li {{ margin-bottom:6px; }}
         .phase .hint {{ color:#cbd5e1; font-size:0.88rem; margin:6px 0 0; }}
         .phase .hint a {{ color:#7dd3fc; }}
-        .phase .how {{ margin:6px 0 0; }}
-        .phase .how dt {{ font-weight:700; color:#f8fafc; margin-top:7px; font-size:0.84rem; }}
-        .phase .how dd {{ margin:2px 0 0; color:#dbeafe; line-height:1.6; }}
-        .phase .range {{ display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 0; }}
-        .phase .range {{ flex-direction:column; gap:6px; }}
-        .phase .range .num {{ background:#132340; border:1px solid #1d4ed8; border-radius:9px; padding:6px 10px; font-weight:700; text-align:center; color:#f8fafc; font-variant-numeric:tabular-nums; }}
-        .phase .driver {{ color:#dbeafe; line-height:1.65; margin:6px 0 0; }}
         .calc {{ margin-top:24px; background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:20px; color:#dbeafe; line-height:1.7; }}
         .calc strong {{ color:#f8fafc; }}
 
