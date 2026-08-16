@@ -168,10 +168,13 @@ def _load_env_file(path: str | None = None) -> None:
 
 
 class Response:
-    def __init__(self, body: str, status_code: int = 200, headers: dict[str, str] | None = None):
+    def __init__(self, body: str, status_code: int = 200,
+                 headers: dict[str, str] | None = None,
+                 content_type: str = "text/html; charset=utf-8"):
         self.status_code = status_code
         self.data = body.encode("utf-8")
         self.headers = headers or {}
+        self.content_type = content_type
 
     @property
     def text(self) -> str:
@@ -216,7 +219,7 @@ class WebSecureAuditApp:
                 parsed = urlparse(self.path)
                 response = self.server.app.dispatch("GET", parsed.path, {})
                 self.send_response(response.status_code)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Type", response.content_type)
                 self.send_header("Content-Length", str(len(response.data)))
                 self.end_headers()
                 self.wfile.write(response.data)
@@ -234,7 +237,7 @@ class WebSecureAuditApp:
                 parsed = urlparse(self.path)
                 response = self.server.app.dispatch("POST", parsed.path, form)
                 self.send_response(response.status_code)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Type", response.content_type)
                 self.send_header("Content-Length", str(len(response.data)))
                 self.end_headers()
                 self.wfile.write(response.data)
@@ -557,6 +560,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>WebSecureAudit</title>
+      {FAVICON_LINKS}
       <style>
         /* Hell ist der Standard. Dunkel gibt es nur über den Umschalter,
            deshalb bewusst kein prefers-color-scheme. Kontraste geprüft:
@@ -652,9 +656,13 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                    border:1px solid var(--ok-line); border-radius:11px; padding:13px 15px; }}
         .error {{ margin-top:18px; background:var(--err-bg); color:var(--err-ink);
                   border:1px solid var(--err-line); border-radius:11px; padding:13px 15px; }}
-        .paypal {{ display:inline-block; margin-top:22px; background:var(--surface-2);
-                   border:1px solid var(--line-strong); color:var(--link);
+        /* Bewusst nicht in der Akzentfarbe: Die Spende ist kein Handlungsziel
+           der Seite und soll sich vom Audit-Knopf unterscheiden. Dunkle
+           Schrift auf dem Gold der Marke, Kontrast 11.6:1. */
+        .paypal {{ display:inline-block; margin-top:22px; background:#ffc439;
+                   border:1px solid #e0a800; color:#0b0b0b;
                    text-decoration:none; border-radius:11px; padding:11px 17px; font-weight:700; }}
+        .paypal:hover {{ background:#f0b429; color:#0b0b0b; }}
         .hint {{ color:var(--ink-3); font-size:0.86rem; line-height:1.55; }}
 
         .section {{ margin-top:76px; }}
@@ -728,15 +736,13 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
       <main class="container" id="inhalt">
         <div class="hero">
           <div>
-            <span class="eyebrow">WebSecureAudit</span>
             <h1>Aus dem Befund wird ein Plan – mit Phasen und Kostenrahmen.</h1>
             <p class="lead">Passive Prüfung ohne Eingriff in Ihr System. Sie bekommen ein
               Freigabeurteil, einen Phasenplan mit Kostenindikation und fertige
               Aufgabenpakete, die Claude abarbeiten kann.</p>
 
             <div class="cta-row">
-              <a class="btn primary" href="{BEISPIEL_REPORT}">Beispiel-Report ansehen</a>
-              <a class="btn secondary" href="#anfrage">Audit anfragen</a>
+              <a class="btn primary" href="{BEISPIEL_REPORT}">Beispiel-Report</a>
             </div>
           </div>
           <div class="card" id="anfrage">
@@ -1007,6 +1013,51 @@ def _topbar(aktiv: str = "") -> str:
     """
 
 
+SITE_URL = "https://websecureaudit.de"
+
+# Als SVG, damit ein einziges Bild von 16 px bis zum Kachelsymbol reicht.
+# Bewusst grob: Ein Schild mit Haken bleibt auch bei 16 px lesbar.
+FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" \
+aria-label="websecureaudit">
+  <rect width="64" height="64" rx="14" fill="#0369a1"/>
+  <path d="M32 11 L51 18.5 V33 C51 43.5 42.5 51 32 54 C21.5 51 13 43.5 13 33 V18.5 Z"
+        fill="#ffffff"/>
+  <path d="M23.5 32.5 l6.5 6.5 L44 26" fill="none" stroke="#0369a1" stroke-width="5.5"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
+
+# Seiten, die in den Index gehören. Der Beispiel-Report fehlt bewusst: Er
+# trägt noindex und ist ein Beleg, keine Landeseite.
+SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
+                 "/impressum"]
+SITEMAP_STAND = "2026-08-16"
+
+FAVICON_LINKS = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+                 '<link rel="apple-touch-icon" href="/favicon.svg">')
+
+
+def _robots_txt() -> str:
+    return ("User-agent: *\n"
+            "Allow: /\n"
+            "Disallow: /beispiel-report\n"
+            "Disallow: /preview\n"
+            "\n"
+            f"Sitemap: {SITE_URL}/sitemap.xml\n")
+
+
+def _sitemap_xml() -> str:
+    eintraege = "".join(
+        f"  <url><loc>{SITE_URL}{pfad}</loc>"
+        f"<lastmod>{SITEMAP_STAND}</lastmod>"
+        f"<priority>{'1.0' if pfad == '/' else '0.6'}</priority></url>\n"
+        for pfad in SITEMAP_PAGES)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            f"{eintraege}"
+            "</urlset>\n")
+
+
 ANBIETER = {
     "name": "Len Messerschmidt",
     "strasse": "Norderreihe 21",
@@ -1027,6 +1078,7 @@ def _doc_page(title: str, body: str, aktiv: str = "") -> str:
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>{html.escape(title)} – WebSecureAudit</title>
+      {FAVICON_LINKS}
       <style>
         :root {{
           --plane:#ffffff; --surface:#f8fafc; --surface-2:#eef2f7;
@@ -1679,6 +1731,19 @@ def create_app() -> WebSecureAuditApp:
             except ValueError as exc:
                 return Response(_landing_page_html(form_error=str(exc)), 200)
         return Response(_landing_page_html(), 200)
+
+    @app.route("/favicon.svg", methods=("GET",))
+    def favicon(form: dict[str, str]) -> Response:
+        return Response(FAVICON_SVG, 200, content_type="image/svg+xml")
+
+    @app.route("/robots.txt", methods=("GET",))
+    def robots(form: dict[str, str]) -> Response:
+        return Response(_robots_txt(), 200, content_type="text/plain; charset=utf-8")
+
+    @app.route("/sitemap.xml", methods=("GET",))
+    def sitemap(form: dict[str, str]) -> Response:
+        return Response(_sitemap_xml(), 200,
+                        content_type="application/xml; charset=utf-8")
 
     @app.route("/system-audit", methods=("GET", "POST"))
     def system_audit(form: dict[str, str]) -> Response:
