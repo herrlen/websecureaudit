@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webaudit"
+version = "1.2.0"
+description = "Go-Live-Audit für Webanwendungen (DE/EU): Sicherheit, Aktualität, SEO/GEO, Recht und Datenschutz, KI/AI Act, Freigabe-Gate, Phasenplan mit Kosten und automatisierter Behebungsplan für Claude"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Len Messerschmidt" }]
+keywords = ["audit", "security", "gdpr", "dsgvo", "tdddg", "nis2", "ai-act", "seo", "geo", "wordpress", "woocommerce", "shopify"]
+dependencies = [
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "jinja2>=3.1",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+webaudit = "webaudit.cli:main"
+websecure = "websecure.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["webaudit*", "websecure*"]
+
+[tool.setuptools.package-data]
+"webaudit.report" = ["templates/*.j2"]

@@ -1,0 +1,4 @@
+# Absichtlich verwundbare Testdaten – nicht Teil des ausgelieferten Codes.
+tests/fixtures
+# Dokumentation enthält Negativbeispiele.
+docs

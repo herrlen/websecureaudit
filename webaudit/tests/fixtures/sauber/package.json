@@ -1,0 +1,8 @@
+{
+  "name": "sauber",
+  "dependencies": {
+    "jquery": "^3.7.1",
+    "swiper": "11.2.4",
+    "date-fns": "^4.1.0"
+  }
+}

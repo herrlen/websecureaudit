@@ -1,0 +1,8 @@
+{
+  "name": "unsicher",
+  "dependencies": {
+    "jquery": "^1.12.4",
+    "moment": "^2.29.0",
+    "swiper": "*"
+  }
+}

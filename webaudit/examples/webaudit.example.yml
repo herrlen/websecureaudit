@@ -1,0 +1,31 @@
+# webaudit-Konfiguration
+max_pages: 20
+delay: 0.3               # Sekunden zwischen Requests
+timeout: 20
+check_external_intel: true   # Versions-/CVE-Abfragen bei wordpress.org, OSV, endoflife.date
+check_exposed_paths: true
+check_broken_links: true
+follow_robots: true
+psi_api_key: null        # optional: PageSpeed-Insights-API-Key für Core Web Vitals
+
+ignore: []               # Befund-IDs, die nicht gemeldet werden sollen
+
+auth:
+  mode: none             # none | wordpress | shopify | cookie | basic
+  username: null
+  password: null         # besser: Umgebungsvariable WEBAUDIT_PASS
+  cookie: null           # roher Cookie-Header, z.B. bei aktiver 2FA
+  shopify_shop: null     # beispiel.myshopify.com
+  shopify_token: null    # besser: Umgebungsvariable SHOPIFY_ADMIN_TOKEN
+
+rates:                   # Stundensätze für die Kostenindikation
+  currency: EUR
+  dev_backend: 110
+  dev_frontend: 100
+  devops: 125
+  seo: 95
+  pm: 115
+  default: 105
+  automation_discount: 0.55   # Anteil, den die Claude-Automatisierung einspart
+  contingency: 0.15           # Risikozuschlag
+

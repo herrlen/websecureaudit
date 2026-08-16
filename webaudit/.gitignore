@@ -1,0 +1,6 @@
+__pycache__/
+*.egg-info/
+webaudit-*/
+.pytest_cache/
+build/
+dist/

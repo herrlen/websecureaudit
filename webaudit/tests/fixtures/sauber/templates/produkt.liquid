@@ -1,0 +1,14 @@
+<div class="produkt">
+  <h1>{{ product.title }}</h1>
+  <p>{{ comment.content | escape }}</p>
+  <a href="https://partner.example" target="_blank" rel="noopener noreferrer">Partner</a>
+  <img src="https://cdn.shopify.com/bild.jpg">
+  <button data-action="kaufen">Kaufen</button>
+  <script>
+    var titel = {{ product.title | json }};
+    var kunde = {{ customer.email | json }};
+  </script>
+  <script src="https://cdn.fremd.example/widget.js" integrity="sha384-abc" crossorigin="anonymous"></script>
+  <script type="text/plain" data-cookieconsent="statistics" src="https://www.googletagmanager.com/gtag/js?id=G-XYZ"></script>
+  <iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe>
+</div>

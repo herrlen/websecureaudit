@@ -1,0 +1,186 @@
+"""Go-Live-Gate: aus Befunden, Scope und Nachweisen eine Freigabeentscheidung.
+
+    GO-LIVE = PASS
+      nur wenn
+        keine BLOCKER offen
+        UND alle Pflicht-Scope-Fragen beantwortet
+        UND alle HIGH-Findings behoben oder formal akzeptiert
+        UND erforderliche manuelle Evidenzen vorhanden
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .controls import (MIN_BLOCKER_CONFIDENCE, blocker_reason, frameworks_for,
+                       would_block)
+from .models import Finding, ScanResult, Severity
+from .scope import Scope
+
+PASS = "PASS"
+REVIEW = "REVIEW_REQUIRED"
+BLOCKED = "BLOCKED"
+
+VERDICT_LABEL = {
+    PASS: "Go-Live freigegeben",
+    REVIEW: "Go-Live nur nach manueller Freigabe",
+    BLOCKED: "Go-Live blockiert",
+}
+VERDICT_COLOR = {PASS: "#16a34a", REVIEW: "#ca8a04", BLOCKED: "#dc2626"}
+
+
+@dataclass
+class Gate:
+    verdict: str = REVIEW
+    blockers: list[Finding] = field(default_factory=list)
+    high: list[Finding] = field(default_factory=list)
+    conditionals: list[Finding] = field(default_factory=list)
+    accepted: list[Finding] = field(default_factory=list)
+    open_scope: list[str] = field(default_factory=list)
+    missing_evidence: list[dict] = field(default_factory=list)
+    reasons: list[str] = field(default_factory=list)
+    manual_reviews: list[Finding] = field(default_factory=list)
+
+    @property
+    def label(self) -> str:
+        return VERDICT_LABEL[self.verdict]
+
+    @property
+    def color(self) -> str:
+        return VERDICT_COLOR[self.verdict]
+
+    def to_dict(self) -> dict:
+        return {
+            "verdict": self.verdict,
+            "label": self.label,
+            "reasons": self.reasons,
+            "blockers": [f.id for f in self.blockers],
+            "high_open": [f.id for f in self.high],
+            "conditionals": [f.id for f in self.conditionals],
+            "accepted": [f.id for f in self.accepted],
+            "open_scope_questions": self.open_scope,
+            "missing_evidence": [e["key"] for e in self.missing_evidence],
+            "manual_reviews": [f.id for f in self.manual_reviews],
+        }
+
+
+def annotate(result: ScanResult, scope: Scope) -> None:
+    """Reichert alle Befunde um Normbezüge, Blocker-Status und Akzeptanz an."""
+    for finding in result.findings:
+        if not finding.frameworks:
+            finding.frameworks = frameworks_for(finding.id)
+
+        if finding.id in scope.accepted_risks:
+            finding.accepted = True
+            note = scope.accepted_risks[finding.id]
+            if note and note not in finding.evidence:
+                finding.evidence.append(f"Formal akzeptiert: {note}")
+
+        if finding.severity in (Severity.OK, Severity.INFO):
+            continue
+
+        if finding.accepted:
+            continue
+
+        reason = blocker_reason(finding, scope)
+        if reason:
+            finding.blocks_golive = True
+            finding.severity = Severity.BLOCKER
+            if reason not in finding.evidence:
+                finding.evidence.insert(0, f"Go-Live-Blocker: {reason}")
+            continue
+
+        # Regel würde greifen, die Beobachtung ist aber zu unsicher für einen
+        # Blocker. Das wird ausgewiesen, statt es stillschweigend zu schlucken.
+        latent = would_block(finding, scope)
+        if latent and finding.confidence < MIN_BLOCKER_CONFIDENCE:
+            hint = (f"Wird zum Go-Live-Blocker, sobald die Beobachtung bestätigt "
+                    f"ist (aktuell nur {finding.confidence:.0%} Sicherheit): {latent}")
+            finding.manual_check = (finding.manual_check + " " + hint).strip()
+
+
+def evaluate(result: ScanResult, scope: Scope) -> Gate:
+    """Berechnet die Freigabeentscheidung. `annotate` muss vorher gelaufen sein."""
+    from .scope import EVIDENCE_ITEMS
+
+    gate = Gate()
+    gate.blockers = [f for f in result.findings
+                     if f.blocks_golive and not f.accepted]
+    gate.accepted = [f for f in result.findings if f.accepted]
+    gate.high = [f for f in result.findings
+                 if f.severity in (Severity.HIGH, Severity.CRITICAL)
+                 and not f.accepted]
+    gate.conditionals = [f for f in result.findings
+                         if f.severity is Severity.CONDITIONAL and not f.accepted]
+    gate.manual_reviews = [f for f in result.findings
+                           if f.needs_manual_review and f.is_issue]
+    gate.open_scope = scope.unknown_keys()
+    gate.missing_evidence = [
+        {"key": f.id.removeprefix("evid."),
+         "titel": EVIDENCE_ITEMS.get(f.id.removeprefix("evid."), {}).get("titel", f.title)}
+        for f in result.findings
+        if f.id.startswith("evid.") and f.is_issue and not f.accepted
+    ]
+
+    if gate.blockers:
+        gate.verdict = BLOCKED
+        gate.reasons.append(
+            f"{len(gate.blockers)} Go-Live-Blocker offen: "
+            + ", ".join(f.title for f in gate.blockers[:5])
+            + (" …" if len(gate.blockers) > 5 else ""))
+        return gate
+
+    if gate.open_scope:
+        gate.verdict = REVIEW
+        n = len(gate.open_scope)
+        gate.reasons.append(
+            f"{n} Scope-{'Frage' if n == 1 else 'Fragen'} unbeantwortet – ohne "
+            f"diese Angaben lässt sich die Anwendbarkeit von BFSG, NIS2, DSA "
+            f"und AI Act nicht bestimmen.")
+    if gate.high:
+        gate.verdict = REVIEW
+        n = len(gate.high)
+        gate.reasons.append(
+            f"{n} {'Befund mit hoher Priorität ist' if n == 1 else 'Befunde mit hoher Priorität sind'}"
+            f" weder behoben noch formal akzeptiert.")
+    if gate.missing_evidence:
+        gate.verdict = REVIEW
+        n = len(gate.missing_evidence)
+        gate.reasons.append(
+            f"{n} erforderliche{'r' if n == 1 else ''} "
+            f"{'Nachweis fehlt' if n == 1 else 'Nachweise fehlen'}: "
+            + ", ".join(e["titel"] for e in gate.missing_evidence[:4])
+            + (" …" if len(gate.missing_evidence) > 4 else ""))
+    if gate.conditionals:
+        gate.verdict = REVIEW
+        n = len(gate.conditionals)
+        gate.reasons.append(
+            f"{n} {'Kontrolle ist' if n == 1 else 'Kontrollen sind'} "
+            f"scope-abhängig und {'braucht' if n == 1 else 'brauchen'} eine "
+            f"fachliche Entscheidung.")
+
+    if not gate.reasons:
+        gate.verdict = PASS
+        gate.reasons.append(
+            "Keine Blocker, keine offenen Scope-Fragen, keine unbehandelten "
+            "Hochrisiko-Befunde, alle erforderlichen Nachweise vorhanden.")
+        if gate.accepted:
+            gate.reasons.append(
+                f"{len(gate.accepted)} Restrisiken wurden formal akzeptiert und "
+                f"bleiben dokumentiert.")
+    return gate
+
+
+def status_of(finding: Finding) -> str:
+    """OBSERVED / EVIDENCED / VERIFIED – siehe Evidenzmodell."""
+    return finding.status.upper()
+
+
+def summary_counts(result: ScanResult) -> dict[str, int]:
+    return {
+        "blocker": len([f for f in result.findings
+                        if f.severity is Severity.BLOCKER]),
+        "conditional": len([f for f in result.findings
+                            if f.severity is Severity.CONDITIONAL]),
+        "manual": len([f for f in result.findings if f.needs_manual_review]),
+        "automated": len([f for f in result.findings if f.automated]),
+    }

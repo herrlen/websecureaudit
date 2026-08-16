@@ -1,0 +1,3 @@
+# No external dependencies required for this static Python landing page.
+# If you want to use a production WSGI server later, add:
+# gunicorn==22.0.0

@@ -1,0 +1,94 @@
+"""Seitenermittlung: Sitemap, Navigation, flacher Crawl."""
+from __future__ import annotations
+
+import re
+import urllib.parse as urlparse
+
+from bs4 import BeautifulSoup
+
+from .config import Config
+from .http import Client, origin, same_host
+from .models import Page
+
+SKIP_EXT = re.compile(
+    r"\.(pdf|zip|rar|7z|jpe?g|png|gif|webp|avif|svg|ico|mp4|webm|mp3|woff2?|ttf|eot|css|js)$",
+    re.I,
+)
+SKIP_PATH = re.compile(
+    r"/(wp-admin|wp-login|wp-json|admin|cart|checkout|account|logout|feed|"
+    r"cdn-cgi|xmlrpc)\b", re.I,
+)
+
+
+def discover(client: Client, base: str, config: Config) -> list[str]:
+    """Liefert eine priorisierte Liste zu prüfender URLs."""
+    urls: list[str] = [base]
+    seen = {base.rstrip("/")}
+
+    def add(u: str) -> None:
+        u = u.split("#")[0].rstrip("/") or u
+        if not u or u in seen:
+            return
+        if not same_host(u, base) or SKIP_EXT.search(u) or SKIP_PATH.search(u):
+            return
+        if not client.allowed(u, base):   # robots.txt respektieren
+            return
+        seen.add(u)
+        urls.append(u)
+
+    for loc in sitemap_urls(client, base, limit=config.max_pages * 3):
+        add(loc)
+
+    home = client.get(base)
+    if home.ok and home.html:
+        soup = BeautifulSoup(home.html, "html.parser")
+        for a in soup.find_all("a", href=True):
+            add(urlparse.urljoin(home.final_url or base, a["href"]))
+
+    return urls[: config.max_pages]
+
+
+def sitemap_urls(client: Client, base: str, limit: int = 200) -> list[str]:
+    """Sitemap(s) auflösen – inkl. Sitemap-Index."""
+    candidates: list[str] = []
+    robots = client.robots_txt(base)
+    for match in re.finditer(r"(?im)^\s*sitemap:\s*(\S+)", robots):
+        candidates.append(match.group(1))
+    for path in ("/sitemap.xml", "/sitemap_index.xml", "/sitemap-index.xml",
+                 "/wp-sitemap.xml"):
+        candidates.append(urlparse.urljoin(base, path))
+
+    found: list[str] = []
+    visited: set[str] = set()
+    queue = list(dict.fromkeys(candidates))
+    while queue and len(found) < limit:
+        sm = queue.pop(0)
+        if sm in visited:
+            continue
+        visited.add(sm)
+        page = client.get(sm)
+        if not page.ok or page.status != 200 or "<" not in page.html:
+            continue
+        locs = re.findall(r"<loc>\s*([^<\s]+)\s*</loc>", page.html)
+        if "<sitemapindex" in page.html[:2000].lower():
+            queue.extend(locs[:10])
+        else:
+            found.extend(locs)
+    return found[:limit]
+
+
+def fetch_pages(client: Client, urls: list[str]) -> list[Page]:
+    pages: list[Page] = []
+    for url in urls:
+        page = client.get(url)
+        if page.ok and page.html:
+            pages.append(page)
+    return pages
+
+
+def soup_of(page: Page) -> BeautifulSoup:
+    return BeautifulSoup(page.html or "", "html.parser")
+
+
+def page_origin(page: Page) -> str:
+    return origin(page.final_url or page.url)

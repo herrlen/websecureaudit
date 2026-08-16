@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Go-Live-Audit – {{ result.target }}</title>
+<style>
+  :root {
+    --bg: #0f1115; --surface: #171a21; --surface2: #1e222b; --border: #2a2f3a;
+    --text: #e8eaed; --muted: #9aa3b2; --accent: #6ea8fe;
+    --blocker: #b91c1c; --critical: #ef4444; --high: #f97316; --medium: #eab308;
+    --low: #38bdf8; --conditional: #a78bfa; --info: #94a3b8; --ok: #22c55e;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f6f7f9; --surface:#fff; --surface2:#f0f2f5; --border:#dfe3e8;
+            --text:#16181d; --muted:#5b6472; --accent:#1d4ed8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 80px; }
+  header.top { border-bottom:1px solid var(--border); padding-bottom:24px; margin-bottom:28px; }
+  h1 { font-size: 26px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2 { font-size: 21px; margin:48px 0 8px; letter-spacing:-.01em; }
+  h3 { font-size: 16px; margin:28px 0 8px; }
+  h4 { margin:14px 0 4px; font-size:13px; text-transform:uppercase;
+       letter-spacing:.04em; color:var(--muted); }
+  .sub { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+
+  /* ---------- Go-Live-Verdikt ---------- */
+  .verdict { border-radius:var(--radius); padding:24px 26px; margin-bottom:24px;
+             border:2px solid; background:var(--surface); }
+  .verdict h2 { margin:0 0 4px; font-size:27px; }
+  .verdict .tag { font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+                  font-weight:700; }
+  .verdict ul { margin:12px 0 0; padding-left:20px; }
+  .verdict li { margin:4px 0; }
+  .vgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+           gap:14px; margin-top:18px; }
+  .vgrid div { background:var(--surface2); border-radius:8px; padding:12px 14px; }
+  .vgrid b { display:block; font-size:22px; line-height:1.2; }
+
+  .hero { display:grid; grid-template-columns: 220px 1fr; gap:28px; align-items:center;
+          background:var(--surface); border:1px solid var(--border);
+          border-radius:var(--radius); padding:24px; margin-bottom:22px; }
+  @media (max-width:760px){ .hero{grid-template-columns:1fr} }
+  .gauge { position:relative; width:180px; height:180px; margin:0 auto; }
+  .gauge svg { transform: rotate(-90deg); }
+  .gauge .val { position:absolute; inset:0; display:flex; flex-direction:column;
+                align-items:center; justify-content:center; }
+  .gauge .num { font-size:44px; font-weight:700; line-height:1; }
+  .gauge .grade { font-size:13px; color:var(--muted); margin-top:4px; }
+
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+           gap:12px; margin:18px 0 8px; }
+  .card { background:var(--surface); border:1px solid var(--border);
+          border-radius:var(--radius); padding:14px 16px; }
+  .card .label { font-size:12px; color:var(--muted); text-transform:uppercase;
+                 letter-spacing:.04em; }
+  .card .score { font-size:26px; font-weight:700; margin-top:4px; }
+  .bar { height:5px; border-radius:3px; background:var(--surface2); margin-top:8px; overflow:hidden; }
+  .bar > i { display:block; height:100%; border-radius:3px; }
+
+  .pills { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+  .pill { font-size:12.5px; padding:4px 11px; border-radius:99px;
+          border:1px solid var(--border); background:var(--surface2); }
+  .pill b { font-weight:700; }
+  .pill.blocker{ border-color:var(--blocker); color:var(--blocker) }
+  .pill.critical{ border-color:var(--critical); color:var(--critical) }
+  .pill.high{ border-color:var(--high); color:var(--high) }
+  .pill.medium{ border-color:var(--medium); color:var(--medium) }
+  .pill.low{ border-color:var(--low); color:var(--low) }
+  .pill.conditional{ border-color:var(--conditional); color:var(--conditional) }
+  .pill.ok{ border-color:var(--ok); color:var(--ok) }
+
+  details.finding { background:var(--surface); border:1px solid var(--border);
+                    border-left-width:4px; border-radius:8px; margin:8px 0; }
+  details.finding[data-sev=blocker]{ border-left-color:var(--blocker) }
+  details.finding[data-sev=critical]{ border-left-color:var(--critical) }
+  details.finding[data-sev=high]{ border-left-color:var(--high) }
+  details.finding[data-sev=medium]{ border-left-color:var(--medium) }
+  details.finding[data-sev=low]{ border-left-color:var(--low) }
+  details.finding[data-sev=conditional]{ border-left-color:var(--conditional) }
+  details.finding[data-sev=info]{ border-left-color:var(--info) }
+  details.finding[data-sev=ok]{ border-left-color:var(--ok) }
+  summary { cursor:pointer; padding:12px 16px; display:flex; gap:12px;
+            align-items:center; list-style:none; flex-wrap:wrap; }
+  summary::-webkit-details-marker{ display:none }
+  summary::after{ content:"▾"; margin-left:auto; color:var(--muted); }
+  details[open] summary::after{ content:"▴" }
+  .sev { font-size:11px; font-weight:700; text-transform:uppercase;
+         padding:3px 8px; border-radius:5px; letter-spacing:.03em; white-space:nowrap;}
+  .sev.blocker{ background:var(--blocker); color:#fff }
+  .sev.critical{ background:var(--critical); color:#fff }
+  .sev.high{ background:var(--high); color:#111 }
+  .sev.medium{ background:var(--medium); color:#111 }
+  .sev.low{ background:var(--low); color:#111 }
+  .sev.conditional{ background:var(--conditional); color:#111 }
+  .sev.info{ background:var(--info); color:#111 }
+  .sev.ok{ background:var(--ok); color:#111 }
+  .ftitle{ font-weight:600 }
+  .fid { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px;
+         color:var(--muted); }
+  .fbody { padding:0 16px 16px; border-top:1px solid var(--border); }
+  .fbody ul { margin:4px 0; padding-left:20px }
+  code, .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; }
+  .evidence { background:var(--surface2); border-radius:6px; padding:10px 12px;
+              font-family:ui-monospace,Menlo,monospace; font-size:12px;
+              white-space:pre-wrap; word-break:break-word; margin:4px 0; }
+  .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:5px;
+           background:var(--surface2); border:1px solid var(--border); color:var(--muted); }
+  .badge.auto { border-color:var(--ok); color:var(--ok); }
+  .badge.manual { border-color:var(--conditional); color:var(--conditional); }
+  .badge.fw { font-family:ui-monospace,Menlo,monospace; font-size:10.5px; }
+  .manual { background:var(--surface2); border-left:3px solid var(--conditional);
+            padding:10px 12px; border-radius:0 6px 6px 0; margin:8px 0; font-size:14px; }
+
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border);
+           vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  tbody tr:hover { background:var(--surface2) }
+  td.num, th.num { text-align:right; white-space:nowrap }
+
+  .phase { background:var(--surface); border:1px solid var(--border);
+           border-radius:var(--radius); padding:18px 20px; margin:14px 0; }
+  .phase.gate { border-color:var(--blocker); }
+  .phase h3 { margin:0 0 2px; font-size:17px }
+  .phase .goal { color:var(--muted); font-size:14px; margin-bottom:10px }
+  .kpis { display:flex; gap:22px; flex-wrap:wrap; margin:8px 0 4px; font-size:14px }
+  .kpis div b { display:block; font-size:19px }
+  .total { background:linear-gradient(135deg,var(--surface),var(--surface2));
+           border:1px solid var(--border); border-radius:var(--radius);
+           padding:20px; margin-top:18px }
+  .total .big { font-size:30px; font-weight:700; letter-spacing:-.02em }
+  .note { background:var(--surface2); border-left:3px solid var(--accent);
+          padding:12px 14px; border-radius:0 8px 8px 0; margin:14px 0;
+          font-size:14px; color:var(--muted) }
+  .toc { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 0 }
+  .toc a { text-decoration:none; font-size:13.5px; padding:6px 12px;
+           border:1px solid var(--border); border-radius:99px; background:var(--surface) }
+  footer { margin-top:60px; padding-top:20px; border-top:1px solid var(--border);
+           color:var(--muted); font-size:12.5px }
+  .stack-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+                gap:10px }
+  .scope-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+                gap:8px; font-size:13.5px }
+  .scope-item { background:var(--surface); border:1px solid var(--border);
+                border-radius:8px; padding:9px 12px; }
+  .scope-item.unknown { border-color:var(--conditional) }
+  .scope-item .k { color:var(--muted); font-size:11.5px; font-family:ui-monospace,Menlo,monospace }
+  @media print {
+    body{background:#fff;color:#000} .wrap{max-width:none}
+    details{break-inside:avoid} details summary::after{display:none}
+    details:not([open]) .fbody{display:block}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>Go-Live-Audit</h1>
+  <div class="sub">
+    <a href="{{ result.target }}">{{ result.target }}</a> ·
+    {{ result.started_at.replace("T", " ") }} ·
+    {{ result.meta.pages_scanned }} Seiten · {{ result.meta.requests }} Requests ·
+    {{ "%.1f"|format(result.duration_s) }} s ·
+    Rechtsstand {{ baseline.stand }}
+  </div>
+  <div class="toc">
+    <a href="#gate">Freigabe</a>
+    <a href="#zusammenfassung">Zusammenfassung</a>
+    <a href="#p1">1 · Sicherheit</a>
+    <a href="#p2">2 · Aktualität</a>
+    <a href="#p3">3 · SEO &amp; GEO</a>
+    <a href="#p4">4 · Recht &amp; Datenschutz</a>
+    <a href="#p5">5 · KI</a>
+    <a href="#p6">6 · Nachweise</a>
+    <a href="#p7">7 · Phasenplan &amp; Kosten</a>
+    <a href="#p8">8 · Automatisierung</a>
+    <a href="#anhang">Anhang</a>
+  </div>
+</header>
+
+{% if gate %}
+<section id="gate">
+<div class="verdict" style="border-color:{{ gate.color }}">
+  <div class="tag" style="color:{{ gate.color }}">Freigabeentscheidung</div>
+  <h2>{{ gate.verdict }} — {{ gate.label }}</h2>
+  <ul>
+    {% for reason in gate.reasons %}<li>{{ reason|md }}</li>{% endfor %}
+  </ul>
+  <div class="vgrid">
+    <div><span class="sub">Go-Live-Blocker</span><b style="color:var(--blocker)">{{ gate.blockers|length }}</b></div>
+    <div><span class="sub">Hoch, offen</span><b style="color:var(--high)">{{ gate.high|length }}</b></div>
+    <div><span class="sub">Offene Scope-Fragen</span><b style="color:var(--conditional)">{{ gate.open_scope|length }}</b></div>
+    <div><span class="sub">Fehlende Nachweise</span><b>{{ gate.missing_evidence|length }}</b></div>
+    <div><span class="sub">Manuell zu prüfen</span><b>{{ gate.manual_reviews|length }}</b></div>
+    <div><span class="sub">Akzeptierte Risiken</span><b>{{ gate.accepted|length }}</b></div>
+  </div>
+</div>
+
+{% if gate.blockers %}
+<h3>Was den Go-Live blockiert</h3>
+<table>
+  <thead><tr><th>Befund</th><th>Kategorie</th><th>Normbezug</th><th class="num">Aufwand</th></tr></thead>
+  <tbody>
+  {% for f in gate.blockers %}
+    <tr>
+      <td><b>{{ f.title }}</b><br><span class="fid">{{ f.id }}</span></td>
+      <td>{{ f.category.label_de }}</td>
+      <td>{% for fw in f.frameworks[:3] %}<span class="badge fw">{{ fw }}</span> {% endfor %}</td>
+      <td class="num">{{ f.effort_hours[0] }}–{{ f.effort_hours[1] }} h</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if gate.open_scope %}
+<h3>Unbeantwortete Scope-Fragen</h3>
+<p class="sub">Ohne diese Angaben lässt sich nicht bestimmen, ob BFSG, NIS2,
+DSA oder der AI Act anwendbar sind. Fehlender Scope wird nie als „nicht
+anwendbar“ gewertet.</p>
+<div class="scope-grid">
+{% for q in scope_questions %}
+  {% if q.key in gate.open_scope %}
+  <div class="scope-item unknown">
+    <div>{{ q.frage }}</div>
+    <div class="k">{{ q.key }} · {{ q.beeinflusst|join(", ") }}</div>
+  </div>
+  {% endif %}
+{% endfor %}
+</div>
+{% endif %}
+
+{% if gate.missing_evidence %}
+<h3>Fehlende Nachweise</h3>
+<p class="sub">Diese Anforderungen sind organisatorisch und lassen sich technisch
+nicht von außen prüfen.</p>
+<ul>{% for e in gate.missing_evidence %}<li>{{ e.titel }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% if gate.accepted %}
+<h3>Formal akzeptierte Restrisiken</h3>
+<ul>{% for f in gate.accepted %}<li>{{ f.title }} <span class="fid">{{ f.id }}</span></li>{% endfor %}</ul>
+{% endif %}
+</section>
+{% endif %}
+
+<section id="zusammenfassung">
+<div class="hero">
+  <div class="gauge">
+    <svg width="180" height="180" viewBox="0 0 180 180">
+      <circle cx="90" cy="90" r="76" fill="none" stroke="var(--surface2)" stroke-width="14"/>
+      <circle cx="90" cy="90" r="76" fill="none" stroke="{{ summary.grade_color }}"
+              stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="{{ (summary.overall / 100 * 477.5)|round(1) }} 477.5"/>
+    </svg>
+    <div class="val">
+      <div class="num">{{ summary.overall }}</div>
+      <div class="grade">Note {{ summary.grade }} · {{ summary.grade_label }}</div>
+    </div>
+  </div>
+  <div>
+    <h2 style="margin-top:0">Gesamtbild</h2>
+    <p>{{ verdict|md }}</p>
+    <div class="pills">
+      <span class="pill blocker"><b>{{ summary.counts.blocker }}</b> Blocker</span>
+      <span class="pill critical"><b>{{ summary.counts.critical }}</b> kritisch</span>
+      <span class="pill high"><b>{{ summary.counts.high }}</b> hoch</span>
+      <span class="pill medium"><b>{{ summary.counts.medium }}</b> mittel</span>
+      <span class="pill low"><b>{{ summary.counts.low }}</b> niedrig</span>
+      <span class="pill conditional"><b>{{ summary.counts.conditional }}</b> Klärung</span>
+      <span class="pill ok"><b>{{ summary.counts.ok }}</b> bestanden</span>
+    </div>
+  </div>
+</div>
+
+<div class="cards">
+{% for key, group in summary.groups.items() %}
+  <div class="card">
+    <div class="label">{{ group.label }}</div>
+    <div class="score">{{ group.score }}</div>
+    <div class="bar"><i style="width:{{ [group.score, 2]|max }}%;
+      background:{{ score_color(group.score) }}"></i></div>
+  </div>
+{% endfor %}
+</div>
+
+<div class="cards">
+{% for key in summary.categories_present %}
+  <div class="card">
+    <div class="label">{{ summary.score_labels[key] }}</div>
+    <div class="score">{{ summary.scores[key] }}</div>
+    <div class="bar"><i style="width:{{ [summary.scores[key], 2]|max }}%;
+      background:{{ score_color(summary.scores[key]) }}"></i></div>
+  </div>
+{% endfor %}
+</div>
+
+{% if result.errors %}
+<div class="note"><b>Hinweise zum Scan:</b>
+{% for e in result.errors %}<br>{{ e }}{% endfor %}</div>
+{% endif %}
+{% if result.meta.intel_notes %}
+<div class="note">{% for n in result.meta.intel_notes %}{% if not loop.first %}<br>{% endif %}{{ n }}{% endfor %}</div>
+{% endif %}
+<div class="note">
+<b>Evidenzmodell.</b> Jeder Befund trägt aus, wie er zustande kam:
+<b>OBSERVED</b> = technisch reproduzierbar beobachtet ·
+<b>EVIDENCED</b> = zusätzlich durch ein Dokument belegt ·
+<b>VERIFIED</b> = automatisierte Prüfung plus abgeschlossene manuelle Review.
+Die angegebene Sicherheit bezieht sich auf die <i>Beobachtung</i>, nicht auf
+die rechtliche Bewertung – ein Scanner sieht, dass ein Request vor der
+Einwilligung erfolgt, aber nicht, ob er im Einzelfall erforderlich war.
+</div>
+</section>
+
+{% macro findings_block(items) %}
+  {% if items %}
+    {% for f in items %}
+    <details class="finding" data-sev="{{ f.severity.key }}" {% if f.severity.key in ("blocker","critical","high") %}open{% endif %}>
+      <summary>
+        <span class="sev {{ f.severity.key }}">{{ f.severity.label_de }}</span>
+        <span class="ftitle">{{ f.title }}</span>
+        {% if f.claude_fixable %}<span class="badge auto">automatisierbar</span>{% endif %}
+        {% if not f.automated %}<span class="badge manual">nur manuell prüfbar</span>{% endif %}
+      </summary>
+      <div class="fbody">
+        <p>{{ f.summary|md }}</p>
+        {% if f.evidence %}
+        <h4>Belege</h4>
+        {% for e in f.evidence %}<div class="evidence">{{ e }}</div>{% endfor %}
+        {% endif %}
+        {% if f.recommendation %}
+        <h4>Empfehlung</h4>
+        <p>{{ f.recommendation|md }}</p>
+        {% endif %}
+        {% if f.manual_check %}
+        <div class="manual"><b>Manuell zu prüfen:</b> {{ f.manual_check|md }}</div>
+        {% endif %}
+        {% if f.evidence_required %}
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">{{ f.evidence_required|join(", ") }}</p>
+        {% endif %}
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: {{ f.effort_hours[0] }}–{{ f.effort_hours[1] }} h ·
+          Status: {{ f.status|upper }} ·
+          Beobachtungssicherheit: {{ (f.confidence * 100)|round|int }} % ·
+          <span class="fid">{{ f.id }}</span>
+          {% if f.url %} · <a href="{{ f.url }}">{{ f.url }}</a>{% endif %}
+        </p>
+        {% if f.frameworks %}
+        <p>{% for fw in f.frameworks %}<span class="badge fw">{{ fw }}</span> {% endfor %}</p>
+        {% endif %}
+        {% if f.references %}
+        <h4>Referenzen</h4>
+        <ul>{% for r in f.references %}<li><a href="{{ r }}">{{ r }}</a></li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+    </details>
+    {% endfor %}
+  {% else %}
+    <p class="sub">Keine Befunde in dieser Kategorie.</p>
+  {% endif %}
+{% endmacro %}
+
+<section id="p1">
+<h2>1 · Hat die Anwendung ein Sicherheitsproblem?</h2>
+<p class="sub">Passive Prüfung von Transportverschlüsselung, Sicherheits-Headern,
+Cookie-Konfiguration, Formularen und öffentlich erreichbaren Pfaden.
+Es wurden keine Angriffe ausgeführt und keine Zugangsdaten geraten.</p>
+{{ findings_block(by_category.security) }}
+<h3>Authentifizierung, Session und Zugriff</h3>
+{{ findings_block(by_category.auth) }}
+{% if by_category.backend %}
+<h3>Backend (authentifizierter Scan)</h3>
+{{ findings_block(by_category.backend) }}
+{% endif %}
+</section>
+
+<section id="p2">
+<h2>2 · Ist die Anwendung auf dem neuesten Entwicklungsstand?</h2>
+<p class="sub">Abgleich der erkannten Versionen gegen offizielle Release-Feeds,
+Schwachstellendatenbanken und Support-Ende-Termine.</p>
+{{ findings_block(by_category.currency) }}
+</section>
+
+<section id="p3">
+<h2>3 · Ist die Anwendung SEO- und GEO-optimiert entwickelt?</h2>
+<h3>3a · Klassische Suchmaschinenoptimierung</h3>
+{{ findings_block(by_category.seo) }}
+<h3>3b · GEO – Sichtbarkeit in KI-Systemen</h3>
+{{ findings_block(by_category.geo_ai) }}
+<h3>3c · GEO – geografische und mehrsprachige Ausrichtung</h3>
+{{ findings_block(by_category.geo_local) }}
+{% if by_category.performance %}
+<h3>Performance &amp; Core Web Vitals</h3>
+{{ findings_block(by_category.performance) }}
+{% endif %}
+</section>
+
+<section id="p4">
+<h2>4 · Recht, Datenschutz und Compliance</h2>
+<h3>4a · Consent und § 25 TDDDG</h3>
+<p class="sub">Geprüft mit einer frischen Session ohne jeden Cookie: alles, was
+dabei geladen wird, geschieht zwangsläufig vor einer Einwilligung.
+JavaScript wird dabei nicht ausgeführt – was ein Consent-Tool später nachlädt,
+gehört in die Browser-Gegenprüfung.</p>
+{{ findings_block(by_category.consent) }}
+<h3>4b · Datenschutz (DSGVO)</h3>
+{{ findings_block(by_category.privacy) }}
+<h3>4c · Pflichtangaben und Informationspflichten</h3>
+{{ findings_block(by_category.legal) }}
+<h3>4d · Barrierefreiheit / BFSG</h3>
+{{ findings_block(by_category.accessibility) }}
+{% if by_category.dsa %}
+<h3>4e · Digital Services Act</h3>
+{{ findings_block(by_category.dsa) }}
+{% endif %}
+{% if by_category.nis2 %}
+<h3>4f · NIS2 / BSIG</h3>
+{{ findings_block(by_category.nis2) }}
+{% endif %}
+</section>
+
+<section id="p5">
+<h2>5 · KI: AI Act und KI-Sicherheit</h2>
+<h3>5a · KI-Governance und AI Act</h3>
+{{ findings_block(by_category.ai_governance) }}
+<h3>5b · KI-Sicherheit</h3>
+{{ findings_block(by_category.ai_security) }}
+</section>
+
+<section id="p6">
+<h2>6 · Nachweise und Dokumentation</h2>
+<p class="sub">Diese Anforderungen sind organisatorisch. Ein Scanner kann
+feststellen, <i>dass</i> ein Drittanbieter kontaktiert wird – nicht, ob dafür
+ein Auftragsverarbeitungsvertrag existiert.</p>
+{{ findings_block(by_category.evidence) }}
+</section>
+
+<section id="p7">
+<h2>7 · Was fehlt noch? Phasenplan mit Kostenindikation</h2>
+<p class="sub">Aufwände sind Spannen aus Erfahrungswerten je Befundtyp.
+Kosten = Aufwand × Stundensatz zzgl. Projektmanagement und Risikozuschlag.
+Eine Indikation für die Budgetplanung – kein Angebot.</p>
+
+{% for phase in plan.phases %}
+{% if phase.items %}
+<div class="phase{% if phase.key == 'gate' %} gate{% endif %}">
+  <h3>{{ phase.name }}</h3>
+  <div class="goal">{{ phase.window }} · {{ phase.goal|md }}</div>
+  <div class="kpis">
+    <div><span class="sub">Maßnahmen</span><b>{{ phase.items|length }}</b></div>
+    <div><span class="sub">Aufwand</span><b>{{ phase.hours_min|round|int }}–{{ phase.hours_max|round|int }} h</b></div>
+    <div><span class="sub">Kosten</span><b>{{ money(phase.cost_min) }}–{{ money(phase.cost_max) }} {{ plan.currency }}</b></div>
+    <div><span class="sub">davon automatisierbar</span><b>{{ phase.automatable }}</b></div>
+  </div>
+  <table>
+    <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
+      <th class="num">Kosten ({{ plan.currency }})</th><th>Claude</th></tr></thead>
+    <tbody>
+    {% for item in phase.items %}
+      <tr>
+        <td>{{ item.finding.title }}<br><span class="fid">{{ item.finding.id }}</span></td>
+        <td><span class="sev {{ item.finding.severity.key }}">{{ item.finding.severity.label_de }}</span></td>
+        <td class="num">{{ item.hours_min }}–{{ item.hours_max }}</td>
+        <td class="num">{{ money(item.cost_min) }}–{{ money(item.cost_max) }}</td>
+        <td>{{ "ja" if item.finding.claude_fixable else "–" }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endfor %}
+
+<div class="total">
+  <div class="sub">Gesamtinvestition (Indikation)</div>
+  <div class="big">{{ money(plan.cost.total_min) }} – {{ money(plan.cost.total_max) }} {{ plan.currency }}</div>
+  <table style="margin-top:14px">
+    <tbody>
+      <tr><td>Umsetzung ({{ plan.hours.min|round|int }}–{{ plan.hours.max|round|int }} h)</td>
+          <td class="num">{{ money(plan.cost.base_min) }} – {{ money(plan.cost.base_max) }}</td></tr>
+      <tr><td>Projektmanagement &amp; QA (12–15 %)</td>
+          <td class="num">{{ money(plan.cost.pm_min) }} – {{ money(plan.cost.pm_max) }}</td></tr>
+      <tr><td>Risikozuschlag ({{ (plan.rates.contingency*100)|round|int }} %)</td>
+          <td class="num">{{ money(plan.cost.risk_min) }} – {{ money(plan.cost.risk_max) }}</td></tr>
+      <tr><td><b>Summe</b></td>
+          <td class="num"><b>{{ money(plan.cost.total_min) }} – {{ money(plan.cost.total_max) }}</b></td></tr>
+      <tr><td>abzüglich Automatisierungseffekt (Abschnitt 8)</td>
+          <td class="num" style="color:var(--ok)">− bis {{ money(plan.automation.savings_max) }}</td></tr>
+    </tbody>
+  </table>
+  <p class="sub" style="margin-bottom:0">
+    Stundensätze: Backend {{ plan.rates.dev_backend|round|int }} · Frontend
+    {{ plan.rates.dev_frontend|round|int }} · DevOps {{ plan.rates.devops|round|int }} ·
+    SEO {{ plan.rates.seo|round|int }} · PM {{ plan.rates.pm|round|int }} {{ plan.currency }}/h.
+    Anpassbar in der Konfiguration.
+  </p>
+</div>
+</section>
+
+<section id="p8">
+<h2>8 · Projektplan: automatisierte Behebung mit Claude</h2>
+<p class="sub">Aus den Befunden wurde ein ausführbares Arbeitspaket erzeugt.
+Jeder automatisierbare Befund ist ein fertiger Arbeitsauftrag mit
+Verifikationsschritt und – wo nötig – menschlichem Freigabe-Gate.</p>
+
+<div class="kpis" style="margin:16px 0 20px">
+  <div><span class="sub">Arbeitsaufträge</span><b>{{ claude.task_count }}</b></div>
+  <div><span class="sub">mit Freigabe-Gate</span><b>{{ claude.gated }}</b></div>
+  <div><span class="sub">manuell</span><b>{{ claude.manual|length }}</b></div>
+  <div><span class="sub">Automatisierungsgrad</span><b>{{ plan.automation.share }} %</b></div>
+</div>
+
+<h3>Benötigte Konnektoren</h3>
+<table>
+  <thead><tr><th>Konnektor</th><th>Typ</th><th>Zweck</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for c in claude.connectors %}
+    <tr><td><code>{{ c.name }}</code></td><td>{{ c.typ }}</td><td>{{ c.zweck|md }}</td>
+        <td>{{ "erforderlich" if c.pflicht else "optional" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h3>Ablauf je Arbeitsauftrag</h3>
+<div class="evidence">Aufgabe aus tasks.json
+  ├─ Branch anlegen (fix/&lt;befund-id&gt;)
+  ├─ Änderung auf Staging umsetzen
+  ├─ Kernflow-Tests (Playwright)
+  ├─ Verifikationsscan: webaudit --expect-resolved &lt;id&gt;
+  │     └─ rot? → zurück zur Umsetzung (max. 2 Versuche, dann Eskalation)
+  ├─ Pull Request mit Vorher/Nachher-Beleg
+  ├─ [Gate] menschliche Freigabe, falls markiert
+  └─ Merge &amp; Deployment → Nachkontrolle nach 24 h</div>
+
+<h3>Arbeitsaufträge</h3>
+<table>
+  <thead><tr><th>#</th><th>Aufgabe</th><th>Phase</th><th>Schwere</th>
+    <th class="num">Stunden</th><th>Freigabe</th></tr></thead>
+  <tbody>
+  {% for t in claude.tasks %}
+    <tr>
+      <td class="num">{{ loop.index }}</td>
+      <td>{{ t.title }}<br><span class="fid">{{ t.prompt_file }}</span></td>
+      <td>{{ t.phase }}</td>
+      <td><span class="sev {{ t.severity }}">{{ t.severity }}</span></td>
+      <td class="num">{{ t.hours_min }}–{{ t.hours_max }}</td>
+      <td>{{ t.gate or "–" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if claude.manual %}
+<h3>Nicht automatisierbar – manuell einplanen</h3>
+<ul>{% for m in claude.manual %}<li>{{ m }}</li>{% endfor %}</ul>
+{% endif %}
+
+<div class="note">
+Die erzeugten Dateien liegen unter <code>{{ claude.dir }}</code>:
+<code>PROJEKTPLAN.md</code>, <code>CLAUDE.md</code>, <code>tasks.json</code>,
+<code>prompts/</code>, <code>.mcp.json</code>, <code>run.sh</code>.
+Erster Lauf immer mit <code>DRY_RUN=1 ./run.sh</code>.
+</div>
+</section>
+
+<section id="anhang">
+<h2>Anhang</h2>
+
+<h3>Scope-Angaben</h3>
+<div class="scope-grid">
+{% for q in scope_questions %}
+  <div class="scope-item{% if scope[q.key] in ('unknown', '', None) %} unknown{% endif %}">
+    <div><b>{{ scope[q.key] }}</b></div>
+    <div class="k">{{ q.key }}</div>
+  </div>
+{% endfor %}
+</div>
+
+<h3>Erkannter Technologie-Stack</h3>
+<div class="stack-grid">
+  <div class="card"><div class="label">Plattform</div><div>{{ stack.platform }}
+    {% if stack.platform_version %}{{ stack.platform_version }}{% endif %}</div></div>
+  {% if stack.ecommerce %}<div class="card"><div class="label">E-Commerce</div>
+    <div>{{ stack.ecommerce }} {{ stack.ecommerce_version or "" }}</div></div>{% endif %}
+  {% if stack.theme %}<div class="card"><div class="label">Theme</div>
+    <div>{{ stack.theme }} {{ stack.theme_version or "" }}</div></div>{% endif %}
+  {% if stack.server %}<div class="card"><div class="label">Server</div>
+    <div>{{ stack.server }}</div></div>{% endif %}
+  {% if stack.php_version %}<div class="card"><div class="label">PHP</div>
+    <div>{{ stack.php_version }}</div></div>{% endif %}
+  {% if stack.cdn %}<div class="card"><div class="label">CDN</div>
+    <div>{{ stack.cdn }}</div></div>{% endif %}
+  {% if result.meta.cmp %}<div class="card"><div class="label">Consent-Tool</div>
+    <div>{{ result.meta.cmp|join(", ") }}</div></div>{% endif %}
+</div>
+
+{% if stack.libraries %}
+<h3>Bibliotheken</h3>
+<div class="pills">{% for k, v in stack.libraries.items() %}
+  <span class="pill">{{ k }} {{ v or "?" }}</span>{% endfor %}</div>
+{% endif %}
+{% if stack.plugins %}
+<h3>Erkannte Plugins ({{ stack.plugins|length }})</h3>
+<div class="pills">{% for k, v in stack.plugins.items() %}
+  <span class="pill">{{ k }} {{ v or "" }}</span>{% endfor %}</div>
+{% endif %}
+{% if stack.analytics %}
+<h3>Tracking</h3>
+<div class="pills">{% for a in stack.analytics %}<span class="pill">{{ a }}</span>{% endfor %}</div>
+{% endif %}
+
+<h3>Geprüfte Normen und Standards</h3>
+<table>
+  <thead><tr><th>Grundlage</th><th>Was daraus geprüft wird</th></tr></thead>
+  <tbody>
+  {% for name, what in standards %}
+    <tr><td>{{ name }}</td><td>{{ what }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h3>Rechtsstand {{ baseline.stand }}</h3>
+<ul>{% for h in baseline.hinweise %}<li>{{ h }}</li>{% endfor %}</ul>
+
+<h3>Geprüfte Seiten</h3>
+<ul>{% for p in result.pages %}<li><a href="{{ p }}">{{ p }}</a></li>{% endfor %}</ul>
+</section>
+
+<footer>
+  Erstellt mit <b>webaudit</b> {{ version }} · {{ result.finished_at.replace("T", " ") }}<br>
+  Alle technischen Prüfungen erfolgten passiv (lesende HTTP-Requests, ein
+  TLS-Handshake{% if result.meta.auth %}, ergänzt um einen authentifizierten
+  Backend-Scan{% endif %}). Es wurden keine Schwachstellen ausgenutzt und keine
+  Zugangsdaten geraten.<br>
+  Die Aufwands- und Kostenangaben sind Schätzungen zur Budgetplanung und
+  ersetzen kein Angebot. Die rechtlichen Einordnungen sind technische
+  Indikatoren und ersetzen keine Rechtsberatung; die Freigabeentscheidung ist
+  eine Audit-Priorisierung, keine behördliche Feststellung.
+</footer>
+</div>
+</body>
+</html>

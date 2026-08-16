@@ -1,0 +1,218 @@
+# webaudit – Scope-Fragebogen für das Go-Live-Audit
+#
+# Jede Frage ist mit 'yes', 'no' oder einem konkreten Wert zu beantworten.
+# 'unknown' bedeutet: das Audit kann keine Freigabe erteilen, sondern
+# meldet REVIEW_REQUIRED. Das ist Absicht – fehlender Scope ist kein 'nein'.
+
+# In welchem Land sitzt der Verantwortliche?
+#   Warum: Bestimmt anwendbares nationales Recht (z.B. TDDDG, DDG, BFSG).
+#   Betrifft: DSGVO, TDDDG, DDG, BFSG
+betreiber_land: unknown
+
+# Welche Länder/Märkte werden adressiert?
+#   Warum: Marktortprinzip der DSGVO und Sprach-/Rechtspflichten.
+#   Betrifft: DSGVO Art. 3, Verbraucherrecht
+zielmaerkte: unknown
+
+# In welchem Land/Region wird gehostet?
+#   Warum: Grundlage für die Bewertung von Drittlandtransfers.
+#   Betrifft: DSGVO Kap. V
+hosting_land: unknown
+
+# B2C, B2B oder beides?
+#   Warum: BFSG gilt für bestimmte B2C-Dienstleistungen; Verbraucherschutzpflichten unterscheiden sich.
+#   Betrifft: BFSG, Verbraucherrecht
+zielgruppe: unknown
+
+# Richtet sich das Angebot (auch) an Minderjährige?
+#   Warum: Verschärfte Anforderungen an Einwilligung und Werbung.
+#   Betrifft: DSGVO Art. 8, DSA
+#   Erlaubt: yes | no | unknown
+minderjaehrige: unknown
+
+# Zahl der Beschäftigten?
+#   Warum: Kleinstunternehmen sind bei BFSG-Dienstleistungen ausgenommen; NIS2-Größenkriterien.
+#   Betrifft: BFSG, NIS2
+mitarbeiterzahl: unknown
+
+# Jahresumsatz in Mio. EUR?
+#   Warum: Größenkriterien für BFSG-Ausnahme und NIS2-Einstufung.
+#   Betrifft: BFSG, NIS2
+jahresumsatz: unknown
+
+# Branche / Sektor?
+#   Warum: NIS2 knüpft an Sektoren aus den Anlagen des BSIG an.
+#   Betrifft: NIS2
+branche: unknown
+
+# Besonders wichtige / wichtige Einrichtung nach BSIG?
+#   Warum: Entscheidet, ob der Maßnahmenkatalog des § 30 BSIG verbindlich ist.
+#   Betrifft: NIS2 / § 30 BSIG
+#   Erlaubt: yes | no | unknown
+nis2_status: unknown
+
+# KRITIS-Betreiber?
+#   Warum: Zusätzliche Nachweis- und Meldepflichten.
+#   Betrifft: BSIG
+#   Erlaubt: yes | no | unknown
+kritis: unknown
+
+# Welche personenbezogenen Daten werden verarbeitet?
+#   Warum: Bestimmt Rechtsgrundlage, DPIA-Relevanz und Schutzbedarf.
+#   Betrifft: DSGVO Art. 6, 9, 35
+datenarten: unknown
+
+# Werden besondere Kategorien nach Art. 9 DSGVO verarbeitet?
+#   Warum: Gesundheits-, Biometrie-, Weltanschauungsdaten u.a. brauchen eine zusätzliche Ausnahme.
+#   Betrifft: DSGVO Art. 9
+#   Erlaubt: yes | no | unknown
+art9_daten: unknown
+
+# Werden Beschäftigtendaten verarbeitet?
+#   Warum: Zusätzliche nationale Vorgaben (§ 26 BDSG-Kontext).
+#   Betrifft: BDSG
+#   Erlaubt: yes | no | unknown
+beschaeftigtendaten: unknown
+
+# Werden Zahlungen abgewickelt?
+#   Warum: PCI-DSS-Kontext, erhöhte Sicherheitsanforderungen, Skimming-Risiko im Checkout.
+#   Betrifft: PCI-DSS, DSGVO Art. 32
+#   Erlaubt: yes | no | unknown
+zahlungsdaten: unknown
+
+# Gibt es Benutzerkonten oder Logins?
+#   Warum: Authentifizierung, Session-Sicherheit, Betroffenenrechte.
+#   Betrifft: OWASP ASVS, DSGVO Art. 32
+#   Erlaubt: yes | no | unknown
+accounts: unknown
+
+# Ist das Administrationsinterface aus dem Internet erreichbar?
+#   Warum: Bestimmt, ob MFA für privilegierte Zugänge Blocker-Charakter hat.
+#   Betrifft: NIS2 § 30, OWASP
+#   Erlaubt: yes | no | unknown
+admin_zugang_oeffentlich: unknown
+
+# Werden Daten in Drittländer übermittelt?
+#   Warum: Erfordert Transfermechanismus und ggf. Transfer Impact Assessment.
+#   Betrifft: DSGVO Kap. V
+#   Erlaubt: yes | no | unknown
+drittlandtransfer: unknown
+
+# Werden fremde Inhalte gespeichert oder öffentlich verbreitet (Marktplatz, UGC, Bewertungen, Community)?
+#   Warum: Entscheidet über die DSA-Vermittler-/Plattformrolle.
+#   Betrifft: DSA
+#   Erlaubt: yes | no | unknown
+dsa_rolle: unknown
+
+# Wird KI eingesetzt (Chatbot, Empfehlungen, Generierung, Agenten, Scoring)?
+#   Warum: Löst AI-Act-Rollen- und Risikoklassifizierung aus.
+#   Betrifft: AI Act
+#   Erlaubt: yes | no | unknown
+ki_einsatz: unknown
+
+# Rolle beim KI-Einsatz: Anbieter oder Betreiber?
+#   Warum: Anbieter und Betreiber haben unterschiedliche Pflichten.
+#   Betrifft: AI Act
+ki_rolle: unknown
+
+# Trifft die KI Entscheidungen mit Rechtswirkung oder erheblicher Beeinträchtigung?
+#   Warum: Relevanz für Art. 22 DSGVO und AI-Act-Hochrisiko-Einstufung.
+#   Betrifft: DSGVO Art. 22, AI Act
+#   Erlaubt: yes | no | unknown
+ki_entscheidungen: unknown
+
+# Darf die KI eigenständig Aktionen ausführen (Tools, APIs, Bestellungen, E-Mails)?
+#   Warum: Agentische Systeme brauchen serverseitige Autorisierung und Freigabepunkte.
+#   Betrifft: OWASP Agentic
+#   Erlaubt: yes | no | unknown
+ki_agenten: unknown
+
+# Welcher KI-Anbieter, welche Region?
+#   Warum: Lieferketten-, Drittland- und Verfügbarkeitsrisiko.
+#   Betrifft: DSGVO Kap. V, NIS2
+ki_provider: unknown
+
+# Findet Profiling oder Scoring statt?
+#   Warum: DPIA-Indikator, Informationspflichten, Werbebeschränkungen.
+#   Betrifft: DSGVO Art. 35, DSA
+#   Erlaubt: yes | no | unknown
+profiling: unknown
+
+# Ist ein Datenschutzbeauftragter benannt?
+#   Warum: Benennungspflicht nach Art. 37 DSGVO / § 38 BDSG.
+#   Betrifft: DSGVO Art. 37
+#   Erlaubt: yes | no | unknown
+dpo: unknown
+
+# ------------------------------------------------------------------
+# Nachweise. Entweder ein Pfad zur Datei, eine URL, true/false
+# oder 'vorhanden' / 'nicht_vorhanden'.
+evidence:
+  # Verzeichnis von Verarbeitungstätigkeiten (RoPA) – GDPR-Art-30
+  #   erforderlich: immer, wenn personenbezogene Daten verarbeitet werden
+  ropa: null
+  # Datenschutz-Folgenabschätzung – GDPR-Art-35
+  #   erforderlich: bei voraussichtlich hohem Risiko (Profiling, Art.-9-Daten, KI-Scoring)
+  dpia: null
+  # Interessenabwägung (Legitimate Interest Assessment) – GDPR-Art-6-1-f
+  #   erforderlich: wenn eine Verarbeitung auf berechtigtem Interesse beruht
+  lia: null
+  # Auftragsverarbeitungsverträge aller Dienstleister – GDPR-Art-28
+  #   erforderlich: sobald ein externer Dienstleister personenbezogene Daten verarbeitet
+  dpa: null
+  # Standardvertragsklauseln und Transfer Impact Assessment – GDPR-Kap-V, SCC-2021/914
+  #   erforderlich: bei Übermittlung in Drittländer ohne Angemessenheitsbeschluss
+  scc_tia: null
+  # Consent-Protokoll / Nachweisführung – GDPR-Art-7-1
+  #   erforderlich: sobald Einwilligungen eingeholt werden
+  consent_log: null
+  # Lösch- und Aufbewahrungskonzept – GDPR-Art-5-1-e
+  #   erforderlich: immer
+  loeschkonzept: null
+  # Prozess für Betroffenenrechte (getestet) – GDPR-Art-15-22
+  #   erforderlich: immer
+  dsar_prozess: null
+  # Incident-Response- und Meldeprozess (72 Stunden) – GDPR-Art-33, NIS2-§32-BSIG
+  #   erforderlich: immer
+  incident_runbook: null
+  # ISMS-Nachweis / Risikoregister – ISO-27001, NIS2-§30-BSIG
+  #   erforderlich: bei NIS2-Pflicht oder vertraglicher Anforderung
+  isms: null
+  # Penetrationstest oder Sicherheitsprüfung – GDPR-Art-32-1-d, NIS2-§30-BSIG
+  #   erforderlich: vor Go-Live bei relevanter Datenverarbeitung
+  pentest: null
+  # SBOM / Software-Stückliste – NIS2-§30-BSIG, OWASP-A03:2025
+  #   erforderlich: bei NIS2-Pflicht, sonst empfohlen
+  sbom: null
+  # KI-Inventar / AI-BOM inkl. Modellversionen – AI-Act, ISO-42001
+  #   erforderlich: sobald KI eingesetzt wird
+  ai_inventory: null
+  # AI-Act-Klassifizierung je KI-Funktion – AI-Act-Art-6, AI-Act-Annex-III
+  #   erforderlich: sobald KI eingesetzt wird
+  ai_classification: null
+  # KI-Red-Team-Bericht (Prompt Injection, RAG, Tools) – OWASP-GenAI-2026, OWASP-AISVS-1.0
+  #   erforderlich: bei produktivem LLM-Einsatz
+  ai_redteam: null
+  # AI Impact Assessment – ISO-42005, AI-Act
+  #   erforderlich: bei KI mit Wirkung auf Personen
+  ai_impact: null
+  # Lieferanten-/Vendor-Risikobewertung – NIS2-§30-BSIG, GDPR-Art-28
+  #   erforderlich: bei externen Dienstleistern und KI-Providern
+  vendor_assessment: null
+  # Erklärung zur Barrierefreiheit – BFSG
+  #   erforderlich: bei erfassten B2C-Dienstleistungen
+  bfsg_erklaerung: null
+  # Melde- und Abhilfeverfahren (Notice-and-Action) – DSA-Art-16
+  #   erforderlich: bei Hosting-/Plattformrolle
+  dsa_prozess: null
+  # Getestetes Backup- und Wiederherstellungsverfahren – GDPR-Art-32-1-c, NIS2-§30-BSIG
+  #   erforderlich: immer
+  backup_restore: null
+
+# ------------------------------------------------------------------
+# Formal akzeptierte Restrisiken. Schlüssel = Befund-ID, Wert = Begründung
+# inkl. Freigebendem und Datum. Akzeptierte Befunde blockieren den
+# Go-Live nicht mehr, bleiben aber im Report sichtbar.
+accepted_risks: {}
+#  sec.csp: "Risiko akzeptiert bis 2026-10-01, Freigabe: M. Muster (CISO)"
+

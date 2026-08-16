@@ -1,0 +1,3994 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Go-Live-Audit – http://127.0.0.1:8099/</title>
+<style>
+  :root {
+    --bg: #0f1115; --surface: #171a21; --surface2: #1e222b; --border: #2a2f3a;
+    --text: #e8eaed; --muted: #9aa3b2; --accent: #6ea8fe;
+    --blocker: #b91c1c; --critical: #ef4444; --high: #f97316; --medium: #eab308;
+    --low: #38bdf8; --conditional: #a78bfa; --info: #94a3b8; --ok: #22c55e;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg:#f6f7f9; --surface:#fff; --surface2:#f0f2f5; --border:#dfe3e8;
+            --text:#16181d; --muted:#5b6472; --accent:#1d4ed8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 80px; }
+  header.top { border-bottom:1px solid var(--border); padding-bottom:24px; margin-bottom:28px; }
+  h1 { font-size: 26px; margin:0 0 6px; letter-spacing:-.01em; }
+  h2 { font-size: 21px; margin:48px 0 8px; letter-spacing:-.01em; }
+  h3 { font-size: 16px; margin:28px 0 8px; }
+  h4 { margin:14px 0 4px; font-size:13px; text-transform:uppercase;
+       letter-spacing:.04em; color:var(--muted); }
+  .sub { color: var(--muted); font-size: 14px; }
+  a { color: var(--accent); }
+
+  /* ---------- Go-Live-Verdikt ---------- */
+  .verdict { border-radius:var(--radius); padding:24px 26px; margin-bottom:24px;
+             border:2px solid; background:var(--surface); }
+  .verdict h2 { margin:0 0 4px; font-size:27px; }
+  .verdict .tag { font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+                  font-weight:700; }
+  .verdict ul { margin:12px 0 0; padding-left:20px; }
+  .verdict li { margin:4px 0; }
+  .vgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+           gap:14px; margin-top:18px; }
+  .vgrid div { background:var(--surface2); border-radius:8px; padding:12px 14px; }
+  .vgrid b { display:block; font-size:22px; line-height:1.2; }
+
+  .hero { display:grid; grid-template-columns: 220px 1fr; gap:28px; align-items:center;
+          background:var(--surface); border:1px solid var(--border);
+          border-radius:var(--radius); padding:24px; margin-bottom:22px; }
+  @media (max-width:760px){ .hero{grid-template-columns:1fr} }
+  .gauge { position:relative; width:180px; height:180px; margin:0 auto; }
+  .gauge svg { transform: rotate(-90deg); }
+  .gauge .val { position:absolute; inset:0; display:flex; flex-direction:column;
+                align-items:center; justify-content:center; }
+  .gauge .num { font-size:44px; font-weight:700; line-height:1; }
+  .gauge .grade { font-size:13px; color:var(--muted); margin-top:4px; }
+
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+           gap:12px; margin:18px 0 8px; }
+  .card { background:var(--surface); border:1px solid var(--border);
+          border-radius:var(--radius); padding:14px 16px; }
+  .card .label { font-size:12px; color:var(--muted); text-transform:uppercase;
+                 letter-spacing:.04em; }
+  .card .score { font-size:26px; font-weight:700; margin-top:4px; }
+  .bar { height:5px; border-radius:3px; background:var(--surface2); margin-top:8px; overflow:hidden; }
+  .bar > i { display:block; height:100%; border-radius:3px; }
+
+  .pills { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+  .pill { font-size:12.5px; padding:4px 11px; border-radius:99px;
+          border:1px solid var(--border); background:var(--surface2); }
+  .pill b { font-weight:700; }
+  .pill.blocker{ border-color:var(--blocker); color:var(--blocker) }
+  .pill.critical{ border-color:var(--critical); color:var(--critical) }
+  .pill.high{ border-color:var(--high); color:var(--high) }
+  .pill.medium{ border-color:var(--medium); color:var(--medium) }
+  .pill.low{ border-color:var(--low); color:var(--low) }
+  .pill.conditional{ border-color:var(--conditional); color:var(--conditional) }
+  .pill.ok{ border-color:var(--ok); color:var(--ok) }
+
+  details.finding { background:var(--surface); border:1px solid var(--border);
+                    border-left-width:4px; border-radius:8px; margin:8px 0; }
+  details.finding[data-sev=blocker]{ border-left-color:var(--blocker) }
+  details.finding[data-sev=critical]{ border-left-color:var(--critical) }
+  details.finding[data-sev=high]{ border-left-color:var(--high) }
+  details.finding[data-sev=medium]{ border-left-color:var(--medium) }
+  details.finding[data-sev=low]{ border-left-color:var(--low) }
+  details.finding[data-sev=conditional]{ border-left-color:var(--conditional) }
+  details.finding[data-sev=info]{ border-left-color:var(--info) }
+  details.finding[data-sev=ok]{ border-left-color:var(--ok) }
+  summary { cursor:pointer; padding:12px 16px; display:flex; gap:12px;
+            align-items:center; list-style:none; flex-wrap:wrap; }
+  summary::-webkit-details-marker{ display:none }
+  summary::after{ content:"▾"; margin-left:auto; color:var(--muted); }
+  details[open] summary::after{ content:"▴" }
+  .sev { font-size:11px; font-weight:700; text-transform:uppercase;
+         padding:3px 8px; border-radius:5px; letter-spacing:.03em; white-space:nowrap;}
+  .sev.blocker{ background:var(--blocker); color:#fff }
+  .sev.critical{ background:var(--critical); color:#fff }
+  .sev.high{ background:var(--high); color:#111 }
+  .sev.medium{ background:var(--medium); color:#111 }
+  .sev.low{ background:var(--low); color:#111 }
+  .sev.conditional{ background:var(--conditional); color:#111 }
+  .sev.info{ background:var(--info); color:#111 }
+  .sev.ok{ background:var(--ok); color:#111 }
+  .ftitle{ font-weight:600 }
+  .fid { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11px;
+         color:var(--muted); }
+  .fbody { padding:0 16px 16px; border-top:1px solid var(--border); }
+  .fbody ul { margin:4px 0; padding-left:20px }
+  code, .mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; }
+  .evidence { background:var(--surface2); border-radius:6px; padding:10px 12px;
+              font-family:ui-monospace,Menlo,monospace; font-size:12px;
+              white-space:pre-wrap; word-break:break-word; margin:4px 0; }
+  .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:5px;
+           background:var(--surface2); border:1px solid var(--border); color:var(--muted); }
+  .badge.auto { border-color:var(--ok); color:var(--ok); }
+  .badge.manual { border-color:var(--conditional); color:var(--conditional); }
+  .badge.fw { font-family:ui-monospace,Menlo,monospace; font-size:10.5px; }
+  .manual { background:var(--surface2); border-left:3px solid var(--conditional);
+            padding:10px 12px; border-radius:0 6px 6px 0; margin:8px 0; font-size:14px; }
+
+  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--border);
+           vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  tbody tr:hover { background:var(--surface2) }
+  td.num, th.num { text-align:right; white-space:nowrap }
+
+  .phase { background:var(--surface); border:1px solid var(--border);
+           border-radius:var(--radius); padding:18px 20px; margin:14px 0; }
+  .phase.gate { border-color:var(--blocker); }
+  .phase h3 { margin:0 0 2px; font-size:17px }
+  .phase .goal { color:var(--muted); font-size:14px; margin-bottom:10px }
+  .kpis { display:flex; gap:22px; flex-wrap:wrap; margin:8px 0 4px; font-size:14px }
+  .kpis div b { display:block; font-size:19px }
+  .total { background:linear-gradient(135deg,var(--surface),var(--surface2));
+           border:1px solid var(--border); border-radius:var(--radius);
+           padding:20px; margin-top:18px }
+  .total .big { font-size:30px; font-weight:700; letter-spacing:-.02em }
+  .note { background:var(--surface2); border-left:3px solid var(--accent);
+          padding:12px 14px; border-radius:0 8px 8px 0; margin:14px 0;
+          font-size:14px; color:var(--muted) }
+  .toc { display:flex; flex-wrap:wrap; gap:10px; margin:16px 0 0 }
+  .toc a { text-decoration:none; font-size:13.5px; padding:6px 12px;
+           border:1px solid var(--border); border-radius:99px; background:var(--surface) }
+  footer { margin-top:60px; padding-top:20px; border-top:1px solid var(--border);
+           color:var(--muted); font-size:12.5px }
+  .stack-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+                gap:10px }
+  .scope-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+                gap:8px; font-size:13.5px }
+  .scope-item { background:var(--surface); border:1px solid var(--border);
+                border-radius:8px; padding:9px 12px; }
+  .scope-item.unknown { border-color:var(--conditional) }
+  .scope-item .k { color:var(--muted); font-size:11.5px; font-family:ui-monospace,Menlo,monospace }
+  @media print {
+    body{background:#fff;color:#000} .wrap{max-width:none}
+    details{break-inside:avoid} details summary::after{display:none}
+    details:not([open]) .fbody{display:block}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <h1>Go-Live-Audit</h1>
+  <div class="sub">
+    <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a> ·
+    2026-08-16 11:21:59 ·
+    3 Seiten · 74 Requests ·
+    1.0 s ·
+    Rechtsstand 2026-08-16
+  </div>
+  <div class="toc">
+    <a href="#gate">Freigabe</a>
+    <a href="#zusammenfassung">Zusammenfassung</a>
+    <a href="#p1">1 · Sicherheit</a>
+    <a href="#p2">2 · Aktualität</a>
+    <a href="#p3">3 · SEO &amp; GEO</a>
+    <a href="#p4">4 · Recht &amp; Datenschutz</a>
+    <a href="#p5">5 · KI</a>
+    <a href="#p6">6 · Nachweise</a>
+    <a href="#p7">7 · Phasenplan &amp; Kosten</a>
+    <a href="#p8">8 · Automatisierung</a>
+    <a href="#anhang">Anhang</a>
+  </div>
+</header>
+
+<section id="gate">
+<div class="verdict" style="border-color:#dc2626">
+  <div class="tag" style="color:#dc2626">Freigabeentscheidung</div>
+  <h2>BLOCKED — Go-Live blockiert</h2>
+  <ul>
+<li>7 Go-Live-Blocker offen: Seite wird nicht über HTTPS ausgeliefert, Passwortübertragung über HTTP, .env-Datei öffentlich erreichbar, Einwilligungspflichtige Dienste laden vor der Einwilligung, Einwilligungspflichtige Dienste ohne Einwilligungsabfrage …</li>  </ul>
+  <div class="vgrid">
+    <div><span class="sub">Go-Live-Blocker</span><b style="color:var(--blocker)">7</b></div>
+    <div><span class="sub">Hoch, offen</span><b style="color:var(--high)">23</b></div>
+    <div><span class="sub">Offene Scope-Fragen</span><b style="color:var(--conditional)">25</b></div>
+    <div><span class="sub">Fehlende Nachweise</span><b>10</b></div>
+    <div><span class="sub">Manuell zu prüfen</span><b>20</b></div>
+    <div><span class="sub">Akzeptierte Risiken</span><b>0</b></div>
+  </div>
+</div>
+
+<h3>Was den Go-Live blockiert</h3>
+<table>
+  <thead><tr><th>Befund</th><th>Kategorie</th><th>Normbezug</th><th class="num">Aufwand</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><b>Seite wird nicht über HTTPS ausgeliefert</b><br><span class="fid">sec.no_https</span></td>
+      <td>Sicherheit</td>
+      <td><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">RFC-9325</span> <span class="badge fw">OWASP-ASVS-5.0-V13</span> </td>
+      <td class="num">2.0–8.0 h</td>
+    </tr>
+    <tr>
+      <td><b>Passwortübertragung über HTTP</b><br><span class="fid">sec.form.password_http</span></td>
+      <td>Sicherheit</td>
+      <td><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-ASVS-5.0-V13</span> </td>
+      <td class="num">0.5–2.0 h</td>
+    </tr>
+    <tr>
+      <td><b>.env-Datei öffentlich erreichbar</b><br><span class="fid">expo.env</span></td>
+      <td>Sicherheit</td>
+      <td><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">NIS2-§30-BSIG</span> </td>
+      <td class="num">0.3–2.0 h</td>
+    </tr>
+    <tr>
+      <td><b>Einwilligungspflichtige Dienste laden vor der Einwilligung</b><br><span class="fid">consent.pre_consent_tracking</span></td>
+      <td>Consent &amp; TDDDG §25</td>
+      <td><span class="badge fw">GDPR-Art-4-11</span> <span class="badge fw">GDPR-Art-7</span> <span class="badge fw">TDDDG-§25</span> </td>
+      <td class="num">8.0–24.0 h</td>
+    </tr>
+    <tr>
+      <td><b>Einwilligungspflichtige Dienste ohne Einwilligungsabfrage</b><br><span class="fid">consent.missing_cmp</span></td>
+      <td>Consent &amp; TDDDG §25</td>
+      <td><span class="badge fw">GDPR-Art-4-11</span> <span class="badge fw">GDPR-Art-7</span> <span class="badge fw">TDDDG-§25</span> </td>
+      <td class="num">8.0–24.0 h</td>
+    </tr>
+    <tr>
+      <td><b>Kein Impressum verlinkt</b><br><span class="fid">legal.imprint.missing</span></td>
+      <td>Pflichtangaben &amp; Informationspflichten</td>
+      <td><span class="badge fw">DDG-§5</span> </td>
+      <td class="num">1.0–3.0 h</td>
+    </tr>
+    <tr>
+      <td><b>Keine Datenschutzerklärung gefunden</b><br><span class="fid">legal.privacy_policy.missing</span></td>
+      <td>Datenschutz / DSGVO</td>
+      <td><span class="badge fw">DDG-§5</span> <span class="badge fw">GDPR-Art-13</span> </td>
+      <td class="num">4.0–12.0 h</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Unbeantwortete Scope-Fragen</h3>
+<p class="sub">Ohne diese Angaben lässt sich nicht bestimmen, ob BFSG, NIS2,
+DSA oder der AI Act anwendbar sind. Fehlender Scope wird nie als „nicht
+anwendbar“ gewertet.</p>
+<div class="scope-grid">
+  <div class="scope-item unknown">
+    <div>In welchem Land sitzt der Verantwortliche?</div>
+    <div class="k">betreiber_land · DSGVO, TDDDG, DDG, BFSG</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Welche Länder/Märkte werden adressiert?</div>
+    <div class="k">zielmaerkte · DSGVO Art. 3, Verbraucherrecht</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>In welchem Land/Region wird gehostet?</div>
+    <div class="k">hosting_land · DSGVO Kap. V</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>B2C, B2B oder beides?</div>
+    <div class="k">zielgruppe · BFSG, Verbraucherrecht</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Richtet sich das Angebot (auch) an Minderjährige?</div>
+    <div class="k">minderjaehrige · DSGVO Art. 8, DSA</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Zahl der Beschäftigten?</div>
+    <div class="k">mitarbeiterzahl · BFSG, NIS2</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Jahresumsatz in Mio. EUR?</div>
+    <div class="k">jahresumsatz · BFSG, NIS2</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Branche / Sektor?</div>
+    <div class="k">branche · NIS2</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Besonders wichtige / wichtige Einrichtung nach BSIG?</div>
+    <div class="k">nis2_status · NIS2 / § 30 BSIG</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>KRITIS-Betreiber?</div>
+    <div class="k">kritis · BSIG</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Welche personenbezogenen Daten werden verarbeitet?</div>
+    <div class="k">datenarten · DSGVO Art. 6, 9, 35</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Werden besondere Kategorien nach Art. 9 DSGVO verarbeitet?</div>
+    <div class="k">art9_daten · DSGVO Art. 9</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Werden Beschäftigtendaten verarbeitet?</div>
+    <div class="k">beschaeftigtendaten · BDSG</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Werden Zahlungen abgewickelt?</div>
+    <div class="k">zahlungsdaten · PCI-DSS, DSGVO Art. 32</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Gibt es Benutzerkonten oder Logins?</div>
+    <div class="k">accounts · OWASP ASVS, DSGVO Art. 32</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Ist das Administrationsinterface aus dem Internet erreichbar?</div>
+    <div class="k">admin_zugang_oeffentlich · NIS2 § 30, OWASP</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Werden Daten in Drittländer übermittelt?</div>
+    <div class="k">drittlandtransfer · DSGVO Kap. V</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Werden fremde Inhalte gespeichert oder öffentlich verbreitet (Marktplatz, UGC, Bewertungen, Community)?</div>
+    <div class="k">dsa_rolle · DSA</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Wird KI eingesetzt (Chatbot, Empfehlungen, Generierung, Agenten, Scoring)?</div>
+    <div class="k">ki_einsatz · AI Act</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Rolle beim KI-Einsatz: Anbieter oder Betreiber?</div>
+    <div class="k">ki_rolle · AI Act</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Trifft die KI Entscheidungen mit Rechtswirkung oder erheblicher Beeinträchtigung?</div>
+    <div class="k">ki_entscheidungen · DSGVO Art. 22, AI Act</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Darf die KI eigenständig Aktionen ausführen (Tools, APIs, Bestellungen, E-Mails)?</div>
+    <div class="k">ki_agenten · OWASP Agentic</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Welcher KI-Anbieter, welche Region?</div>
+    <div class="k">ki_provider · DSGVO Kap. V, NIS2</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Findet Profiling oder Scoring statt?</div>
+    <div class="k">profiling · DSGVO Art. 35, DSA</div>
+  </div>
+  <div class="scope-item unknown">
+    <div>Ist ein Datenschutzbeauftragter benannt?</div>
+    <div class="k">dpo · DSGVO Art. 37</div>
+  </div>
+</div>
+
+<h3>Fehlende Nachweise</h3>
+<p class="sub">Diese Anforderungen sind organisatorisch und lassen sich technisch
+nicht von außen prüfen.</p>
+<ul><li>Verzeichnis von Verarbeitungstätigkeiten (RoPA)</li><li>Interessenabwägung (Legitimate Interest Assessment)</li><li>Auftragsverarbeitungsverträge aller Dienstleister</li><li>Standardvertragsklauseln und Transfer Impact Assessment</li><li>Lösch- und Aufbewahrungskonzept</li><li>Prozess für Betroffenenrechte (getestet)</li><li>Incident-Response- und Meldeprozess (72 Stunden)</li><li>Penetrationstest oder Sicherheitsprüfung</li><li>Lieferanten-/Vendor-Risikobewertung</li><li>Getestetes Backup- und Wiederherstellungsverfahren</li></ul>
+
+</section>
+
+<section id="zusammenfassung">
+<div class="hero">
+  <div class="gauge">
+    <svg width="180" height="180" viewBox="0 0 180 180">
+      <circle cx="90" cy="90" r="76" fill="none" stroke="var(--surface2)" stroke-width="14"/>
+      <circle cx="90" cy="90" r="76" fill="none" stroke="#dc2626"
+              stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="128.9 477.5"/>
+    </svg>
+    <div class="val">
+      <div class="num">27</div>
+      <div class="grade">Note E · Kritisch</div>
+    </div>
+  </div>
+  <div>
+    <h2 style="margin-top:0">Gesamtbild</h2>
+    <p>Geprüft wurde eine wordpress / woocommerce-Anwendung. Gruppenwerte: KI 96, Aktualität 0, Nachweise 0, Recht &amp; Datenschutz 56, Sicherheit 0, Sichtbarkeit &amp; Qualität 48 von je 100 Punkten. <strong>7 Befunde blockieren die Produktionsfreigabe</strong> – sie stehen in Phase G des Maßnahmenplans. 7 Kontrollen hängen von Scope-Angaben ab, die noch fehlen – sie sind bewusst nicht als „nicht anwendbar“ gewertet. Bei der Sichtbarkeit in KI-Systemen (GEO) besteht mit 45 Punkten der größte ungenutzte Hebel.</p>
+    <div class="pills">
+      <span class="pill blocker"><b>7</b> Blocker</span>
+      <span class="pill critical"><b>3</b> kritisch</span>
+      <span class="pill high"><b>20</b> hoch</span>
+      <span class="pill medium"><b>26</b> mittel</span>
+      <span class="pill low"><b>18</b> niedrig</span>
+      <span class="pill conditional"><b>7</b> Klärung</span>
+      <span class="pill ok"><b>1</b> bestanden</span>
+    </div>
+  </div>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <div class="label">KI</div>
+    <div class="score">96</div>
+    <div class="bar"><i style="width:96%;
+      background:#22c55e"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Aktualität</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Nachweise</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Recht &amp; Datenschutz</div>
+    <div class="score">56</div>
+    <div class="bar"><i style="width:56%;
+      background:#f97316"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Sicherheit</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Sichtbarkeit &amp; Qualität</div>
+    <div class="score">48</div>
+    <div class="bar"><i style="width:48%;
+      background:#f97316"></i></div>
+  </div>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <div class="label">Sicherheit</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Aktualität / Entwicklungsstand</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">SEO</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">GEO – KI-Sichtbarkeit</div>
+    <div class="score">45</div>
+    <div class="bar"><i style="width:45%;
+      background:#f97316"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">GEO – Geo-Targeting / i18n</div>
+    <div class="score">78</div>
+    <div class="bar"><i style="width:78%;
+      background:#84cc16"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Performance &amp; Core Web Vitals</div>
+    <div class="score">68</div>
+    <div class="bar"><i style="width:68%;
+      background:#eab308"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Barrierefreiheit / BFSG</div>
+    <div class="score">71</div>
+    <div class="bar"><i style="width:71%;
+      background:#eab308"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Datenschutz / DSGVO</div>
+    <div class="score">25</div>
+    <div class="bar"><i style="width:25%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Consent &amp; TDDDG §25</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Pflichtangaben &amp; Informationspflichten</div>
+    <div class="score">47</div>
+    <div class="bar"><i style="width:47%;
+      background:#f97316"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">NIS2 / BSIG</div>
+    <div class="score">96</div>
+    <div class="bar"><i style="width:96%;
+      background:#22c55e"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Digital Services Act</div>
+    <div class="score">96</div>
+    <div class="bar"><i style="width:96%;
+      background:#22c55e"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">KI-Governance / AI Act</div>
+    <div class="score">96</div>
+    <div class="bar"><i style="width:96%;
+      background:#22c55e"></i></div>
+  </div>
+  <div class="card">
+    <div class="label">Nachweise &amp; Dokumentation</div>
+    <div class="score">0</div>
+    <div class="bar"><i style="width:2%;
+      background:#ef4444"></i></div>
+  </div>
+</div>
+
+<div class="note">Externe Versionsabfragen deaktiviert (--no-intel) – es wurde die mitgelieferte Offline-Baseline verwendet.</div>
+<div class="note">
+<b>Evidenzmodell.</b> Jeder Befund trägt aus, wie er zustande kam:
+<b>OBSERVED</b> = technisch reproduzierbar beobachtet ·
+<b>EVIDENCED</b> = zusätzlich durch ein Dokument belegt ·
+<b>VERIFIED</b> = automatisierte Prüfung plus abgeschlossene manuelle Review.
+Die angegebene Sicherheit bezieht sich auf die <i>Beobachtung</i>, nicht auf
+die rechtliche Bewertung – ein Scanner sieht, dass ein Request vor der
+Einwilligung erfolgt, aber nicht, ob er im Einzelfall erforderlich war.
+</div>
+</section>
+
+
+<section id="p1">
+<h2>1 · Hat die Anwendung ein Sicherheitsproblem?</h2>
+<p class="sub">Passive Prüfung von Transportverschlüsselung, Sicherheits-Headern,
+Cookie-Konfiguration, Formularen und öffentlich erreichbaren Pfaden.
+Es wurden keine Angriffe ausgeführt und keine Zugangsdaten geraten.</p>
+    <details class="finding" data-sev="blocker" open>
+      <summary>
+        <span class="sev blocker">Go-Live-Blocker</span>
+        <span class="ftitle">.env-Datei öffentlich erreichbar</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p><code>/.env</code> liefert HTTP 200 mit erwartetem Inhalt.</p>
+        <h4>Belege</h4>
+<div class="evidence">Go-Live-Blocker: Produktive Geheimnisse bzw. Quellcode sind öffentlich abrufbar; Zugangsdaten müssen rotiert werden.</div><div class="evidence">http://127.0.0.1:8099/.env → 200 (49 Bytes)</div><div class="evidence">APP_KEY=base64:geheim
+DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
+        <p><code>.env</code> aus dem Webroot nehmen, Zugriff sperren und <strong>alle</strong> darin enthaltenen Zugangsdaten sofort rotieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">expo.env</span>
+ · <a href="http://127.0.0.1:8099/.env">http://127.0.0.1:8099/.env</a>        </p>
+        <p><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="blocker" open>
+      <summary>
+        <span class="sev blocker">Go-Live-Blocker</span>
+        <span class="ftitle">Passwortübertragung über HTTP</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Zugangsdaten werden unverschlüsselt übertragen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Go-Live-Blocker: Zugangsdaten werden unverschlüsselt übertragen.</div><div class="evidence">http://127.0.0.1:8099/: Passwortfeld an http://example.org/anmelden</div>        <h4>Empfehlung</h4>
+        <p>Form-Action sofort auf HTTPS umstellen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.form.password_http</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-ASVS-5.0-V13</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="blocker" open>
+      <summary>
+        <span class="sev blocker">Go-Live-Blocker</span>
+        <span class="ftitle">Seite wird nicht über HTTPS ausgeliefert</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne TLS sind alle Inhalte und Eingaben mitlesbar und manipulierbar.</p>
+        <h4>Belege</h4>
+<div class="evidence">Go-Live-Blocker: Ohne Transportverschlüsselung sind alle Eingaben mitlesbar.</div><div class="evidence">http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p>TLS-Zertifikat einrichten (Let&#x27;s Encrypt) und alles auf HTTPS erzwingen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.no_https</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">RFC-9325</span> <span class="badge fw">OWASP-ASVS-5.0-V13</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">WordPress debug.log öffentlich</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p><code>/wp-content/debug.log</code> liefert HTTP 200 mit erwartetem Inhalt.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/wp-content/debug.log → 200 (50 Bytes)</div><div class="evidence">PHP Notice: Undefined index in /var/www/html/x.php</div>        <h4>Empfehlung</h4>
+        <p><code>WP_DEBUG_LOG</code> deaktivieren bzw. Logdatei außerhalb des Webroots ablegen und die alte Datei löschen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">expo.debuglog</span>
+ · <a href="http://127.0.0.1:8099/wp-content/debug.log">http://127.0.0.1:8099/wp-content/debug.log</a>        </p>
+        <p><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Session-Cookies ohne HttpOnly</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Session-Cookies sind per JavaScript auslesbar – bei einem XSS ist die Sitzungsübernahme trivial.</p>
+        <h4>Belege</h4>
+<div class="evidence">Betroffen: PHPSESSID, wordpress_logged_in_x, PHPSESSID, wordpress_logged_in_x, PHPSESSID, wordpress_logged_in_x</div>        <h4>Empfehlung</h4>
+        <p><code>HttpOnly</code> für alle Session-/Auth-Cookies setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.cookie.httponly</span>
+        </p>
+        <p><span class="badge fw">OWASP-ASVS-5.0-V3</span> <span class="badge fw">GDPR-Art-32</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Content-Security-Policy fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne CSP kann eingeschleustes JavaScript (XSS, kompromittiertes Third-Party-Skript, Magecart-Skimmer im Checkout) ungehindert laufen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Antwort-Header `content-security-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p>CSP zunächst im Report-Only-Modus ausrollen, Verstöße sammeln, dann scharf schalten. Für Shops besonders wichtig, da Kreditkarten-Skimmer genau hier ansetzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–16.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.csp</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">OWASP-ASVS-5.0-V14</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/content-security-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/content-security-policy</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">HSTS-Header fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne Strict-Transport-Security kann ein Angreifer im selben Netz die erste Verbindung auf HTTP downgraden (SSL-Stripping).</p>
+        <h4>Belege</h4>
+<div class="evidence">Antwort-Header `strict-transport-security` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p>Header setzen: <code>Strict-Transport-Security: max-age=31536000; includeSubDomains; preload</code></p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–1.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.hsts</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">RFC-6797</span> <span class="badge fw">OWASP-ASVS-5.0-V13</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/strict-transport-security">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/strict-transport-security</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">XML-RPC aktiv</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p><code>/xmlrpc.php</code> liefert HTTP 200 mit erwartetem Inhalt.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/xmlrpc.php → 200 (42 Bytes)</div><div class="evidence">XML-RPC server accepts POST requests only.</div>        <h4>Empfehlung</h4>
+        <p>xmlrpc.php sperren, sofern nicht für Jetpack/App benötigt.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">expo.xmlrpc</span>
+ · <a href="http://127.0.0.1:8099/xmlrpc.php">http://127.0.0.1:8099/xmlrpc.php</a>        </p>
+        <p><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Kein Clickjacking-Schutz</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Die Seite kann in einen fremden Iframe eingebettet und für Klick-Hijacking missbraucht werden.</p>
+        <h4>Belege</h4>
+<div class="evidence">Weder X-Frame-Options noch CSP frame-ancestors gesetzt</div>        <h4>Empfehlung</h4>
+        <p><code>X-Frame-Options: SAMEORIGIN</code> und/oder CSP <code>frame-ancestors &#x27;self&#x27;</code> setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.2–0.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.clickjacking</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">OWASP-ASVS-5.0-V14</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Cookies ohne Secure-Flag</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Cookies ohne <code>Secure</code> können über unverschlüsselte Verbindungen abfließen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Betroffen: PHPSESSID, wordpress_logged_in_x, PHPSESSID, wordpress_logged_in_x, PHPSESSID, wordpress_logged_in_x</div>        <h4>Empfehlung</h4>
+        <p>Alle Cookies mit <code>Secure</code> ausliefern.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.cookie.secure</span>
+        </p>
+        <p><span class="badge fw">OWASP-ASVS-5.0-V3</span> <span class="badge fw">GDPR-Art-32</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">POST-Formulare ohne erkennbaren CSRF-Token</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne CSRF-Token können Aktionen im Namen eingeloggter Nutzer ausgelöst werden. Hinweis: manche Frameworks setzen den Token per JavaScript – bitte manuell gegenprüfen.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/: &lt;form action=http://example.org/anmelden&gt; (http://example.org/anmelden)</div>        <h4>Empfehlung</h4>
+        <p>CSRF-Token serverseitig erzeugen und validieren (WordPress: <code>wp_nonce_field()</code> / <code>check_admin_referer()</code>).</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.form.csrf</span>
+        </p>
+        <p><span class="badge fw">OWASP-ASVS-5.0-V4</span> <span class="badge fw">OWASP-Top10-2025-A01</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Mixed Content (HTTP-Ressourcen auf HTTPS-Seite)</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Unverschlüsselt geladene Ressourcen werden von Browsern blockiert oder als unsicher markiert.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/ → http://cdn.example.org/legacy/tracker.js</div><div class="evidence">http://127.0.0.1:8099/ → http://example.org/anmelden</div>        <h4>Empfehlung</h4>
+        <p>Alle Ressourcen auf https:// umstellen; <code>upgrade-insecure-requests</code> in der CSP ergänzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.mixed_content</span>
+        </p>
+        <p><span class="badge fw">OWASP-ASVS-5.0-V13</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">X-Content-Type-Options fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Browser dürfen den Content-Type erraten (MIME-Sniffing).</p>
+        <h4>Belege</h4>
+<div class="evidence">Antwort-Header `x-content-type-options` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p><code>X-Content-Type-Options: nosniff</code> setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.2–0.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.xcto</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">OWASP-ASVS-5.0-V14</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/x-content-type-options">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/x-content-type-options</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">security.txt fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne /.well-known/security.txt haben Sicherheitsforscher keinen definierten Meldeweg.</p>
+        <h4>Empfehlung</h4>
+        <p><code>/.well-known/security.txt</code> mit Contact-, Policy- und Expires-Feld anlegen (RFC 9116).</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–1.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">expo.securitytxt.missing</span>
+ · <a href="http://127.0.0.1:8099/.well-known/security.txt">http://127.0.0.1:8099/.well-known/security.txt</a>        </p>
+        <p><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://securitytxt.org/">https://securitytxt.org/</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">WordPress readme.html (verrät Version)</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p><code>/readme.html</code> liefert HTTP 200 mit erwartetem Inhalt.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/readme.html → 200 (18 Bytes)</div><div class="evidence">&lt;h1&gt;WordPress&lt;/h1&gt;</div>        <h4>Empfehlung</h4>
+        <p>Zugriff auf <code>/readme.html</code> serverseitig unterbinden oder die Datei entfernen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">expo.wp_readme</span>
+ · <a href="http://127.0.0.1:8099/readme.html">http://127.0.0.1:8099/readme.html</a>        </p>
+        <p><span class="badge fw">GDPR-Art-32</span> <span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Cookies ohne SameSite-Attribut</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne SameSite sind CSRF-Angriffe leichter möglich.</p>
+        <h4>Belege</h4>
+<div class="evidence">Betroffen: PHPSESSID, wordpress_logged_in_x, PHPSESSID, wordpress_logged_in_x, PHPSESSID, wordpress_logged_in_x</div>        <h4>Empfehlung</h4>
+        <p><code>SameSite=Lax</code> (bzw. <code>None; Secure</code> für Cross-Site-Zahlungsflows) setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.cookie.samesite</span>
+        </p>
+        <p><span class="badge fw">OWASP-ASVS-5.0-V3</span> <span class="badge fw">GDPR-Art-32</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Software-Versionen werden preisgegeben</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Header verraten konkrete Versionen und erleichtern automatisierten Angreifern die Auswahl passender Exploits.</p>
+        <h4>Belege</h4>
+<div class="evidence">x-powered-by: PHP/7.4.3</div><div class="evidence">server: nginx/1.14.0 </div>        <h4>Empfehlung</h4>
+        <p><code>X-Powered-By</code> entfernen (<code>expose_php = Off</code>), Server-Tokens abschalten (<code>server_tokens off;</code> / <code>ServerTokens Prod</code>).</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–1.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.info_leak</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">OWASP-Top10-2025-A02</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Permissions-Policy fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Eingebettete Skripte/Iframes dürfen Kamera, Mikrofon, Geolocation etc. anfragen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Antwort-Header `permissions-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p><code>Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(self)</code> setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–1.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.permissions</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">OWASP-ASVS-5.0-V14</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/permissions-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/permissions-policy</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Referrer-Policy fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Vollständige URLs (inkl. Suchbegriffen, Token in Query-Strings) werden an Drittseiten weitergegeben.</p>
+        <h4>Belege</h4>
+<div class="evidence">Antwort-Header `referrer-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p><code>Referrer-Policy: strict-origin-when-cross-origin</code> setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.2–0.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.referrer</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">OWASP-ASVS-5.0-V14</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/referrer-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/referrer-policy</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Cross-Origin-Opener-Policy fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>COOP isoliert den Browsing-Context gegen Cross-Origin-Angriffe.</p>
+        <h4>Belege</h4>
+<div class="evidence">Antwort-Header `cross-origin-opener-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p><code>Cross-Origin-Opener-Policy: same-origin</code> prüfen (Achtung bei OAuth-Popups und Payment-Iframes).</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">sec.coop</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">OWASP-Top10-2025-A02</span> <span class="badge fw">OWASP-ASVS-5.0-V14</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/cross-origin-opener-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/cross-origin-opener-policy</a></li></ul>
+      </div>
+    </details>
+
+<h3>Authentifizierung, Session und Zugriff</h3>
+    <p class="sub">Keine Befunde in dieser Kategorie.</p>
+
+</section>
+
+<section id="p2">
+<h2>2 · Ist die Anwendung auf dem neuesten Entwicklungsstand?</h2>
+<p class="sub">Abgleich der erkannten Versionen gegen offizielle Release-Feeds,
+Schwachstellendatenbanken und Support-Ende-Termine.</p>
+    <details class="finding" data-sev="critical" open>
+      <summary>
+        <span class="sev critical">Kritisch</span>
+        <span class="ftitle">PHP 7.4.3 erhält keine Sicherheitsupdates mehr</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Support-Ende: 2022-11-28. Neue PHP-Lücken werden für diese Version nicht mehr geschlossen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Erkannt: PHP 7.4.3</div><div class="evidence">EOL: 2022-11-28</div>        <h4>Empfehlung</h4>
+        <p>Auf PHP 8.2+ migrieren; vorher Kompatibilität mit PHPCompatibility / Rector prüfen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 8.0–40.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.php.eol</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://www.php.net/supported-versions.php">https://www.php.net/supported-versions.php</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="critical" open>
+      <summary>
+        <span class="sev critical">Kritisch</span>
+        <span class="ftitle">WordPress veraltet (5.9.3 → 6.8.2)</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Veraltete WordPress-Kernversionen sind das häufigste Einfallstor für automatisierte Massenangriffe.</p>
+        <h4>Belege</h4>
+<div class="evidence">Erkannt: 5.9.3</div><div class="evidence">Aktuell: 6.8.2</div><div class="evidence">Abstand: major</div>        <h4>Empfehlung</h4>
+        <p>Core-Update auf Staging einspielen, testen, danach produktiv; automatische Minor-Updates aktivieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.wp.outdated</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://wordpress.org/download/releases/">https://wordpress.org/download/releases/</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">jquery veraltet (1.12.4 → 3.7.1)</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Keine offene CVE gefunden, die Version liegt aber deutlich hinter dem aktuellen Stand.</p>
+        <h4>Belege</h4>
+<div class="evidence">Erkannt: 1.12.4</div><div class="evidence">Empfohlen: ≥ 3.7.1</div>        <h4>Empfehlung</h4>
+        <p>Auf 3.7.1 oder neuer aktualisieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.lib.old.jquery</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">WooCommerce veraltet (6.1.0 → 9.9.0)</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>WooCommerce-Lücken betreffen direkt Bestell- und Kundendaten und werden aktiv ausgenutzt.</p>
+        <h4>Belege</h4>
+<div class="evidence">Erkannt: 6.1.0</div><div class="evidence">Aktuell: 9.9.0</div>        <h4>Empfehlung</h4>
+        <p>Update auf Staging testen (Checkout, Zahlungen, Versand, Steuern), dann produktiv ausrollen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 3.0–12.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.woo.outdated</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Universal Analytics (UA) noch eingebunden</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Universal Analytics wurde abgeschaltet – es werden keine Daten mehr erhoben, das Skript kostet aber weiterhin Ladezeit.</p>
+        <h4>Empfehlung</h4>
+        <p>UA-Snippet entfernen, GA4 oder eine datenschutzfreundliche Alternative sauber einbinden.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–3.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.analytics.ua_eol</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">2 Plugins nicht im offiziellen Verzeichnis</span>
+      </summary>
+      <div class="fbody">
+        <p>Premium-/Custom-Plugins lassen sich nicht automatisch gegen einen Release-Feed prüfen. Genau hier fehlen Updates oft am längsten.</p>
+        <h4>Belege</h4>
+<div class="evidence">contact-form-7 5.4.1</div><div class="evidence">woocommerce 6.1.0</div>        <h4>Empfehlung</h4>
+        <p>Lizenzstatus und Update-Kanal je Plugin dokumentieren; für Custom-Code ein Repository mit Review-Prozess einführen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.wp.plugins.premium</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">jQuery Migrate im Produktivbetrieb aktiv</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>jQuery Migrate ist eine Übergangshilfe für veralteten Code und ein verlässlicher Indikator für technische Schulden.</p>
+        <h4>Empfehlung</h4>
+        <p>Konsolen-Warnungen auswerten, betroffenen Code modernisieren, Migrate anschließend deaktivieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–12.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.jquery_migrate</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">jquery-migrate wird nicht mehr weiterentwickelt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>jQuery Migrate im Produktivbetrieb deutet auf veralteten Code hin</p>
+        <h4>Belege</h4>
+<div class="evidence">Eingesetzt: jquery-migrate 3.0.1</div>        <h4>Empfehlung</h4>
+        <p>Ersatzbibliothek einplanen und schrittweise migrieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–12.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">cur.lib.deprecated.jquery-migrate</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-b</span> <span class="badge fw">OWASP-Top10-2025-A03</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+
+</section>
+
+<section id="p3">
+<h2>3 · Ist die Anwendung SEO- und GEO-optimiert entwickelt?</h2>
+<h3>3a · Klassische Suchmaschinenoptimierung</h3>
+    <details class="finding" data-sev="critical" open>
+      <summary>
+        <span class="sev critical">Kritisch</span>
+        <span class="ftitle">robots.txt sperrt die komplette Seite</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p><code>Disallow: /</code> verhindert die Indexierung vollständig.</p>
+        <h4>Belege</h4>
+<div class="evidence">User-agent: *
+Disallow: /wp-admin/
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+</div>        <h4>Empfehlung</h4>
+        <p>Regel entfernen – typischer Überbleibsel aus der Staging-Phase.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.2–0.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.robots.blocks_all</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Viewport-Meta fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne Viewport-Meta ist die Seite auf Mobilgeräten nicht korrekt nutzbar – Google indexiert mobile-first.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/</div><div class="evidence">http://127.0.0.1:8099/kontakt</div>        <h4>Empfehlung</h4>
+        <p><code>&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;</code> ergänzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–1.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.viewport.missing</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Canonical-Tag fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne Canonical entstehen bei Filter-/Parameter-URLs Duplicate-Content-Probleme – im Shop besonders häufig.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/</div><div class="evidence">http://127.0.0.1:8099/kontakt</div>        <h4>Empfehlung</h4>
+        <p>Selbstreferenzierendes <code>&lt;link rel=&quot;canonical&quot;&gt;</code> mit absoluter URL ausgeben.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.canonical.missing</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Seiten ohne Meta-Description</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne Description generiert Google ein beliebiges Snippet – die Klickrate leidet.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/</div><div class="evidence">http://127.0.0.1:8099/kontakt</div>        <h4>Empfehlung</h4>
+        <p>Pro Seite eine 120–155 Zeichen lange Description mit Nutzenversprechen und Handlungsaufruf schreiben.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.description.missing</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">2 von 2 Bildern ohne alt-Attribut</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Alt-Texte sind Rankingfaktor für die Bildersuche und zwingend für Barrierefreiheit (BFSG/EAA).</p>
+        <h4>Belege</h4>
+<div class="evidence">Anteil ohne alt: 100%</div>        <h4>Empfehlung</h4>
+        <p>Beschreibende Alt-Texte pflegen; dekorative Bilder mit <code>alt=&quot;&quot;</code> auszeichnen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–10.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.img.alt</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">`&lt;html lang&gt;` fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Sprachauszeichnung fehlt – relevant für Suchmaschinen, Screenreader und KI-Systeme.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+        <p><code>&lt;html lang=&quot;de&quot;&gt;</code> (bzw. <code>de-DE</code>) setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–1.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.lang.missing</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Keine XML-Sitemap gefunden</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne Sitemap werden neue und tief verlinkte Seiten deutlich langsamer erfasst.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/sitemap.xml</div>        <h4>Empfehlung</h4>
+        <p>XML-Sitemap generieren (Yoast/RankMath/Shopify erzeugt sie automatisch) und in der Search Console einreichen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.sitemap.missing</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Sehr wenig Textinhalt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Dünne Seiten ranken schlecht und liefern KI-Systemen nichts Zitierfähiges.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/: ~10 Wörter</div><div class="evidence">http://127.0.0.1:8099/kontakt: ~1 Wörter</div>        <h4>Empfehlung</h4>
+        <p>Inhaltstiefe erhöhen: Anwendungsfälle, FAQ, Spezifikationen, Ratgeberinhalte.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 8.0–40.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.thin_content</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Mehrere H1-Überschriften</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Unklare Dokumenthierarchie.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/: 2× H1</div>        <h4>Empfehlung</h4>
+        <p>Nur eine H1 je Seite, weitere Ebenen als H2/H3.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–3.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.h1.multiple</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Open-Graph-Daten unvollständig</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Beim Teilen in sozialen Netzwerken und Messengern entsteht kein ansprechendes Vorschaubild.</p>
+        <h4>Belege</h4>
+<div class="evidence">Fehlend: og:title, og:description, og:image, og:url</div>        <h4>Empfehlung</h4>
+        <p>og:title, og:description, og:image (1200×630) und og:url im Template ergänzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.opengraph</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Kein Sitemap-Verweis in der robots.txt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Suchmaschinen finden die Sitemap langsamer.</p>
+        <h4>Empfehlung</h4>
+        <p><code>Sitemap: https://…/sitemap.xml</code> ergänzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.2–0.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.robots.no_sitemap</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Title-Länge außerhalb des Optimums</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Zu kurze Titles verschenken Relevanz, zu lange werden in den SERPs abgeschnitten.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/: 10 Zeichen – „Mustershop“</div><div class="evidence">http://127.0.0.1:8099/produkte: 21 Zeichen – „Produkte – Mustershop“</div><div class="evidence">http://127.0.0.1:8099/kontakt: 7 Zeichen – „Kontakt“</div>        <h4>Empfehlung</h4>
+        <p>Auf 50–60 Zeichen optimieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.title.length</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Twitter-Card-Tags fehlen</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Vorschau auf X/Twitter bleibt unvollständig.</p>
+        <h4>Empfehlung</h4>
+        <p><code>twitter:card</code>, <code>twitter:title</code>, <code>twitter:image</code> ergänzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–1.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">seo.twittercard</span>
+        </p>
+      </div>
+    </details>
+
+<h3>3b · GEO – Sichtbarkeit in KI-Systemen</h3>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">2 KI-Crawler werden per robots.txt ausgesperrt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ausgesperrte Systeme können die Seite in KI-Antworten weder zitieren noch verlinken. Das kann bewusst gewollt sein (Content-Schutz) – für Sichtbarkeit ist es ein Ausschlusskriterium.</p>
+        <h4>Belege</h4>
+<div class="evidence">GPTBot (ChatGPT-Training &amp; -Suche (OpenAI))</div><div class="evidence">ClaudeBot (Claude-Index (Anthropic))</div>        <h4>Empfehlung</h4>
+        <p>Bewusste Entscheidung dokumentieren. Für Sichtbarkeit: Such-Bots (OAI-SearchBot, PerplexityBot, Google-Extended) zulassen, reine Trainings-Bots ggf. separat behandeln.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.ai.blocked_crawlers</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Keine strukturierten Daten (JSON-LD)</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne schema.org-Auszeichnung müssen KI-Systeme Fakten wie Preis, Verfügbarkeit, Öffnungszeiten oder Autor aus dem Fließtext raten – die Zitierwahrscheinlichkeit sinkt deutlich.</p>
+        <h4>Empfehlung</h4>
+        <p>Mindestens Organization + WebSite global, Product/Offer auf Produktseiten, FAQPage bei Fragen, Article bei Ratgeberinhalten, BreadcrumbList in der Navigation.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 6.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.ai.schema.missing</span>
+        </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://validator.schema.org/">https://validator.schema.org/</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Inhalte sind schlecht zitierfähig aufbereitet</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>KI-Systeme extrahieren bevorzugt klar abgegrenzte, datierte und belegte Aussagen – Fließtext ohne Struktur wird selten zitiert.</p>
+        <h4>Belege</h4>
+<div class="evidence">Fehlt: Keine Frage-Überschriften (KI-Systeme matchen Nutzerfragen auf H2/H3)</div><div class="evidence">Fehlt: Kaum Listen/Aufzählungen – extrahierbare Fakten fehlen</div><div class="evidence">Fehlt: Keine Tabellen (Vergleichsdaten sind besonders zitierfähig)</div><div class="evidence">Fehlt: Keine Aktualitätsangabe (KI-Systeme bevorzugen datierte Inhalte)</div><div class="evidence">Fehlt: Keine Autoren-/Quellenangabe (E-E-A-T-Signal)</div>        <h4>Empfehlung</h4>
+        <p>Frage-basierte Zwischenüberschriften, kurze Antwortabsätze direkt darunter, Vergleichstabellen, Aktualisierungsdatum und Autorenkennzeichnung ergänzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 8.0–32.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.ai.citability</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">llms.txt fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>llms.txt ist die entstehende Konvention, mit der KI-Systeme eine kuratierte Übersicht der wichtigsten Inhalte in Markdown erhalten – statt sich durch Navigations-HTML zu kämpfen.</p>
+        <h4>Empfehlung</h4>
+        <p><code>/llms.txt</code> mit Kurzbeschreibung des Unternehmens und kommentierten Links zu Kernseiten (Produkte, Preise, FAQ, Kontakt) anlegen; optional <code>/llms-full.txt</code> mit den Volltexten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–6.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.ai.llms_txt</span>
+ · <a href="http://127.0.0.1:8099/llms.txt">http://127.0.0.1:8099/llms.txt</a>        </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://llmstxt.org/">https://llmstxt.org/</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Keine erkennbare Über-uns-/Entitätsseite</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>KI-Systeme brauchen eine eindeutige Beschreibung, wer das Unternehmen ist, um es als Entität zu verankern.</p>
+        <h4>Empfehlung</h4>
+        <p>Über-uns-Seite mit klarer Positionierung, Gründungsjahr, Standort, Ansprechpartnern und sameAs-Verweisen (LinkedIn, Wikipedia, Branchenverzeichnisse) anlegen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–12.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.ai.entity</span>
+        </p>
+      </div>
+    </details>
+
+<h3>3c · GEO – geografische und mehrsprachige Ausrichtung</h3>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Sprachattribut im &lt;html&gt;-Tag fehlt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne lang-Attribut fehlt sowohl Suchmaschinen als auch Screenreadern und KI-Systemen die Sprachzuordnung.</p>
+        <h4>Empfehlung</h4>
+        <p><code>&lt;html lang=&quot;de-DE&quot;&gt;</code> setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.2–0.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.local.html_lang</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Standortdaten nicht maschinenlesbar ausgezeichnet</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Name, Adresse und Telefonnummer (NAP) fehlen als strukturierte Daten. Für lokale Suche, Maps-Einträge und KI-Antworten auf Fragen wie „Anbieter in meiner Nähe“ ist das die Grundlage.</p>
+        <h4>Belege</h4>
+<div class="evidence">schema.org-Typen: –</div><div class="evidence">Adresse im Markup: nein</div><div class="evidence">Telefonnummer gefunden: nein</div>        <h4>Empfehlung</h4>
+        <p>LocalBusiness- bzw. Organization-Markup mit PostalAddress, geo-Koordinaten, openingHoursSpecification und areaServed ergänzen; NAP-Daten seitenweit identisch halten und mit dem Google-Unternehmensprofil abgleichen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 3.0–10.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.local.nap</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Kein Content-Language-Signal</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Weder HTTP-Header noch lang-Attribut geben die Sprache an.</p>
+        <h4>Empfehlung</h4>
+        <p><code>Content-Language</code>-Header oder lang-Attribut setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.3–1.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.local.content_language</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Währung nicht maschinenlesbar ausgezeichnet</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne <code>priceCurrency</code> können Suchmaschinen und KI-Systeme Preise keinem Markt zuordnen.</p>
+        <h4>Empfehlung</h4>
+        <p><code>priceCurrency</code> im Offer-Markup ausgeben und regionale Preis-/Versandinformationen ergänzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">geo.local.currency</span>
+        </p>
+      </div>
+    </details>
+
+<h3>Performance &amp; Core Web Vitals</h3>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Keine Kompression aktiv</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>HTML wird unkomprimiert ausgeliefert – typischerweise 60–80 % vermeidbares Übertragungsvolumen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Content-Encoding-Header fehlt (1 KB)</div>        <h4>Empfehlung</h4>
+        <p>Brotli (bevorzugt) bzw. gzip für Text-Assets aktivieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">perf.compression</span>
+        </p>
+        <p><span class="badge fw">Core-Web-Vitals</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">2 Bilder ohne width/height</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Fehlende Maßangaben verursachen Layout-Sprünge (CLS) – einer der drei Core Web Vitals.</p>
+        <h4>Empfehlung</h4>
+        <p>width/height (oder aspect-ratio) an allen &lt;img&gt;-Elementen setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">perf.img.dimensions</span>
+        </p>
+        <p><span class="badge fw">Core-Web-Vitals</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Keine modernen Bildformate (WebP/AVIF)</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>JPEG/PNG statt WebP/AVIF bedeutet typischerweise 25–50 % unnötiges Datenvolumen.</p>
+        <h4>Empfehlung</h4>
+        <p>Bilder als WebP/AVIF mit &lt;picture&gt;-Fallback ausliefern; im Shop automatisiert über den Bilddienst der Plattform.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 3.0–12.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">perf.img.format</span>
+        </p>
+        <p><span class="badge fw">Core-Web-Vitals</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Statische Assets ohne Browser-Caching</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Wiederkehrende Besucher laden CSS/JS bei jedem Aufruf neu.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/wp-content/themes/mustertheme/style.css?ver=1.2.0 → Cache-Control: fehlt</div>        <h4>Empfehlung</h4>
+        <p><code>Cache-Control: public, max-age=31536000, immutable</code> für versionierte Assets setzen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">perf.static_cache</span>
+        </p>
+        <p><span class="badge fw">Core-Web-Vitals</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="ok" >
+      <summary>
+        <span class="sev ok">Bestanden</span>
+        <span class="ftitle">Serverantwortzeit: 3 ms</span>
+      </summary>
+      <div class="fbody">
+        <p>Serverantwortzeit im guten Bereich.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/: 3 ms, 1 KB HTML</div>        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">perf.ttfb</span>
+        </p>
+        <p><span class="badge fw">Core-Web-Vitals</span> </p>
+      </div>
+    </details>
+
+</section>
+
+<section id="p4">
+<h2>4 · Recht, Datenschutz und Compliance</h2>
+<h3>4a · Consent und § 25 TDDDG</h3>
+<p class="sub">Geprüft mit einer frischen Session ohne jeden Cookie: alles, was
+dabei geladen wird, geschieht zwangsläufig vor einer Einwilligung.
+JavaScript wird dabei nicht ausgeführt – was ein Consent-Tool später nachlädt,
+gehört in die Browser-Gegenprüfung.</p>
+    <details class="finding" data-sev="blocker" open>
+      <summary>
+        <span class="sev blocker">Go-Live-Blocker</span>
+        <span class="ftitle">Einwilligungspflichtige Dienste ohne Einwilligungsabfrage</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Es wurden einwilligungspflichtige Dienste erkannt, aber kein Consent-Management. Damit kann keine wirksame Einwilligung vorliegen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Go-Live-Blocker: Einwilligungspflichtige Dienste ohne jede Einwilligungsabfrage.</div><div class="evidence">Google Fonts (extern) (fonts.googleapis.com)</div><div class="evidence">Google Tag Manager / GA4 (googletagmanager.com)</div>        <h4>Empfehlung</h4>
+        <p>Consent-Management-Plattform mit Vorab-Blocking einführen und Einwilligungen protokollieren.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 8.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">consent.missing_cmp</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-4-11</span> <span class="badge fw">GDPR-Art-7</span> <span class="badge fw">TDDDG-§25</span> <span class="badge fw">EDPB-05/2020</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="blocker" open>
+      <summary>
+        <span class="sev blocker">Go-Live-Blocker</span>
+        <span class="ftitle">Einwilligungspflichtige Dienste laden vor der Einwilligung</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Beim Aufruf mit einer frischen Session – also ohne jede Einwilligung – werden bereits Informationen auf dem Endgerät gespeichert bzw. einwilligungspflichtige Dienste eingebunden. § 25 TDDDG verlangt dafür grundsätzlich eine vorherige Einwilligung; die Ausnahme greift nur bei unbedingt erforderlichen Funktionen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Go-Live-Blocker: Einwilligungspflichtige Zugriffe auf das Endgerät erfolgen vor der Einwilligung (§ 25 TDDDG).</div><div class="evidence">Aktiv eingebunden: Google Fonts (extern) (fonts.googleapis.com)</div><div class="evidence">Aktiv eingebunden: Google Tag Manager / GA4 (googletagmanager.com)</div>        <h4>Empfehlung</h4>
+        <p>Alle nicht unbedingt erforderlichen Skripte und Cookies bis zur Einwilligung blockieren – am zuverlässigsten über ein CMP mit echtem Vorab-Blocking (nicht nur nachträgliches Löschen).</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Je Dienst prüfen, ob er für den ausdrücklich gewünschten Dienst unbedingt erforderlich ist. Zusätzlich im Browser mit Netzwerk-Mitschnitt gegenprüfen, was nach dem Seitenaufbau nachgeladen wird.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">consent_log</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 8.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 95 % ·
+          <span class="fid">consent.pre_consent_tracking</span>
+ · <a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a>        </p>
+        <p><span class="badge fw">GDPR-Art-4-11</span> <span class="badge fw">GDPR-Art-7</span> <span class="badge fw">TDDDG-§25</span> <span class="badge fw">EDPB-05/2020</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://www.gesetze-im-internet.de/tddg/__25.html">https://www.gesetze-im-internet.de/tddg/__25.html</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Kein Nachweis über erteilte Einwilligungen</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Der Verantwortliche muss nachweisen können, dass eine Einwilligung erteilt wurde. Ein Consent-Protokoll wurde nicht als Nachweis hinterlegt.</p>
+        <h4>Empfehlung</h4>
+        <p>Consent-Receipts mit Zeitpunkt, Zwecken/Kategorien, Policy-Version und Identifikator revisionssicher speichern und exportierbar halten.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Export eines Consent-Protokolls anfordern und stichprobenhaft prüfen.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">consent_log</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–12.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">consent.no_proof</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-4-11</span> <span class="badge fw">GDPR-Art-7</span> <span class="badge fw">TDDDG-§25</span> <span class="badge fw">EDPB-05/2020</span> </p>
+      </div>
+    </details>
+
+<h3>4b · Datenschutz (DSGVO)</h3>
+    <details class="finding" data-sev="blocker" open>
+      <summary>
+        <span class="sev blocker">Go-Live-Blocker</span>
+        <span class="ftitle">Keine Datenschutzerklärung gefunden</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne Datenschutzerklärung sind die Informationspflichten nach Art. 13 DSGVO nicht erfüllt – schon das Ausliefern der Seite verarbeitet personenbezogene Daten (IP-Adresse).</p>
+        <h4>Belege</h4>
+<div class="evidence">Go-Live-Blocker: Ohne Datenschutzerklärung sind die Informationspflichten nach Art. 13 DSGVO nicht erfüllt.</div>        <h4>Empfehlung</h4>
+        <p>Datenschutzerklärung erstellen und auf jeder Seite verlinken.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–12.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">legal.privacy_policy.missing</span>
+        </p>
+        <p><span class="badge fw">DDG-§5</span> <span class="badge fw">GDPR-Art-13</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Tracking-Dienste ohne erkennbares Consent-Management</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Einwilligungspflichtige Dienste werden geladen, ohne dass ein Consent-Tool erkennbar ist. Nach §25 TDDDG/DSGVO ist das abmahnfähig.</p>
+        <h4>Belege</h4>
+<div class="evidence">Google Analytics</div><div class="evidence">Google Fonts (extern)</div>        <h4>Empfehlung</h4>
+        <p>Consent-Management-Plattform einsetzen und Skripte erst nach erteilter Einwilligung laden (Consent Mode v2 bzw. blockierendes Tag-Management).</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 8.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">privacy.no_consent</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-5</span> <span class="badge fw">GDPR-Art-6</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://www.gesetze-im-internet.de/tddg/__25.html">https://www.gesetze-im-internet.de/tddg/__25.html</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Google Fonts werden extern geladen</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Beim externen Einbinden wird die IP-Adresse der Besucher an Google übertragen – in Deutschland Gegenstand zahlreicher Abmahnungen (LG München I, 3 O 17493/20).</p>
+        <h4>Empfehlung</h4>
+        <p>Schriften lokal hosten (self-hosted WOFF2) und die externen Verweise entfernen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">privacy.google_fonts</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-6</span> <span class="badge fw">TDDDG-§25</span> <span class="badge fw">LG-München-3-O-17493/20</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="conditional" >
+      <summary>
+        <span class="sev conditional">Klärung nötig</span>
+        <span class="ftitle">Mögliche Drittlandtransfers – Scope ungeklärt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Es werden Dienste eingebunden, deren Anbieter typischerweise außerhalb des EWR sitzen. Ob tatsächlich eine Übermittlung stattfindet und ob sie durch Angemessenheitsbeschluss, Standardvertragsklauseln plus Transfer Impact Assessment getragen wird, lässt sich aus einem Request nicht ableiten.</p>
+        <h4>Belege</h4>
+<div class="evidence">www.googletagmanager.com → Google</div><div class="evidence">fonts.googleapis.com → Google</div>        <h4>Empfehlung</h4>
+        <p>Je Anbieter Transfergrundlage klären, SCC abschließen, TIA durchführen und in der Datenschutzerklärung ausweisen. Alternativ auf EU-Hosting oder lokale Einbindung umstellen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Vertragslage je Anbieter prüfen: Angemessenheitsbeschluss, SCC-Modul, Unterauftragsverarbeiter, ergänzende Maßnahmen.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">scc_tia, dpa</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–20.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 60 % ·
+          <span class="fid">privacy.transfer.undocumented</span>
+        </p>
+        <p><span class="badge fw">GDPR-Kap-V</span> <span class="badge fw">SCC-2021/914</span> <span class="badge fw">EDPB-01/2020</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj">https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj</a></li></ul>
+      </div>
+    </details>
+
+<h3>4c · Pflichtangaben und Informationspflichten</h3>
+    <details class="finding" data-sev="blocker" open>
+      <summary>
+        <span class="sev blocker">Go-Live-Blocker</span>
+        <span class="ftitle">Kein Impressum verlinkt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>§ 5 DDG verlangt für geschäftsmäßige digitale Dienste Anbieterinformationen, die leicht erkennbar, unmittelbar erreichbar und ständig verfügbar sind.</p>
+        <h4>Belege</h4>
+<div class="evidence">Go-Live-Blocker: Anbieterkennzeichnung nach § 5 DDG fehlt bzw. ist nicht erreichbar.</div>        <h4>Empfehlung</h4>
+        <p>Impressum anlegen und im Footer jeder Seite verlinken.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Bei rein privaten, nicht geschäftsmäßigen Angeboten kann die Pflicht entfallen – Scope klären.</div>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–3.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">legal.imprint.missing</span>
+        </p>
+        <p><span class="badge fw">DDG-§5</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://www.gesetze-im-internet.de/ddg/__5.html">https://www.gesetze-im-internet.de/ddg/__5.html</a></li></ul>
+      </div>
+    </details>
+    <details class="finding" data-sev="conditional" >
+      <summary>
+        <span class="sev conditional">Klärung nötig</span>
+        <span class="ftitle">AGB / Nutzungsbedingungen nicht verlinkt</span>
+      </summary>
+      <div class="fbody">
+        <p>Für Verbrauchergeschäfte im elektronischen Geschäftsverkehr ist AGB / Nutzungsbedingungen regelmäßig erforderlich.</p>
+        <h4>Empfehlung</h4>
+        <p>AGB / Nutzungsbedingungen erstellen und im Footer sowie im Bestellprozess verlinken.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Zielgruppe (B2C/B2B) und Vertragsart klären; bei reinem B2B gelten andere Anforderungen.</div>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 80 % ·
+          <span class="fid">legal.terms.missing</span>
+        </p>
+        <p><span class="badge fw">DDG-§5</span> <span class="badge fw">GDPR-Art-13</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="conditional" >
+      <summary>
+        <span class="sev conditional">Klärung nötig</span>
+        <span class="ftitle">Widerrufsbelehrung nicht verlinkt</span>
+      </summary>
+      <div class="fbody">
+        <p>Für Verbrauchergeschäfte im elektronischen Geschäftsverkehr ist Widerrufsbelehrung regelmäßig erforderlich.</p>
+        <h4>Empfehlung</h4>
+        <p>Widerrufsbelehrung erstellen und im Footer sowie im Bestellprozess verlinken.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Zielgruppe (B2C/B2B) und Vertragsart klären; bei reinem B2B gelten andere Anforderungen.</div>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 80 % ·
+          <span class="fid">legal.withdrawal.missing</span>
+        </p>
+        <p><span class="badge fw">DDG-§5</span> <span class="badge fw">GDPR-Art-13</span> </p>
+      </div>
+    </details>
+
+<h3>4d · Barrierefreiheit / BFSG</h3>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">2 Formularfelder ohne Beschriftung</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Screenreader-Nutzer erfahren nicht, was einzugeben ist. Bei Checkout-Formularen ist das ein Conversion- und Compliance-Problem (BFSG).</p>
+        <h4>Belege</h4>
+<div class="evidence">&lt;input type=text name=benutzer&gt;</div><div class="evidence">&lt;input type=password name=passwort&gt;</div>        <h4>Empfehlung</h4>
+        <p><code>&lt;label for&gt;</code> oder <code>aria-label</code> für jedes Eingabefeld.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">a11y.labels</span>
+        </p>
+        <p><span class="badge fw">BFSG</span> <span class="badge fw">EN-301-549</span> <span class="badge fw">WCAG-2.1-AA</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Keine Barrierefreiheitserklärung gefunden</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>B2C-Onlineshops unterliegen in Deutschland seit dem 28.06.2025 dem BFSG und benötigen u.a. eine Erklärung zur Barrierefreiheit.</p>
+        <h4>Empfehlung</h4>
+        <p>Erklärung zur Barrierefreiheit mit Stand, Konformitätsgrad, bekannten Einschränkungen und Feedback-Mechanismus veröffentlichen und im Footer verlinken.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–6.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">a11y.statement</span>
+        </p>
+        <p><span class="badge fw">BFSG</span> <span class="badge fw">EN-301-549</span> <span class="badge fw">WCAG-2.1-AA</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Überschriftenhierarchie mit Sprüngen</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Übersprungene Ebenen erschweren die Orientierung per Screenreader und verwirren auch KI-Parser.</p>
+        <h4>Belege</h4>
+<div class="evidence">h1→h4</div>        <h4>Empfehlung</h4>
+        <p>Ebenen lückenlos verwenden; Optik über CSS lösen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 1.0–4.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">a11y.heading_order</span>
+        </p>
+        <p><span class="badge fw">BFSG</span> <span class="badge fw">EN-301-549</span> <span class="badge fw">WCAG-2.1-AA</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Keine semantischen Landmarks</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Ohne &lt;main&gt;, &lt;nav&gt;, &lt;header&gt;, &lt;footer&gt; ist keine schnelle Navigation per Screenreader möglich.</p>
+        <h4>Empfehlung</h4>
+        <p>Semantische HTML5-Elemente statt generischer &lt;div&gt; verwenden.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">a11y.landmarks</span>
+        </p>
+        <p><span class="badge fw">BFSG</span> <span class="badge fw">EN-301-549</span> <span class="badge fw">WCAG-2.1-AA</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev low">Niedrig</span>
+        <span class="ftitle">Kein Skip-Link zum Hauptinhalt</span>
+<span class="badge auto">automatisierbar</span>      </summary>
+      <div class="fbody">
+        <p>Tastaturnutzer müssen sich bei jedem Seitenaufruf durch die komplette Navigation arbeiten.</p>
+        <h4>Empfehlung</h4>
+        <p>Als erstes fokussierbares Element einen Skip-Link auf <code>#main</code> einbauen.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">a11y.skiplink</span>
+        </p>
+        <p><span class="badge fw">BFSG</span> <span class="badge fw">EN-301-549</span> <span class="badge fw">WCAG-2.1-AA</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="conditional" >
+      <summary>
+        <span class="sev conditional">Klärung nötig</span>
+        <span class="ftitle">BFSG-Anwendbarkeit nicht geklärt</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Das Barrierefreiheitsstärkungsgesetz gilt seit dem 28.06.2025 unter anderem für Dienstleistungen im elektronischen Geschäftsverkehr gegenüber Verbrauchern. Dienstleistungs-Kleinstunternehmen sind ausgenommen. Ohne Angaben zu Zielgruppe und Unternehmensgröße lässt sich die Pflicht nicht bestimmen. Die Seite weist E-Commerce-Merkmale auf.</p>
+        <h4>Empfehlung</h4>
+        <p>Scope-Fragen <code>zielgruppe</code>, <code>mitarbeiterzahl</code> und <code>jahresumsatz</code> beantworten.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Kleinstunternehmen: weniger als 10 Beschäftigte und höchstens 2 Mio. EUR Jahresumsatz bzw. -bilanzsumme.</div>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–1.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">a11y.bfsg.scope_unknown</span>
+        </p>
+        <p><span class="badge fw">BFSG</span> <span class="badge fw">EN-301-549</span> <span class="badge fw">WCAG-2.1-AA</span> </p>
+      </div>
+    </details>
+
+<h3>4e · Digital Services Act</h3>
+    <details class="finding" data-sev="conditional" >
+      <summary>
+        <span class="sev conditional">Klärung nötig</span>
+        <span class="ftitle">DSA-Rolle nicht geklärt</span>
+      </summary>
+      <div class="fbody">
+        <p>Der Digital Services Act gilt nicht automatisch für jede Unternehmenswebsite. Er adressiert Vermittlungs-, Hosting- und Plattformdienste – etwa Marktplätze, soziale Netzwerke oder Bewertungsplattformen. Ein reiner First-Party-Auftritt fällt in der Regel nicht darunter. Es wurden keine Plattform-Signale gefunden.</p>
+        <h4>Belege</h4>
+<div class="evidence">Keine Hosting-/Plattform-Signale erkannt</div>        <h4>Empfehlung</h4>
+        <p>Scope-Frage <code>dsa_rolle</code> beantworten: Werden fremde Inhalte gespeichert oder öffentlich verbreitet?</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dienstkategorie bestimmen: reine Vermittlung, Hosting, Online-Plattform oder – ab 45 Mio. monatlichen EU-Nutzern plus Benennung – VLOP/VLOSE.</div>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.5–2.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 50 % ·
+          <span class="fid">dsa.scope.unknown</span>
+        </p>
+        <p><span class="badge fw">DSA-VO-2022/2065</span> </p>
+      </div>
+    </details>
+
+<h3>4f · NIS2 / BSIG</h3>
+    <details class="finding" data-sev="conditional" >
+      <summary>
+        <span class="sev conditional">Klärung nötig</span>
+        <span class="ftitle">NIS2-/BSIG-Einstufung nicht geklärt</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Das deutsche NIS2-Umsetzungsgesetz ist seit dem 06.12.2025 in Kraft. Ob die Organisation als besonders wichtige oder wichtige Einrichtung erfasst ist, hängt von Sektor, Größe und Umsatz ab – und entscheidet, ob der Maßnahmenkatalog des § 30 BSIG verbindlich ist (inklusive MFA, Lieferkettensicherheit und Nachweispflicht).</p>
+        <h4>Empfehlung</h4>
+        <p>Einstufung anhand der Anlagen des BSIG prüfen und dokumentieren; bei Erfassung Registrierung nicht vergessen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Sektor, Beschäftigtenzahl und Umsatz gegen die Schwellenwerte prüfen; auch mittelbare Erfassung über die Lieferkette bewerten.</div>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 2.0–8.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">nis2.scope.unknown</span>
+        </p>
+        <p><span class="badge fw">NIS2-§30-BSIG</span> <span class="badge fw">ISO-27001</span> </p>
+        <h4>Referenzen</h4>
+        <ul><li><a href="https://www.gesetze-im-internet.de/bsig_2025/">https://www.gesetze-im-internet.de/bsig_2025/</a></li></ul>
+      </div>
+    </details>
+
+</section>
+
+<section id="p5">
+<h2>5 · KI: AI Act und KI-Sicherheit</h2>
+<h3>5a · KI-Governance und AI Act</h3>
+    <details class="finding" data-sev="conditional" >
+      <summary>
+        <span class="sev conditional">Klärung nötig</span>
+        <span class="ftitle">KI-Einsatz nicht angegeben</span>
+      </summary>
+      <div class="fbody">
+        <p>Ohne Angabe kann nicht bewertet werden, ob AI-Act-Pflichten greifen. Von außen wurde keine KI erkannt – das schließt serverseitige KI aber nicht aus.</p>
+        <h4>Empfehlung</h4>
+        <p>Scope-Frage <code>ki_einsatz</code> beantworten.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Auch serverseitige KI (Scoring, Empfehlungen, Textgenerierung im Backend) berücksichtigen.</div>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0.2–0.5 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">ai.scope.unknown</span>
+        </p>
+        <p><span class="badge fw">AI-Act-VO-2024/1689</span> <span class="badge fw">OWASP-AISVS-1.0</span> </p>
+      </div>
+    </details>
+
+<h3>5b · KI-Sicherheit</h3>
+    <p class="sub">Keine Befunde in dieser Kategorie.</p>
+
+</section>
+
+<section id="p6">
+<h2>6 · Nachweise und Dokumentation</h2>
+<p class="sub">Diese Anforderungen sind organisatorisch. Ein Scanner kann
+feststellen, <i>dass</i> ein Drittanbieter kontaktiert wird – nicht, ob dafür
+ein Auftragsverarbeitungsvertrag existiert.</p>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Getestetes Backup- und Wiederherstellungsverfahren</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich immer. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Getestetes Backup- und Wiederherstellungsverfahren erstellen bzw. beibringen und im Scope-File unter <code>evidence.backup_restore</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.backup_restore</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">backup_restore</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.backup_restore</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-c</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Auftragsverarbeitungsverträge aller Dienstleister</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich sobald ein externer Dienstleister personenbezogene Daten verarbeitet. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Auftragsverarbeitungsverträge aller Dienstleister erstellen bzw. beibringen und im Scope-File unter <code>evidence.dpa</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.dpa</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">dpa</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.dpa</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-28</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Prozess für Betroffenenrechte (getestet)</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich immer. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Prozess für Betroffenenrechte (getestet) erstellen bzw. beibringen und im Scope-File unter <code>evidence.dsar_prozess</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.dsar_prozess</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">dsar_prozess</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.dsar_prozess</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-15-22</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Incident-Response- und Meldeprozess (72 Stunden)</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich immer. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Incident-Response- und Meldeprozess (72 Stunden) erstellen bzw. beibringen und im Scope-File unter <code>evidence.incident_runbook</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.incident_runbook</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">incident_runbook</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.incident_runbook</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-33</span> <span class="badge fw">NIS2-§32-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Interessenabwägung (Legitimate Interest Assessment)</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich wenn eine Verarbeitung auf berechtigtem Interesse beruht. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Interessenabwägung (Legitimate Interest Assessment) erstellen bzw. beibringen und im Scope-File unter <code>evidence.lia</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.lia</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">lia</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.lia</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-6-1-f</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Lösch- und Aufbewahrungskonzept</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich immer. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Lösch- und Aufbewahrungskonzept erstellen bzw. beibringen und im Scope-File unter <code>evidence.loeschkonzept</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.loeschkonzept</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">loeschkonzept</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.loeschkonzept</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-5-1-e</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Verzeichnis von Verarbeitungstätigkeiten (RoPA)</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich immer, wenn personenbezogene Daten verarbeitet werden. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Verzeichnis von Verarbeitungstätigkeiten (RoPA) erstellen bzw. beibringen und im Scope-File unter <code>evidence.ropa</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.ropa</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">ropa</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.ropa</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-30</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Standardvertragsklauseln und Transfer Impact Assessment</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei Übermittlung in Drittländer ohne Angemessenheitsbeschluss. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Standardvertragsklauseln und Transfer Impact Assessment erstellen bzw. beibringen und im Scope-File unter <code>evidence.scc_tia</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.scc_tia</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">scc_tia</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.scc_tia</span>
+        </p>
+        <p><span class="badge fw">GDPR-Kap-V</span> <span class="badge fw">SCC-2021/914</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev high">Hoch</span>
+        <span class="ftitle">Nachweis fehlt: Lieferanten-/Vendor-Risikobewertung</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei externen Dienstleistern und KI-Providern. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Lieferanten-/Vendor-Risikobewertung erstellen bzw. beibringen und im Scope-File unter <code>evidence.vendor_assessment</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.vendor_assessment</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">vendor_assessment</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.vendor_assessment</span>
+        </p>
+        <p><span class="badge fw">NIS2-§30-BSIG</span> <span class="badge fw">GDPR-Art-28</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev medium">Mittel</span>
+        <span class="ftitle">Nachweis fehlt: Penetrationstest oder Sicherheitsprüfung</span>
+<span class="badge auto">automatisierbar</span><span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich vor Go-Live bei relevanter Datenverarbeitung. Diese Anforderung lässt sich technisch nicht von außen prüfen – ohne hinterlegten Nachweis bleibt die Rechenschaftspflicht offen.</p>
+        <h4>Belege</h4>
+<div class="evidence">Status: nicht angegeben</div>        <h4>Empfehlung</h4>
+        <p>Penetrationstest oder Sicherheitsprüfung erstellen bzw. beibringen und im Scope-File unter <code>evidence.pentest</code> hinterlegen.</p>
+        <div class="manual"><b>Manuell zu prüfen:</b> Dokument anfordern, auf Aktualität prüfen und unter <code>evidence.pentest</code> verlinken.</div>
+        <h4>Erforderliche Nachweise</h4>
+        <p class="sub">pentest</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 4.0–24.0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 100 % ·
+          <span class="fid">evid.pentest</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-32-1-d</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: AI-Act-Klassifizierung je KI-Funktion</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich sobald KI eingesetzt wird. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.ai_classification.na</span>
+        </p>
+        <p><span class="badge fw">AI-Act-Art-6</span> <span class="badge fw">AI-Act-Annex-III</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: AI Impact Assessment</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei KI mit Wirkung auf Personen. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.ai_impact.na</span>
+        </p>
+        <p><span class="badge fw">ISO-42005</span> <span class="badge fw">AI-Act</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: KI-Inventar / AI-BOM inkl. Modellversionen</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich sobald KI eingesetzt wird. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.ai_inventory.na</span>
+        </p>
+        <p><span class="badge fw">AI-Act</span> <span class="badge fw">ISO-42001</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: KI-Red-Team-Bericht (Prompt Injection, RAG, Tools)</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei produktivem LLM-Einsatz. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.ai_redteam.na</span>
+        </p>
+        <p><span class="badge fw">OWASP-GenAI-2026</span> <span class="badge fw">OWASP-AISVS-1.0</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: Erklärung zur Barrierefreiheit</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei erfassten B2C-Dienstleistungen. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.bfsg_erklaerung.na</span>
+        </p>
+        <p><span class="badge fw">BFSG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: Consent-Protokoll / Nachweisführung</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich sobald Einwilligungen eingeholt werden. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.consent_log.na</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-7-1</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: Datenschutz-Folgenabschätzung</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei voraussichtlich hohem Risiko (Profiling, Art.-9-Daten, KI-Scoring). Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.dpia.na</span>
+        </p>
+        <p><span class="badge fw">GDPR-Art-35</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: Melde- und Abhilfeverfahren (Notice-and-Action)</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei Hosting-/Plattformrolle. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.dsa_prozess.na</span>
+        </p>
+        <p><span class="badge fw">DSA-Art-16</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: ISMS-Nachweis / Risikoregister</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei NIS2-Pflicht oder vertraglicher Anforderung. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.isms.na</span>
+        </p>
+        <p><span class="badge fw">ISO-27001</span> <span class="badge fw">NIS2-§30-BSIG</span> </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev info">Info</span>
+        <span class="ftitle">Nachweis derzeit nicht erforderlich: SBOM / Software-Stückliste</span>
+<span class="badge manual">nur manuell prüfbar</span>      </summary>
+      <div class="fbody">
+        <p>Erforderlich bei NIS2-Pflicht, sonst empfohlen. Nach aktuellem Scope nicht einschlägig – bei Scope-Änderung neu bewerten.</p>
+        <h4>Einordnung</h4>
+        <p class="sub">
+          Aufwand: 0–0 h ·
+          Status: OBSERVED ·
+          Beobachtungssicherheit: 90 % ·
+          <span class="fid">evid.sbom.na</span>
+        </p>
+        <p><span class="badge fw">NIS2-§30-BSIG</span> <span class="badge fw">OWASP-A03:2025</span> </p>
+      </div>
+    </details>
+
+</section>
+
+<section id="p7">
+<h2>7 · Was fehlt noch? Phasenplan mit Kostenindikation</h2>
+<p class="sub">Aufwände sind Spannen aus Erfahrungswerten je Befundtyp.
+Kosten = Aufwand × Stundensatz zzgl. Projektmanagement und Risikozuschlag.
+Eine Indikation für die Budgetplanung – kein Angebot.</p>
+
+<div class="phase gate">
+  <h3>Phase G – Go-Live-Freigabe</h3>
+  <div class="goal">sofort, vor dem Produktivgang · Alles, was die Produktionsfreigabe verhindert: Blocker schließen und offene Scope-/Nachweisfragen klären.</div>
+  <div class="kpis">
+    <div><span class="sub">Maßnahmen</span><b>14</b></div>
+    <div><span class="sub">Aufwand</span><b>35–122 h</b></div>
+    <div><span class="sub">Kosten</span><b>3.804–13.452 EUR</b></div>
+    <div><span class="sub">davon automatisierbar</span><b>8</b></div>
+  </div>
+  <table>
+    <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
+      <th class="num">Kosten (EUR)</th><th>Claude</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Einwilligungspflichtige Dienste laden vor der Einwilligung<br><span class="fid">consent.pre_consent_tracking</span></td>
+        <td><span class="sev blocker">Go-Live-Blocker</span></td>
+        <td class="num">8.0–24.0</td>
+        <td class="num">800–2.400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Einwilligungspflichtige Dienste ohne Einwilligungsabfrage<br><span class="fid">consent.missing_cmp</span></td>
+        <td><span class="sev blocker">Go-Live-Blocker</span></td>
+        <td class="num">8.0–24.0</td>
+        <td class="num">800–2.400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Keine Datenschutzerklärung gefunden<br><span class="fid">legal.privacy_policy.missing</span></td>
+        <td><span class="sev blocker">Go-Live-Blocker</span></td>
+        <td class="num">4.0–12.0</td>
+        <td class="num">460–1.380</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Seite wird nicht über HTTPS ausgeliefert<br><span class="fid">sec.no_https</span></td>
+        <td><span class="sev blocker">Go-Live-Blocker</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">250–1.000</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Kein Impressum verlinkt<br><span class="fid">legal.imprint.missing</span></td>
+        <td><span class="sev blocker">Go-Live-Blocker</span></td>
+        <td class="num">1.0–3.0</td>
+        <td class="num">115–345</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>.env-Datei öffentlich erreichbar<br><span class="fid">expo.env</span></td>
+        <td><span class="sev blocker">Go-Live-Blocker</span></td>
+        <td class="num">0.3–2.0</td>
+        <td class="num">38–250</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Passwortübertragung über HTTP<br><span class="fid">sec.form.password_http</span></td>
+        <td><span class="sev blocker">Go-Live-Blocker</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">55–220</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Mögliche Drittlandtransfers – Scope ungeklärt<br><span class="fid">privacy.transfer.undocumented</span></td>
+        <td><span class="sev conditional">Klärung nötig</span></td>
+        <td class="num">4.0–20.0</td>
+        <td class="num">460–2.300</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>AGB / Nutzungsbedingungen nicht verlinkt<br><span class="fid">legal.terms.missing</span></td>
+        <td><span class="sev conditional">Klärung nötig</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">230–920</td>
+        <td>–</td>
+      </tr>
+      <tr>
+        <td>Widerrufsbelehrung nicht verlinkt<br><span class="fid">legal.withdrawal.missing</span></td>
+        <td><span class="sev conditional">Klärung nötig</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">230–920</td>
+        <td>–</td>
+      </tr>
+      <tr>
+        <td>NIS2-/BSIG-Einstufung nicht geklärt<br><span class="fid">nis2.scope.unknown</span></td>
+        <td><span class="sev conditional">Klärung nötig</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">230–920</td>
+        <td>–</td>
+      </tr>
+      <tr>
+        <td>DSA-Rolle nicht geklärt<br><span class="fid">dsa.scope.unknown</span></td>
+        <td><span class="sev conditional">Klärung nötig</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">58–230</td>
+        <td>–</td>
+      </tr>
+      <tr>
+        <td>BFSG-Anwendbarkeit nicht geklärt<br><span class="fid">a11y.bfsg.scope_unknown</span></td>
+        <td><span class="sev conditional">Klärung nötig</span></td>
+        <td class="num">0.5–1.0</td>
+        <td class="num">58–115</td>
+        <td>–</td>
+      </tr>
+      <tr>
+        <td>KI-Einsatz nicht angegeben<br><span class="fid">ai.scope.unknown</span></td>
+        <td><span class="sev conditional">Klärung nötig</span></td>
+        <td class="num">0.2–0.5</td>
+        <td class="num">21–52</td>
+        <td>–</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<div class="phase">
+  <h3>Phase 0 – Sofortmaßnahmen</h3>
+  <div class="goal">0–2 Wochen · Akute Risiken schließen, bevor sie ausgenutzt werden. Alles hier ist Gefahr im Verzug.</div>
+  <div class="kpis">
+    <div><span class="sub">Maßnahmen</span><b>4</b></div>
+    <div><span class="sub">Aufwand</span><b>10–50 h</b></div>
+    <div><span class="sub">Kosten</span><b>1.276–6.178 EUR</b></div>
+    <div><span class="sub">davon automatisierbar</span><b>4</b></div>
+  </div>
+  <table>
+    <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
+      <th class="num">Kosten (EUR)</th><th>Claude</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>PHP 7.4.3 erhält keine Sicherheitsupdates mehr<br><span class="fid">cur.php.eol</span></td>
+        <td><span class="sev critical">Kritisch</span></td>
+        <td class="num">8.0–40.0</td>
+        <td class="num">1.000–5.000</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>WordPress veraltet (5.9.3 → 6.8.2)<br><span class="fid">cur.wp.outdated</span></td>
+        <td><span class="sev critical">Kritisch</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">220–880</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>robots.txt sperrt die komplette Seite<br><span class="fid">seo.robots.blocks_all</span></td>
+        <td><span class="sev critical">Kritisch</span></td>
+        <td class="num">0.2–0.5</td>
+        <td class="num">19–48</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>WordPress debug.log öffentlich<br><span class="fid">expo.debuglog</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">0.3–2.0</td>
+        <td class="num">38–250</td>
+        <td>ja</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<div class="phase">
+  <h3>Phase 1 – Absicherung &amp; Aktualität</h3>
+  <div class="goal">2–6 Wochen · Technische Basis auf einen wartbaren, aktuellen Stand bringen und die Angriffsfläche dauerhaft verkleinern.</div>
+  <div class="kpis">
+    <div><span class="sub">Maßnahmen</span><b>25</b></div>
+    <div><span class="sub">Aufwand</span><b>64–316 h</b></div>
+    <div><span class="sub">Kosten</span><b>7.055–35.322 EUR</b></div>
+    <div><span class="sub">davon automatisierbar</span><b>24</b></div>
+  </div>
+  <table>
+    <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
+      <th class="num">Kosten (EUR)</th><th>Claude</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Nachweis fehlt: Verzeichnis von Verarbeitungstätigkeiten (RoPA)<br><span class="fid">evid.ropa</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Interessenabwägung (Legitimate Interest Assessment)<br><span class="fid">evid.lia</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Auftragsverarbeitungsverträge aller Dienstleister<br><span class="fid">evid.dpa</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Standardvertragsklauseln und Transfer Impact Assessment<br><span class="fid">evid.scc_tia</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Lösch- und Aufbewahrungskonzept<br><span class="fid">evid.loeschkonzept</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Prozess für Betroffenenrechte (getestet)<br><span class="fid">evid.dsar_prozess</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Incident-Response- und Meldeprozess (72 Stunden)<br><span class="fid">evid.incident_runbook</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Lieferanten-/Vendor-Risikobewertung<br><span class="fid">evid.vendor_assessment</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Getestetes Backup- und Wiederherstellungsverfahren<br><span class="fid">evid.backup_restore</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Tracking-Dienste ohne erkennbares Consent-Management<br><span class="fid">privacy.no_consent</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">8.0–24.0</td>
+        <td class="num">800–2.400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Content-Security-Policy fehlt<br><span class="fid">sec.csp</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–16.0</td>
+        <td class="num">400–1.600</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>WooCommerce veraltet (6.1.0 → 9.9.0)<br><span class="fid">cur.woo.outdated</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">3.0–12.0</td>
+        <td class="num">330–1.320</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Kein Nachweis über erteilte Einwilligungen<br><span class="fid">consent.no_proof</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">4.0–12.0</td>
+        <td class="num">440–1.320</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>jquery veraltet (1.12.4 → 3.7.1)<br><span class="fid">cur.lib.old.jquery</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">0.5–4.0</td>
+        <td class="num">50–400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Session-Cookies ohne HttpOnly<br><span class="fid">sec.cookie.httponly</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">55–220</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>HSTS-Header fehlt<br><span class="fid">sec.hsts</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">0.5–1.5</td>
+        <td class="num">62–188</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>POST-Formulare ohne erkennbaren CSRF-Token<br><span class="fid">sec.form.csrf</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">220–880</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>2 Plugins nicht im offiziellen Verzeichnis<br><span class="fid">cur.wp.plugins.premium</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">115–460</td>
+        <td>–</td>
+      </tr>
+      <tr>
+        <td>Mixed Content (HTTP-Ressourcen auf HTTPS-Seite)<br><span class="fid">sec.mixed_content</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">100–400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Google Fonts werden extern geladen<br><span class="fid">privacy.google_fonts</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">100–400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Universal Analytics (UA) noch eingebunden<br><span class="fid">cur.analytics.ua_eol</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">1.0–3.0</td>
+        <td class="num">100–300</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>XML-RPC aktiv<br><span class="fid">expo.xmlrpc</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">0.3–2.0</td>
+        <td class="num">38–250</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Cookies ohne Secure-Flag<br><span class="fid">sec.cookie.secure</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">55–220</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>X-Content-Type-Options fehlt<br><span class="fid">sec.xcto</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">0.2–0.5</td>
+        <td class="num">25–62</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Kein Clickjacking-Schutz<br><span class="fid">sec.clickjacking</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">0.2–0.5</td>
+        <td class="num">25–62</td>
+        <td>ja</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<div class="phase">
+  <h3>Phase 2 – Sichtbarkeit &amp; Performance</h3>
+  <div class="goal">6–14 Wochen · Auffindbarkeit in klassischer Suche und KI-Systemen herstellen, Ladezeiten und Conversion verbessern.</div>
+  <div class="kpis">
+    <div><span class="sub">Maßnahmen</span><b>33</b></div>
+    <div><span class="sub">Aufwand</span><b>62–262 h</b></div>
+    <div><span class="sub">Kosten</span><b>6.151–26.080 EUR</b></div>
+    <div><span class="sub">davon automatisierbar</span><b>33</b></div>
+  </div>
+  <table>
+    <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
+      <th class="num">Kosten (EUR)</th><th>Claude</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Keine strukturierten Daten (JSON-LD)<br><span class="fid">geo.ai.schema.missing</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">6.0–24.0</td>
+        <td class="num">570–2.280</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>2 KI-Crawler werden per robots.txt ausgesperrt<br><span class="fid">geo.ai.blocked_crawlers</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">48–190</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Viewport-Meta fehlt<br><span class="fid">seo.viewport.missing</span></td>
+        <td><span class="sev high">Hoch</span></td>
+        <td class="num">0.3–1.0</td>
+        <td class="num">28–95</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Sehr wenig Textinhalt<br><span class="fid">seo.thin_content</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">8.0–40.0</td>
+        <td class="num">760–3.800</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Inhalte sind schlecht zitierfähig aufbereitet<br><span class="fid">geo.ai.citability</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">8.0–32.0</td>
+        <td class="num">760–3.040</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Nachweis fehlt: Penetrationstest oder Sicherheitsprüfung<br><span class="fid">evid.pentest</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">4.0–24.0</td>
+        <td class="num">460–2.760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Keine modernen Bildformate (WebP/AVIF)<br><span class="fid">perf.img.format</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">3.0–12.0</td>
+        <td class="num">300–1.200</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>2 von 2 Bildern ohne alt-Attribut<br><span class="fid">seo.img.alt</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">2.0–10.0</td>
+        <td class="num">190–950</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Standortdaten nicht maschinenlesbar ausgezeichnet<br><span class="fid">geo.local.nap</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">3.0–10.0</td>
+        <td class="num">285–950</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>2 Bilder ohne width/height<br><span class="fid">perf.img.dimensions</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">200–800</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>2 Formularfelder ohne Beschriftung<br><span class="fid">a11y.labels</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">200–800</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Seiten ohne Meta-Description<br><span class="fid">seo.description.missing</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">190–760</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Keine Barrierefreiheitserklärung gefunden<br><span class="fid">a11y.statement</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">2.0–6.0</td>
+        <td class="num">230–690</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>llms.txt fehlt<br><span class="fid">geo.ai.llms_txt</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">2.0–6.0</td>
+        <td class="num">190–570</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Statische Assets ohne Browser-Caching<br><span class="fid">perf.static_cache</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">125–500</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Canonical-Tag fehlt<br><span class="fid">seo.canonical.missing</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">95–380</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Keine XML-Sitemap gefunden<br><span class="fid">seo.sitemap.missing</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">95–380</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Keine Kompression aktiv<br><span class="fid">perf.compression</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">62–250</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>`&lt;html lang&gt;` fehlt<br><span class="fid">seo.lang.missing</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">0.3–1.0</td>
+        <td class="num">28–95</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Sprachattribut im &lt;html&gt;-Tag fehlt<br><span class="fid">geo.local.html_lang</span></td>
+        <td><span class="sev medium">Mittel</span></td>
+        <td class="num">0.2–0.5</td>
+        <td class="num">20–50</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>jquery-migrate wird nicht mehr weiterentwickelt<br><span class="fid">cur.lib.deprecated.jquery-migrate</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">2.0–12.0</td>
+        <td class="num">200–1.200</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>jQuery Migrate im Produktivbetrieb aktiv<br><span class="fid">cur.jquery_migrate</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">2.0–12.0</td>
+        <td class="num">200–1.200</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Keine erkennbare Über-uns-/Entitätsseite<br><span class="fid">geo.ai.entity</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">4.0–12.0</td>
+        <td class="num">380–1.140</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Title-Länge außerhalb des Optimums<br><span class="fid">seo.title.length</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">95–380</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Open-Graph-Daten unvollständig<br><span class="fid">seo.opengraph</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">95–380</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Mehrere H1-Überschriften<br><span class="fid">seo.h1.multiple</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">1.0–3.0</td>
+        <td class="num">95–285</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>WordPress readme.html (verrät Version)<br><span class="fid">expo.wp_readme</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.3–2.0</td>
+        <td class="num">38–250</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Cookies ohne SameSite-Attribut<br><span class="fid">sec.cookie.samesite</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">55–220</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Permissions-Policy fehlt<br><span class="fid">sec.permissions</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.3–1.0</td>
+        <td class="num">38–125</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Software-Versionen werden preisgegeben<br><span class="fid">sec.info_leak</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.3–1.0</td>
+        <td class="num">38–125</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>security.txt fehlt<br><span class="fid">expo.securitytxt.missing</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.3–1.0</td>
+        <td class="num">38–125</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Referrer-Policy fehlt<br><span class="fid">sec.referrer</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.2–0.5</td>
+        <td class="num">25–62</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Kein Sitemap-Verweis in der robots.txt<br><span class="fid">seo.robots.no_sitemap</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.2–0.5</td>
+        <td class="num">19–48</td>
+        <td>ja</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<div class="phase">
+  <h3>Phase 3 – Ausbau &amp; Betrieb</h3>
+  <div class="goal">3–6 Monate · Feinschliff, Barrierefreiheit, Monitoring und ein Prozess, der den erreichten Stand hält.</div>
+  <div class="kpis">
+    <div><span class="sub">Maßnahmen</span><b>5</b></div>
+    <div><span class="sub">Aufwand</span><b>5–19 h</b></div>
+    <div><span class="sub">Kosten</span><b>488–1.925 EUR</b></div>
+    <div><span class="sub">davon automatisierbar</span><b>5</b></div>
+  </div>
+  <table>
+    <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
+      <th class="num">Kosten (EUR)</th><th>Claude</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Keine semantischen Landmarks<br><span class="fid">a11y.landmarks</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">2.0–8.0</td>
+        <td class="num">200–800</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Währung nicht maschinenlesbar ausgezeichnet<br><span class="fid">geo.local.currency</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">100–400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Überschriftenhierarchie mit Sprüngen<br><span class="fid">a11y.heading_order</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">100–400</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Kein Skip-Link zum Hauptinhalt<br><span class="fid">a11y.skiplink</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.5–2.0</td>
+        <td class="num">50–200</td>
+        <td>ja</td>
+      </tr>
+      <tr>
+        <td>Kein Content-Language-Signal<br><span class="fid">geo.local.content_language</span></td>
+        <td><span class="sev low">Niedrig</span></td>
+        <td class="num">0.3–1.0</td>
+        <td class="num">38–125</td>
+        <td>ja</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="total">
+  <div class="sub">Gesamtinvestition (Indikation)</div>
+  <div class="big">24.180 – 109.711 EUR</div>
+  <table style="margin-top:14px">
+    <tbody>
+      <tr><td>Umsetzung (176–769 h)</td>
+          <td class="num">18.774 – 82.958</td></tr>
+      <tr><td>Projektmanagement &amp; QA (12–15 %)</td>
+          <td class="num">2.253 – 12.444</td></tr>
+      <tr><td>Risikozuschlag (15 %)</td>
+          <td class="num">3.154 – 14.310</td></tr>
+      <tr><td><b>Summe</b></td>
+          <td class="num"><b>24.180 – 109.711</b></td></tr>
+      <tr><td>abzüglich Automatisierungseffekt (Abschnitt 8)</td>
+          <td class="num" style="color:var(--ok)">− bis 43.637</td></tr>
+    </tbody>
+  </table>
+  <p class="sub" style="margin-bottom:0">
+    Stundensätze: Backend 110 · Frontend
+    100 · DevOps 125 ·
+    SEO 95 · PM 115 EUR/h.
+    Anpassbar in der Konfiguration.
+  </p>
+</div>
+</section>
+
+<section id="p8">
+<h2>8 · Projektplan: automatisierte Behebung mit Claude</h2>
+<p class="sub">Aus den Befunden wurde ein ausführbares Arbeitspaket erzeugt.
+Jeder automatisierbare Befund ist ein fertiger Arbeitsauftrag mit
+Verifikationsschritt und – wo nötig – menschlichem Freigabe-Gate.</p>
+
+<div class="kpis" style="margin:16px 0 20px">
+  <div><span class="sub">Arbeitsaufträge</span><b>74</b></div>
+  <div><span class="sub">mit Freigabe-Gate</span><b>30</b></div>
+  <div><span class="sub">manuell</span><b>7</b></div>
+  <div><span class="sub">Automatisierungsgrad</span><b>91 %</b></div>
+</div>
+
+<h3>Benötigte Konnektoren</h3>
+<table>
+  <thead><tr><th>Konnektor</th><th>Typ</th><th>Zweck</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td><code>filesystem</code></td><td>MCP (offiziell)</td><td>Zugriff auf das ausgecheckte Theme-/Plugin-Repository, damit Claude Code Änderungen direkt im Quellcode vornimmt.</td>
+        <td>erforderlich</td></tr>
+    <tr><td><code>github</code></td><td>MCP (offiziell)</td><td>Branch je Maßnahme, Pull Request, Review, CI-Status. Sorgt dafür, dass keine Änderung ungeprüft live geht.</td>
+        <td>erforderlich</td></tr>
+    <tr><td><code>wp-cli-bridge</code></td><td>Eigenentwicklung (klein)</td><td>WP-CLI auf dem Staging-System ausführen (Updates, Datenbank-Suchen/Ersetzen, Cache-Flush, Site-Health). Als schlanker eigener MCP-Server oder abgesicherter SSH-Wrapper mit Kommando-Allowlist umsetzen.</td>
+        <td>erforderlich</td></tr>
+    <tr><td><code>webaudit</code></td><td>In diesem Paket enthalten</td><td>Dieses Audit-Tool selbst als Konnektor: nach jeder Maßnahme erneut scannen und prüfen, ob der Befund verschwunden ist. <code>webaudit mcp</code> startet den mitgelieferten MCP-Server.</td>
+        <td>erforderlich</td></tr>
+    <tr><td><code>playwright</code></td><td>MCP (offiziell)</td><td>Automatisierte Regressionstests der Kernflows (Startseite, Produktseite, Warenkorb, Checkout) nach jeder Änderung.</td>
+        <td>optional</td></tr>
+    <tr><td><code>sentry</code></td><td>MCP (offiziell)</td><td>Fehler nach dem Deployment sofort erkennen – wichtigstes Abbruchkriterium für automatische Rollouts.</td>
+        <td>optional</td></tr>
+    <tr><td><code>slack</code></td><td>MCP (offiziell)</td><td>Statusmeldungen und Freigabe-Anfragen in den Projektkanal.</td>
+        <td>optional</td></tr>
+  </tbody>
+</table>
+
+<h3>Ablauf je Arbeitsauftrag</h3>
+<div class="evidence">Aufgabe aus tasks.json
+  ├─ Branch anlegen (fix/&lt;befund-id&gt;)
+  ├─ Änderung auf Staging umsetzen
+  ├─ Kernflow-Tests (Playwright)
+  ├─ Verifikationsscan: webaudit --expect-resolved &lt;id&gt;
+  │     └─ rot? → zurück zur Umsetzung (max. 2 Versuche, dann Eskalation)
+  ├─ Pull Request mit Vorher/Nachher-Beleg
+  ├─ [Gate] menschliche Freigabe, falls markiert
+  └─ Merge &amp; Deployment → Nachkontrolle nach 24 h</div>
+
+<h3>Arbeitsaufträge</h3>
+<table>
+  <thead><tr><th>#</th><th>Aufgabe</th><th>Phase</th><th>Schwere</th>
+    <th class="num">Stunden</th><th>Freigabe</th></tr></thead>
+  <tbody>
+    <tr>
+      <td class="num">1</td>
+      <td>Seite wird nicht über HTTPS ausgeliefert<br><span class="fid">prompts/sec-no-https.md</span></td>
+      <td>gate</td>
+      <td><span class="sev blocker">blocker</span></td>
+      <td class="num">2.0–8.0</td>
+      <td>Kritischer Befund – Vier-Augen-Prinzip</td>
+    </tr>
+    <tr>
+      <td class="num">2</td>
+      <td>Passwortübertragung über HTTP<br><span class="fid">prompts/sec-form-password-http.md</span></td>
+      <td>gate</td>
+      <td><span class="sev blocker">blocker</span></td>
+      <td class="num">0.5–2.0</td>
+      <td>Kritischer Befund – Vier-Augen-Prinzip</td>
+    </tr>
+    <tr>
+      <td class="num">3</td>
+      <td>.env-Datei öffentlich erreichbar<br><span class="fid">prompts/expo-env.md</span></td>
+      <td>gate</td>
+      <td><span class="sev blocker">blocker</span></td>
+      <td class="num">0.3–2.0</td>
+      <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
+    </tr>
+    <tr>
+      <td class="num">4</td>
+      <td>Einwilligungspflichtige Dienste laden vor der Einwilligung<br><span class="fid">prompts/consent-pre-consent-tracking.md</span></td>
+      <td>gate</td>
+      <td><span class="sev blocker">blocker</span></td>
+      <td class="num">8.0–24.0</td>
+      <td>Consent-Änderungen betreffen Rechtspflichten – Freigabe durch Datenschutz</td>
+    </tr>
+    <tr>
+      <td class="num">5</td>
+      <td>Einwilligungspflichtige Dienste ohne Einwilligungsabfrage<br><span class="fid">prompts/consent-missing-cmp.md</span></td>
+      <td>gate</td>
+      <td><span class="sev blocker">blocker</span></td>
+      <td class="num">8.0–24.0</td>
+      <td>Consent-Änderungen betreffen Rechtspflichten – Freigabe durch Datenschutz</td>
+    </tr>
+    <tr>
+      <td class="num">6</td>
+      <td>Kein Impressum verlinkt<br><span class="fid">prompts/legal-imprint-missing.md</span></td>
+      <td>gate</td>
+      <td><span class="sev blocker">blocker</span></td>
+      <td class="num">1.0–3.0</td>
+      <td>Rechtstexte nur nach juristischer Prüfung veröffentlichen</td>
+    </tr>
+    <tr>
+      <td class="num">7</td>
+      <td>Keine Datenschutzerklärung gefunden<br><span class="fid">prompts/legal-privacy-policy-missing.md</span></td>
+      <td>gate</td>
+      <td><span class="sev blocker">blocker</span></td>
+      <td class="num">4.0–12.0</td>
+      <td>Rechtstexte nur nach juristischer Prüfung veröffentlichen</td>
+    </tr>
+    <tr>
+      <td class="num">8</td>
+      <td>Mögliche Drittlandtransfers – Scope ungeklärt<br><span class="fid">prompts/privacy-transfer-undocumented.md</span></td>
+      <td>gate</td>
+      <td><span class="sev conditional">conditional</span></td>
+      <td class="num">4.0–20.0</td>
+      <td>Rechtliche Bewertung erforderlich</td>
+    </tr>
+    <tr>
+      <td class="num">9</td>
+      <td>WordPress veraltet (5.9.3 → 6.8.2)<br><span class="fid">prompts/cur-wp-outdated.md</span></td>
+      <td>p0</td>
+      <td><span class="sev critical">critical</span></td>
+      <td class="num">2.0–8.0</td>
+      <td>Kern-/Shop-Update: Staging-Test und Freigabe zwingend</td>
+    </tr>
+    <tr>
+      <td class="num">10</td>
+      <td>PHP 7.4.3 erhält keine Sicherheitsupdates mehr<br><span class="fid">prompts/cur-php-eol.md</span></td>
+      <td>p0</td>
+      <td><span class="sev critical">critical</span></td>
+      <td class="num">8.0–40.0</td>
+      <td>PHP-Migration: Infrastruktur-Änderung mit Ausfallrisiko</td>
+    </tr>
+    <tr>
+      <td class="num">11</td>
+      <td>robots.txt sperrt die komplette Seite<br><span class="fid">prompts/seo-robots-blocks-all.md</span></td>
+      <td>p0</td>
+      <td><span class="sev critical">critical</span></td>
+      <td class="num">0.2–0.5</td>
+      <td>Kritischer Befund – Vier-Augen-Prinzip</td>
+    </tr>
+    <tr>
+      <td class="num">12</td>
+      <td>WordPress debug.log öffentlich<br><span class="fid">prompts/expo-debuglog.md</span></td>
+      <td>p0</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">0.3–2.0</td>
+      <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
+    </tr>
+    <tr>
+      <td class="num">13</td>
+      <td>HSTS-Header fehlt<br><span class="fid">prompts/sec-hsts.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">0.5–1.5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">14</td>
+      <td>Content-Security-Policy fehlt<br><span class="fid">prompts/sec-csp.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–16.0</td>
+      <td>CSP kann Funktionen brechen – erst Report-Only, dann scharf</td>
+    </tr>
+    <tr>
+      <td class="num">15</td>
+      <td>Session-Cookies ohne HttpOnly<br><span class="fid">prompts/sec-cookie-httponly.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">0.5–2.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">16</td>
+      <td>WooCommerce veraltet (6.1.0 → 9.9.0)<br><span class="fid">prompts/cur-woo-outdated.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">3.0–12.0</td>
+      <td>Kern-/Shop-Update: Staging-Test und Freigabe zwingend</td>
+    </tr>
+    <tr>
+      <td class="num">17</td>
+      <td>jquery veraltet (1.12.4 → 3.7.1)<br><span class="fid">prompts/cur-lib-old-jquery.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">0.5–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">18</td>
+      <td>Kein Nachweis über erteilte Einwilligungen<br><span class="fid">prompts/consent-no-proof.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–12.0</td>
+      <td>Consent-Änderungen betreffen Rechtspflichten – Freigabe durch Datenschutz</td>
+    </tr>
+    <tr>
+      <td class="num">19</td>
+      <td>Tracking-Dienste ohne erkennbares Consent-Management<br><span class="fid">prompts/privacy-no-consent.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">8.0–24.0</td>
+      <td>Rechtliche Bewertung erforderlich</td>
+    </tr>
+    <tr>
+      <td class="num">20</td>
+      <td>Nachweis fehlt: Verzeichnis von Verarbeitungstätigkeiten (RoPA)<br><span class="fid">prompts/evid-ropa.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">21</td>
+      <td>Nachweis fehlt: Interessenabwägung (Legitimate Interest Assessment)<br><span class="fid">prompts/evid-lia.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">22</td>
+      <td>Nachweis fehlt: Auftragsverarbeitungsverträge aller Dienstleister<br><span class="fid">prompts/evid-dpa.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">23</td>
+      <td>Nachweis fehlt: Standardvertragsklauseln und Transfer Impact Assessment<br><span class="fid">prompts/evid-scc-tia.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">24</td>
+      <td>Nachweis fehlt: Lösch- und Aufbewahrungskonzept<br><span class="fid">prompts/evid-loeschkonzept.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">25</td>
+      <td>Nachweis fehlt: Prozess für Betroffenenrechte (getestet)<br><span class="fid">prompts/evid-dsar-prozess.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">26</td>
+      <td>Nachweis fehlt: Incident-Response- und Meldeprozess (72 Stunden)<br><span class="fid">prompts/evid-incident-runbook.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">27</td>
+      <td>Nachweis fehlt: Lieferanten-/Vendor-Risikobewertung<br><span class="fid">prompts/evid-vendor-assessment.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">28</td>
+      <td>Nachweis fehlt: Getestetes Backup- und Wiederherstellungsverfahren<br><span class="fid">prompts/evid-backup-restore.md</span></td>
+      <td>p1</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">29</td>
+      <td>X-Content-Type-Options fehlt<br><span class="fid">prompts/sec-xcto.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">0.2–0.5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">30</td>
+      <td>Kein Clickjacking-Schutz<br><span class="fid">prompts/sec-clickjacking.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">0.2–0.5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">31</td>
+      <td>Cookies ohne Secure-Flag<br><span class="fid">prompts/sec-cookie-secure.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">0.5–2.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">32</td>
+      <td>Mixed Content (HTTP-Ressourcen auf HTTPS-Seite)<br><span class="fid">prompts/sec-mixed-content.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">33</td>
+      <td>POST-Formulare ohne erkennbaren CSRF-Token<br><span class="fid">prompts/sec-form-csrf.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">2.0–8.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">34</td>
+      <td>XML-RPC aktiv<br><span class="fid">prompts/expo-xmlrpc.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">0.3–2.0</td>
+      <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
+    </tr>
+    <tr>
+      <td class="num">35</td>
+      <td>Universal Analytics (UA) noch eingebunden<br><span class="fid">prompts/cur-analytics-ua-eol.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">1.0–3.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">36</td>
+      <td>Google Fonts werden extern geladen<br><span class="fid">prompts/privacy-google-fonts.md</span></td>
+      <td>p1</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>Rechtliche Bewertung erforderlich</td>
+    </tr>
+    <tr>
+      <td class="num">37</td>
+      <td>Viewport-Meta fehlt<br><span class="fid">prompts/seo-viewport-missing.md</span></td>
+      <td>p2</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">0.3–1.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">38</td>
+      <td>2 KI-Crawler werden per robots.txt ausgesperrt<br><span class="fid">prompts/geo-ai-blocked-crawlers.md</span></td>
+      <td>p2</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">0.5–2.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">39</td>
+      <td>Keine strukturierten Daten (JSON-LD)<br><span class="fid">prompts/geo-ai-schema-missing.md</span></td>
+      <td>p2</td>
+      <td><span class="sev high">high</span></td>
+      <td class="num">6.0–24.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">40</td>
+      <td>Seiten ohne Meta-Description<br><span class="fid">prompts/seo-description-missing.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">2.0–8.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">41</td>
+      <td>Canonical-Tag fehlt<br><span class="fid">prompts/seo-canonical-missing.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">42</td>
+      <td>`&lt;html lang&gt;` fehlt<br><span class="fid">prompts/seo-lang-missing.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">0.3–1.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">43</td>
+      <td>2 von 2 Bildern ohne alt-Attribut<br><span class="fid">prompts/seo-img-alt.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">2.0–10.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">44</td>
+      <td>Sehr wenig Textinhalt<br><span class="fid">prompts/seo-thin-content.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">8.0–40.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">45</td>
+      <td>Keine XML-Sitemap gefunden<br><span class="fid">prompts/seo-sitemap-missing.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">46</td>
+      <td>llms.txt fehlt<br><span class="fid">prompts/geo-ai-llms-txt.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">2.0–6.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">47</td>
+      <td>Inhalte sind schlecht zitierfähig aufbereitet<br><span class="fid">prompts/geo-ai-citability.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">8.0–32.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">48</td>
+      <td>Sprachattribut im &lt;html&gt;-Tag fehlt<br><span class="fid">prompts/geo-local-html-lang.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">0.2–0.5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">49</td>
+      <td>Standortdaten nicht maschinenlesbar ausgezeichnet<br><span class="fid">prompts/geo-local-nap.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">3.0–10.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">50</td>
+      <td>Keine Kompression aktiv<br><span class="fid">prompts/perf-compression.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">0.5–2.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">51</td>
+      <td>Statische Assets ohne Browser-Caching<br><span class="fid">prompts/perf-static-cache.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">52</td>
+      <td>2 Bilder ohne width/height<br><span class="fid">prompts/perf-img-dimensions.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">2.0–8.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">53</td>
+      <td>Keine modernen Bildformate (WebP/AVIF)<br><span class="fid">prompts/perf-img-format.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">3.0–12.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">54</td>
+      <td>2 Formularfelder ohne Beschriftung<br><span class="fid">prompts/a11y-labels.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">2.0–8.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">55</td>
+      <td>Keine Barrierefreiheitserklärung gefunden<br><span class="fid">prompts/a11y-statement.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">2.0–6.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">56</td>
+      <td>Nachweis fehlt: Penetrationstest oder Sicherheitsprüfung<br><span class="fid">prompts/evid-pentest.md</span></td>
+      <td>p2</td>
+      <td><span class="sev medium">medium</span></td>
+      <td class="num">4.0–24.0</td>
+      <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
+    </tr>
+    <tr>
+      <td class="num">57</td>
+      <td>Referrer-Policy fehlt<br><span class="fid">prompts/sec-referrer.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.2–0.5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">58</td>
+      <td>Permissions-Policy fehlt<br><span class="fid">prompts/sec-permissions.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.3–1.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">59</td>
+      <td>Software-Versionen werden preisgegeben<br><span class="fid">prompts/sec-info-leak.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.3–1.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">60</td>
+      <td>Cookies ohne SameSite-Attribut<br><span class="fid">prompts/sec-cookie-samesite.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.5–2.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">61</td>
+      <td>WordPress readme.html (verrät Version)<br><span class="fid">prompts/expo-wp-readme.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.3–2.0</td>
+      <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
+    </tr>
+    <tr>
+      <td class="num">62</td>
+      <td>security.txt fehlt<br><span class="fid">prompts/expo-securitytxt-missing.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.3–1.0</td>
+      <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
+    </tr>
+    <tr>
+      <td class="num">63</td>
+      <td>jquery-migrate wird nicht mehr weiterentwickelt<br><span class="fid">prompts/cur-lib-deprecated-jquery-migrate.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">2.0–12.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">64</td>
+      <td>jQuery Migrate im Produktivbetrieb aktiv<br><span class="fid">prompts/cur-jquery-migrate.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">2.0–12.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">65</td>
+      <td>Title-Länge außerhalb des Optimums<br><span class="fid">prompts/seo-title-length.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">66</td>
+      <td>Mehrere H1-Überschriften<br><span class="fid">prompts/seo-h1-multiple.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">1.0–3.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">67</td>
+      <td>Kein Sitemap-Verweis in der robots.txt<br><span class="fid">prompts/seo-robots-no-sitemap.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.2–0.5</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">68</td>
+      <td>Open-Graph-Daten unvollständig<br><span class="fid">prompts/seo-opengraph.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">69</td>
+      <td>Keine erkennbare Über-uns-/Entitätsseite<br><span class="fid">prompts/geo-ai-entity.md</span></td>
+      <td>p2</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">4.0–12.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">70</td>
+      <td>Kein Content-Language-Signal<br><span class="fid">prompts/geo-local-content-language.md</span></td>
+      <td>p3</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.3–1.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">71</td>
+      <td>Währung nicht maschinenlesbar ausgezeichnet<br><span class="fid">prompts/geo-local-currency.md</span></td>
+      <td>p3</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">72</td>
+      <td>Keine semantischen Landmarks<br><span class="fid">prompts/a11y-landmarks.md</span></td>
+      <td>p3</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">2.0–8.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">73</td>
+      <td>Kein Skip-Link zum Hauptinhalt<br><span class="fid">prompts/a11y-skiplink.md</span></td>
+      <td>p3</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">0.5–2.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">74</td>
+      <td>Überschriftenhierarchie mit Sprüngen<br><span class="fid">prompts/a11y-heading-order.md</span></td>
+      <td>p3</td>
+      <td><span class="sev low">low</span></td>
+      <td class="num">1.0–4.0</td>
+      <td>–</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>Nicht automatisierbar – manuell einplanen</h3>
+<ul><li>2 Plugins nicht im offiziellen Verzeichnis</li><li>AGB / Nutzungsbedingungen nicht verlinkt</li><li>Widerrufsbelehrung nicht verlinkt</li><li>DSA-Rolle nicht geklärt</li><li>NIS2-/BSIG-Einstufung nicht geklärt</li><li>BFSG-Anwendbarkeit nicht geklärt</li><li>KI-Einsatz nicht angegeben</li></ul>
+
+<div class="note">
+Die erzeugten Dateien liegen unter <code>/tmp/audit2/claude-fixes</code>:
+<code>PROJEKTPLAN.md</code>, <code>CLAUDE.md</code>, <code>tasks.json</code>,
+<code>prompts/</code>, <code>.mcp.json</code>, <code>run.sh</code>.
+Erster Lauf immer mit <code>DRY_RUN=1 ./run.sh</code>.
+</div>
+</section>
+
+<section id="anhang">
+<h2>Anhang</h2>
+
+<h3>Scope-Angaben</h3>
+<div class="scope-grid">
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">betreiber_land</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">zielmaerkte</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">hosting_land</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">zielgruppe</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">minderjaehrige</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">mitarbeiterzahl</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">jahresumsatz</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">branche</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">nis2_status</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">kritis</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">datenarten</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">art9_daten</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">beschaeftigtendaten</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">zahlungsdaten</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">accounts</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">admin_zugang_oeffentlich</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">drittlandtransfer</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">dsa_rolle</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">ki_einsatz</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">ki_rolle</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">ki_entscheidungen</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">ki_agenten</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">ki_provider</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">profiling</div>
+  </div>
+  <div class="scope-item unknown">
+    <div><b>unknown</b></div>
+    <div class="k">dpo</div>
+  </div>
+</div>
+
+<h3>Erkannter Technologie-Stack</h3>
+<div class="stack-grid">
+  <div class="card"><div class="label">Plattform</div><div>wordpress
+5.9.3</div></div>
+<div class="card"><div class="label">E-Commerce</div>
+    <div>woocommerce 6.1.0</div></div><div class="card"><div class="label">Theme</div>
+    <div>mustertheme 1.2.0</div></div><div class="card"><div class="label">Server</div>
+    <div>nginx/1.14.0 </div></div><div class="card"><div class="label">PHP</div>
+    <div>7.4.3</div></div></div>
+
+<h3>Bibliotheken</h3>
+<div class="pills">  <span class="pill">jquery 1.12.4</span>  <span class="pill">jquery-migrate 3.0.1</span></div>
+<h3>Erkannte Plugins (2)</h3>
+<div class="pills">  <span class="pill">contact-form-7 5.4.1</span>  <span class="pill">woocommerce 6.1.0</span></div>
+<h3>Tracking</h3>
+<div class="pills"><span class="pill">Google Analytics 4</span><span class="pill">Universal Analytics (EOL)</span></div>
+
+<h3>Geprüfte Normen und Standards</h3>
+<table>
+  <thead><tr><th>Grundlage</th><th>Was daraus geprüft wird</th></tr></thead>
+  <tbody>
+    <tr><td>DSGVO (VO 2016/679)</td><td>Rechtmäßigkeit, Transparenz, Betroffenenrechte, Sicherheit der Verarbeitung, Rechenschaftspflicht</td></tr>
+    <tr><td>TDDDG § 25</td><td>Einwilligung für Speichern/Auslesen von Informationen auf dem Endgerät – unabhängig vom Personenbezug</td></tr>
+    <tr><td>DDG § 5</td><td>Anbieterkennzeichnung: leicht erkennbar, unmittelbar erreichbar, ständig verfügbar</td></tr>
+    <tr><td>BSIG § 30 (NIS2-Umsetzung, in Kraft seit 06.12.2025)</td><td>Risikomanagement inkl. MFA/kontinuierlicher Authentifizierung, Lieferkettensicherheit, Schwachstellenmanagement, Nachweispflicht</td></tr>
+    <tr><td>DSA (VO 2022/2065)</td><td>Pflichten für Vermittler-, Hosting- und Plattformdienste – nicht für reine Unternehmensauftritte</td></tr>
+    <tr><td>AI Act (VO 2024/1689) i.d.F. AI Omnibus (VO 2026/1744)</td><td>Verbote seit 02.02.2025, GPAI seit 02.08.2025, allgemeine Anwendung und Transparenzpflichten seit 02.08.2026; High-Risk nach Annex III verschoben auf 02.12.2027, Annex-I-Produkte auf 02.08.2028</td></tr>
+    <tr><td>BFSG (seit 28.06.2025)</td><td>Barrierefreiheit erfasster B2C-Dienstleistungen; Ausnahme für Kleinstunternehmen</td></tr>
+    <tr><td>OWASP ASVS 5.0</td><td>technische Verifikationsbaseline für Webanwendungen</td></tr>
+    <tr><td>OWASP Top 10:2025</td><td>Risikoklassifikation, u.a. Broken Access Control, Supply Chain Failures</td></tr>
+    <tr><td>OWASP AISVS 1.0 (24.06.2026)</td><td>verifizierbare KI-Sicherheitsanforderungen</td></tr>
+    <tr><td>OWASP GenAI LLM Top 10:2026 (03.08.2026)</td><td>aktuelle GenAI-Bedrohungstaxonomie</td></tr>
+    <tr><td>OWASP Top 10 for Agentic Applications 2026</td><td>Risiken autonomer KI-Systeme</td></tr>
+    <tr><td>ISO/IEC 27001:2022 / 27002:2022</td><td>ISMS-Rahmen und Control-Guidance</td></tr>
+    <tr><td>ISO/IEC 42001:2023 / 23894:2023 / 42005:2025</td><td>KI-Managementsystem, KI-Risikomanagement, AI Impact Assessment</td></tr>
+    <tr><td>RFC 9700 / RFC 6238 / RFC 6797 / WebAuthn L2</td><td>OAuth-2.0-Security-BCP, TOTP, HSTS, phishingresistente Authentifizierung</td></tr>
+  </tbody>
+</table>
+
+<h3>Rechtsstand 2026-08-16</h3>
+<ul><li>Die ePrivacy-Verordnung (Vorschlag 2017/0003/COD) wurde zurückgezogen – maßgeblich sind ePrivacy-Richtlinie und § 25 TDDDG.</li><li>NIS2 ist in Deutschland seit dem 06.12.2025 über das BSIG umgesetzt.</li><li>Der AI Omnibus (VO 2026/1744) hat die High-Risk-Fristen auf den 02.12.2027 (Annex III) bzw. 02.08.2028 (Annex I) verschoben.</li><li>Eine pauschale 2FA-Pflicht für Kundenkonten besteht nicht; für NIS2-pflichtige Einrichtungen ist MFA dagegen ausdrücklich Teil des Maßnahmenkatalogs.</li></ul>
+
+<h3>Geprüfte Seiten</h3>
+<ul><li><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></li><li><a href="http://127.0.0.1:8099/produkte">http://127.0.0.1:8099/produkte</a></li><li><a href="http://127.0.0.1:8099/kontakt">http://127.0.0.1:8099/kontakt</a></li></ul>
+</section>
+
+<footer>
+  Erstellt mit <b>webaudit</b> 1.0.0 · 2026-08-16 11:22:00<br>
+  Alle technischen Prüfungen erfolgten passiv (lesende HTTP-Requests, ein
+  TLS-Handshake). Es wurden keine Schwachstellen ausgenutzt und keine
+  Zugangsdaten geraten.<br>
+  Die Aufwands- und Kostenangaben sind Schätzungen zur Budgetplanung und
+  ersetzen kein Angebot. Die rechtlichen Einordnungen sind technische
+  Indikatoren und ersetzen keine Rechtsberatung; die Freigabeentscheidung ist
+  eine Audit-Priorisierung, keine behördliche Feststellung.
+</footer>
+</div>
+</body>
+</html>
