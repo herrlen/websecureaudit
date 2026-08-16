@@ -623,8 +623,22 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }} }}
         @media (max-width: 1100px) {{ .phases {{ grid-template-columns:repeat(2, minmax(0,1fr)); }} }}
         @media (max-width: 900px) {{ .hero, .grid-3, .audit-grid {{ grid-template-columns:1fr; }} }}
-        @media (max-width: 640px) {{ .phases {{ grid-template-columns:1fr; }} }}
-        @media (max-width: 480px) {{ .container {{ padding:32px 16px 64px; }} }}
+        @media (max-width: 640px) {{
+          .phases {{ grid-template-columns:1fr; }}
+          .container {{ padding:32px 16px 56px; }}
+          .section {{ margin-top:48px; }}
+          .card {{ padding:20px 18px; border-radius:18px; }}
+          .cta-row {{ flex-direction:column; }}
+          .btn {{ width:100%; }}
+          p.lead {{ font-size:1rem; }}
+          .mini, .audit-grid section, .steps li {{ padding:18px 16px; }}
+          .calc, .honest {{ font-size:0.95rem; }}
+          footer.legal {{ margin-top:48px; }}
+        }}
+        @media (max-width: 380px) {{
+          .container {{ padding:26px 13px 48px; }}
+          .phase {{ padding:14px 13px; }}
+        }}
       </style>
     </head>
     <body>
@@ -900,6 +914,18 @@ def _doc_page(title: str, body: str) -> str:
         code {{ background:#eef2f7; border-radius:5px; padding:1px 5px; }}
         footer {{ border-top:1px solid #e2e8f0; margin-top:48px; padding-top:18px; font-size:0.9rem; color:#475569; }}
         a:focus-visible {{ outline:3px solid #1d4ed8; outline-offset:2px; }}
+        @media (max-width: 640px) {{
+          .bar-inner {{ gap:12px; padding-top:12px; padding-bottom:12px; }}
+          .bar-inner, .wrap {{ padding-left:16px; padding-right:16px; }}
+          .wrap {{ padding-top:26px; padding-bottom:48px; }}
+          h2 {{ margin-top:28px; }}
+          address {{ display:block; }}
+          /* Zweispaltige Tabellen stapeln statt zu quetschen. */
+          table, tbody, tr, th, td {{ display:block; width:100%; }}
+          tr {{ border-bottom:1px solid #e2e8f0; padding:6px 0; }}
+          th, td {{ border:0; padding:6px 12px; }}
+          th {{ padding-bottom:0; font-weight:700; }}
+        }}
       </style>
     </head>
     <body>

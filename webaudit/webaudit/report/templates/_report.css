@@ -277,3 +277,45 @@ footer p { max-width: 90ch; }
   .evidence { border-left-color: #ccc; }
   section { page-break-before: auto; }
 }
+
+
+/* ------------------------------------------------------- Kleine Displays */
+/* Auf dem Telefon ist die Abschnittsuebersicht wichtiger als eine aufgeraeumte
+   Kopfzeile: Sie rutscht unter die Marke, statt ganz zu verschwinden. */
+@media (max-width: 900px) {
+  .topbar-inner { flex-wrap: wrap; row-gap: 8px; padding: 10px 16px; }
+  .brand { margin-right: auto; }
+  .nav { display: flex; order: 3; width: 100%; margin-left: 0; gap: 6px;
+         padding-bottom: 2px; }
+  .nav a { background: var(--surface-2); padding: 6px 11px; font-size: 12px; }
+}
+@media (max-width: 700px) {
+  .wrap { padding: 0 16px 64px; }
+  h1 { font-size: 26px; }
+  h2 { font-size: 21px; margin-top: 44px; }
+  .verdict { padding: 18px 16px; }
+  .verdict h2 { font-size: 22px; }
+  .verdict-mark { width: 40px; height: 40px; }
+  .gauge { width: 168px; height: 168px; }
+  .gauge .num { font-size: 42px; }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(126px, 1fr)); gap: 8px; }
+  .tile .v { font-size: 22px; }
+  .kpis { gap: 14px; }
+  .phase { padding: 16px 14px; }
+  .total .big { font-size: 27px; }
+  .scope-grid { grid-template-columns: 1fr; }
+  details.finding > summary { padding: 12px 13px; }
+  .fbody { padding: 2px 13px 14px; }
+  .evidence { font-size: 11.5px; }
+  /* Breite Tabellen scrollen in ihrem eigenen Kasten, statt die ganze Seite
+     waagerecht zu verschieben. */
+  .table-card { overflow-x: auto; }
+  table { font-size: 13px; }
+  th, td { padding: 8px 9px; }
+  .meta-row { font-size: 12.5px; gap: 4px 12px; }
+}
+@media (max-width: 420px) {
+  h1 { font-size: 23px; }
+  .gauge { width: 148px; height: 148px; }
+  .gauge .num { font-size: 36px; }
+}
