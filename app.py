@@ -1,8 +1,13 @@
 """WebSecureAudit landing page for websecureaudit.de."""
 from __future__ import annotations
 
+import base64
+import functools
+import hashlib
+import hmac
 import html
 import ipaddress
+import json
 import logging
 import os
 import queue
@@ -144,6 +149,84 @@ _rate_lock = threading.Lock()
 CLIENT_IP_FIELD = "_client_ip"
 
 
+
+
+# Ohne Sitzung und ohne Datenbank: Das Token ist ein HMAC über ein
+# Zeitfenster. Es bindet das Formular an diese Seite, ohne Zustand zu halten.
+_CSRF_SECRET = os.getenv("CSRF_SECRET", "").encode("utf-8") or os.urandom(32)
+CSRF_FIELD = "_token"
+CSRF_FENSTER_S = 7200
+
+
+def _csrf_token(versatz: int = 0) -> str:
+    fenster = int(time.time() // CSRF_FENSTER_S) - versatz
+    return hmac.new(_CSRF_SECRET, str(fenster).encode("ascii"),
+                    hashlib.sha256).hexdigest()[:32]
+
+
+def _csrf_feld() -> str:
+    return f'<input type="hidden" name="{CSRF_FIELD}" value="{_csrf_token()}">'
+
+
+def _csrf_pruefen(form: dict[str, str]) -> None:
+    gesendet = form.get(CSRF_FIELD, "")
+    # Das vorige Fenster bleibt gültig, sonst schlägt ein Formular fehl, das
+    # beim Ausfüllen die Stunde überschreitet.
+    if not any(hmac.compare_digest(gesendet, _csrf_token(v)) for v in (0, 1)):
+        raise ValueError("Das Formular ist abgelaufen. Bitte laden Sie die Seite "
+                         "neu und senden Sie es erneut.")
+
+
+
+def _script_hash(js: str) -> str:
+    """CSP-Hash eines Inline-Skripts – exakt der Text zwischen den Tags."""
+    return "'sha256-" + base64.b64encode(
+        hashlib.sha256(js.encode("utf-8")).digest()).decode("ascii") + "'"
+
+
+@functools.lru_cache(maxsize=1)
+def _csp() -> str:
+    """Content-Security-Policy mit Hashes statt 'unsafe-inline' für Skripte.
+
+    Die beiden Inline-Skripte dieser Seite sind bekannt: der Umschalter der
+    Seiten und der des ausgelieferten Beispiel-Reports. Für Stile bleibt
+    'unsafe-inline' nötig, weil im Report style-Attribute an einzelnen
+    Elementen hängen und Hashes dafür nicht greifen.
+    """
+    hashes = [_script_hash(THEME_JS)]
+    report = _beispiel_report_html()
+    if report:
+        for treffer in re.findall(r"<script[^>]*>(.*?)</script>", report, re.S):
+            hashes.append(_script_hash(treffer))
+    return "; ".join([
+        "default-src 'self'",
+        "script-src 'self' " + " ".join(hashes),
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "object-src 'none'",
+        "upgrade-insecure-requests",
+    ])
+
+
+def _security_headers() -> dict[str, str]:
+    return {
+        "Content-Security-Policy": _csp(),
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+        "Permissions-Policy": ("geolocation=(), camera=(), microphone=(), "
+                               "payment=(), usb=(), interest-cohort=()"),
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    }
+
+
+
 def _load_env_file(path: str | None = None) -> None:
     """Read KEY=VALUE lines from a .env file next to app.py into os.environ.
 
@@ -215,14 +298,33 @@ class WebSecureAuditApp:
         import socketserver
 
         class Handler(http.server.BaseHTTPRequestHandler):
-            def do_GET(self):
-                parsed = urlparse(self.path)
-                response = self.server.app.dispatch("GET", parsed.path, {})
+            def _antwort(self, response):
                 self.send_response(response.status_code)
                 self.send_header("Content-Type", response.content_type)
                 self.send_header("Content-Length", str(len(response.data)))
+                for name, wert in _security_headers().items():
+                    self.send_header(name, wert)
+                for name, wert in response.headers.items():
+                    self.send_header(name, wert)
                 self.end_headers()
                 self.wfile.write(response.data)
+
+            def _kanonisch(self, parsed):
+                """www und Großschreibung auf eine Variante ziehen – sonst
+                liefern zwei Hosts denselben Inhalt."""
+                host = (self.headers.get("Host") or "").split(":")[0].lower()
+                if host.startswith("www."):
+                    ziel = f"https://{host[4:]}{self.path}"
+                    return Response("", 301, {"Location": ziel})
+                return None
+
+            def do_GET(self):
+                parsed = urlparse(self.path)
+                umleitung = self._kanonisch(parsed)
+                if umleitung is not None:
+                    return self._antwort(umleitung)
+                response = self.server.app.dispatch("GET", parsed.path, {})
+                self._antwort(response)
 
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", "0"))
@@ -236,11 +338,7 @@ class WebSecureAuditApp:
                                          or self.client_address[0])
                 parsed = urlparse(self.path)
                 response = self.server.app.dispatch("POST", parsed.path, form)
-                self.send_response(response.status_code)
-                self.send_header("Content-Type", response.content_type)
-                self.send_header("Content-Length", str(len(response.data)))
-                self.end_headers()
-                self.wfile.write(response.data)
+                self._antwort(response)
 
             def log_message(self, format, *args):
                 return
@@ -559,8 +657,10 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>WebSecureAudit</title>
+      <title>Website-Audit: Sicherheit, Datenschutz und KI-Sichtbarkeit prüfen</title>
       {FAVICON_LINKS}
+      {_head_meta("Website-Audit: Sicherheit, Datenschutz und KI-Sichtbarkeit", META_BESCHREIBUNG, "/")}
+      <script type="application/ld+json">{_jsonld()}</script>
       <style>
         /* Hell ist der Standard. Dunkel gibt es nur über den Umschalter,
            deshalb bewusst kein prefers-color-scheme. Kontraste geprüft:
@@ -748,6 +848,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <div class="card" id="anfrage">
             <h2 style="margin-top:0;">Audit anfragen</h2>
             <form method="post" action="/">
+              {_csrf_feld()}
               <div class="form-grid">
                 <div>
                   <label for="domain">Domain</label>
@@ -960,8 +1061,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
 
 # Der Umschalter merkt sich die Wahl; ohne Wahl bleibt es hell. Kein
 # prefers-color-scheme, weil hell ausdrücklich der Standard ist.
-THEME_SCRIPT = """
-<script>
+THEME_JS = """
 (function () {
   var key = 'wsa-theme';
   var knopf = document.getElementById('theme-toggle');
@@ -979,8 +1079,8 @@ THEME_SCRIPT = """
     setzen(neu);
   });
 })();
-</script>
 """
+THEME_SCRIPT = f"<script>{THEME_JS}</script>"
 
 MENU = [
     ("/#anfrage", "Audit anfragen"),
@@ -1032,6 +1132,8 @@ aria-label="websecureaudit">
 SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
                  "/impressum"]
 SITEMAP_STAND = "2026-08-16"
+SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
+META_BESCHREIBUNG = ("Automatisiertes Website-Audit: Sicherheit, Datenschutz, SEO, KI-Sichtbarkeit und Pflichtangaben. Domain eingeben, Bericht als PDF per E-Mail.")
 
 FAVICON_LINKS = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
                  '<link rel="apple-touch-icon" href="/favicon.svg">')
@@ -1067,7 +1169,107 @@ ANBIETER = {
 }
 
 
-def _doc_page(title: str, body: str, aktiv: str = "") -> str:
+
+def _security_txt() -> str:
+    """RFC 9116 – definierter Meldeweg für Sicherheitsforscher."""
+    return (f"Contact: mailto:{ANBIETER['mail']}\n"
+            f"Expires: {SECURITY_TXT_EXPIRES}\n"
+            "Preferred-Languages: de, en\n"
+            f"Canonical: {SITE_URL}/.well-known/security.txt\n")
+
+
+def _llms_txt() -> str:
+    """Kuratierte Übersicht für KI-Systeme (llmstxt.org)."""
+    return f"""# websecureaudit
+
+> Automatisiertes Website-Audit für Sicherheit, Datenschutz, SEO, KI-Sichtbarkeit
+> und rechtliche Pflichtangaben. Domain eingeben, Bericht als PDF per E-Mail
+> erhalten. Anbieter: {ANBIETER['name']}, {ANBIETER['ort']}.
+
+## Kernseiten
+
+- [Startseite]({SITE_URL}/): Was geprüft wird, die fünf Phasen bis zur Freigabe,
+  Formular für das kostenlose Audit.
+- [System Audit]({SITE_URL}/system-audit): Kostenpflichtiges Audit mit Lesezugang
+  zum Backend – Shopsysteme, CMS, CRM, eigene Webanwendungen. Vorgehensweise in
+  sechs Schritten und Anfrageformular.
+- [Hilfe]({SITE_URL}/hilfe): Ablauf, Voraussetzungen, alle 17 Prüfbereiche,
+  Erklärung des Freigabeurteils, Rechenweg der Kostenindikation, Grenzen der
+  Prüfung.
+- [Kontakt]({SITE_URL}/kontakt): E-Mail und Anschrift.
+
+## Rechtliches
+
+- [Datenschutzerklärung]({SITE_URL}/datenschutz): Keine Cookies, kein Tracking.
+- [Impressum]({SITE_URL}/impressum)
+
+## Fakten
+
+- Prüfung passiv und lesend, ohne Anmeldung und ohne Eingriff.
+- Kostenlose Prüfung: bis zu 8 Seiten, Ergebnis in wenigen Minuten per E-Mail.
+- Die E-Mail-Adresse muss zur geprüften Domain gehören.
+- Rechtsstand der geprüften Normen: {RECHTSSTAND}.
+- Rechtliche Einordnungen sind technische Indikatoren, keine Rechtsberatung.
+"""
+
+
+def _jsonld() -> str:
+    """Organization mit Anschrift – macht Anbieter und Standort für Such- und
+    KI-Systeme maschinenlesbar."""
+    daten = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": f"{SITE_URL}/#website",
+                "url": f"{SITE_URL}/",
+                "name": "websecureaudit",
+                "inLanguage": "de-DE",
+                "publisher": {"@id": f"{SITE_URL}/#organization"},
+            },
+            {
+                "@type": "ProfessionalService",
+                "@id": f"{SITE_URL}/#organization",
+                "name": "websecureaudit",
+                "url": f"{SITE_URL}/",
+                "email": ANBIETER["mail"],
+                "founder": ANBIETER["name"],
+                "areaServed": "DE",
+                "address": {
+                    "@type": "PostalAddress",
+                    "streetAddress": ANBIETER["strasse"],
+                    "postalCode": ANBIETER["ort"].split(" ")[0],
+                    "addressLocality": " ".join(ANBIETER["ort"].split(" ")[1:]),
+                    "addressCountry": "DE",
+                },
+                "description": META_BESCHREIBUNG,
+                "knowsAbout": ["Websicherheit", "DSGVO", "TDDDG", "BFSG", "NIS2",
+                               "AI Act", "SEO", "KI-Sichtbarkeit"],
+            },
+        ],
+    }
+    return json.dumps(daten, ensure_ascii=False, indent=2)
+
+
+def _head_meta(titel: str, beschreibung: str, pfad: str) -> str:
+    """Kanonische URL, Beschreibung und Vorschaudaten – für jede Seite eigen."""
+    url = f"{SITE_URL}{pfad}"
+    return (f'<meta name="description" content="{html.escape(beschreibung)}">'
+            f'<link rel="canonical" href="{html.escape(url)}">'
+            f'<meta property="og:type" content="website">'
+            f'<meta property="og:site_name" content="websecureaudit">'
+            f'<meta property="og:locale" content="de_DE">'
+            f'<meta property="og:title" content="{html.escape(titel)}">'
+            f'<meta property="og:description" content="{html.escape(beschreibung)}">'
+            f'<meta property="og:url" content="{html.escape(url)}">'
+            f'<meta name="twitter:card" content="summary">'
+            f'<meta name="twitter:title" content="{html.escape(titel)}">'
+            f'<meta name="twitter:description" content="{html.escape(beschreibung)}">')
+
+
+
+def _doc_page(title: str, body: str, aktiv: str = "",
+              beschreibung: str = "", pfad: str = "") -> str:
     """Gemeinsames Gerüst für Impressum, Datenschutz, Hilfe, Kontakt und
     System-Audit – gleiche Farbwerte und derselbe Umschalter wie die
     Startseite."""
@@ -1077,8 +1279,9 @@ def _doc_page(title: str, body: str, aktiv: str = "") -> str:
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>{html.escape(title)} – WebSecureAudit</title>
+      <title>{html.escape(title)} – Website-Audit für Sicherheit und Recht</title>
       {FAVICON_LINKS}
+      {_head_meta(title + " – websecureaudit", beschreibung or META_BESCHREIBUNG, pfad or aktiv or "/")}
       <style>
         :root {{
           --plane:#ffffff; --surface:#f8fafc; --surface-2:#eef2f7;
@@ -1213,7 +1416,14 @@ def _impressum_html() -> str:
 
         <h2>Kontakt</h2>
         <p>E-Mail: <a href="mailto:{a["mail"]}">{a["mail"]}</a><br>
-           Kontaktformular: <a href="/kontakt">Kontaktseite</a></p>
+           Zweiter Kontaktweg: <a href="/system-audit">Anfrageformular</a><br>
+           Postanschrift: siehe oben</p>
+        <p>Eine Telefonnummer wird nicht vorgehalten; Anfragen werden schriftlich
+           beantwortet, in der Regel innerhalb von zwei Werktagen.</p>
+
+        <h2>Vertretungsberechtigte Person</h2>
+        <p>{html.escape(a["name"])} (Einzelunternehmen, keine Eintragung im
+           Handelsregister).</p>
 
         <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
         <p>{html.escape(a["name"])}, Anschrift wie oben.</p>
@@ -1229,7 +1439,8 @@ def _impressum_html() -> str:
            weder eine manuelle Sicherheitsprüfung noch eine Rechtsberatung. Für
            Entscheidungen, die allein auf dem Bericht beruhen, wird keine Haftung
            übernommen.</p>
-    """)
+    """, pfad="/impressum", aktiv="/impressum",
+        beschreibung="Impressum von websecureaudit: Anbieter, Anschrift und Kontakt nach § 5 DDG.")
 
 
 def _datenschutz_html() -> str:
@@ -1266,7 +1477,32 @@ def _datenschutz_html() -> str:
                   Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</td></tr>
         </table>
 
-        <h2>3. Keine Cookies, kein Tracking</h2>
+        <h2>3. Verarbeitungszwecke im Überblick</h2>
+        <ul>
+          <li>Durchführung der angefragten Prüfung einer Domain</li>
+          <li>Zustellung des Berichts an die angegebene E-Mail-Adresse</li>
+          <li>Bearbeitung von Anfragen über das Formular für das System-Audit</li>
+          <li>Begrenzung von Missbrauch und sicherer Betrieb der Website</li>
+        </ul>
+        <p>Eine darüber hinausgehende Verarbeitung findet nicht statt. Es erfolgt
+           keine automatisierte Entscheidungsfindung und kein Profiling.</p>
+
+        <h2>4. Datenschutzbeauftragter</h2>
+        <p>Ein Datenschutzbeauftragter ist nicht bestellt: Die Voraussetzungen des
+           Art. 37 DSGVO und des § 38 BDSG liegen nicht vor. Für alle Fragen zum
+           Datenschutz erreichen Sie den Verantwortlichen direkt unter
+           <a href="mailto:{a["mail"]}">{a["mail"]}</a>.</p>
+
+        <h2>5. Drittlandübermittlung</h2>
+        <p>Eine Übermittlung personenbezogener Daten in ein Drittland außerhalb der
+           EU beziehungsweise des EWR findet <strong>nicht</strong> statt. Website,
+           Prüfung und Postfach laufen vollständig in Deutschland.</p>
+        <p>Der Spendenknopf verweist auf PayPal, einen Anbieter mit Sitz außerhalb
+           des EWR. Es handelt sich um einen gewöhnlichen Link: Solange Sie ihn nicht
+           anklicken, werden keine Daten an PayPal übertragen. Nach dem Klick gilt
+           die Datenschutzerklärung von PayPal.</p>
+
+        <h2>6. Keine Cookies, kein Tracking</h2>
         <p>Diese Website setzt <strong>keine Cookies</strong> und speichert nichts
            auf Ihrem Gerät. Es sind keine Analyse-, Werbe- oder Reichweitenmess-
            werkzeuge eingebunden, und es werden keine Inhalte von fremden Servern
@@ -1279,13 +1515,13 @@ def _datenschutz_html() -> str:
            anklicken, gelangen Sie zu PayPal; dort gelten die
            Datenschutzhinweise von PayPal.</p>
 
-        <h2>4. Empfänger</h2>
+        <h2>7. Empfänger</h2>
         <p>Die Website und das Postfach werden bei der Mittwald CM Service GmbH &amp;
            Co. KG, Königsberger Straße 4–6, 32339 Espelkamp, betrieben. Das
            Unternehmen ist als Auftragsverarbeiter nach Art. 28 DSGVO tätig. Eine
            Weitergabe Ihrer Daten an weitere Dritte findet nicht statt.</p>
 
-        <h2>5. Was bei der Prüfung passiert</h2>
+        <h2>8. Was bei der Prüfung passiert</h2>
         <p>Die Prüfung ruft die angegebene Domain so ab, wie es auch ein Besucher
            oder eine Suchmaschine täte: rein lesend, ohne Anmeldung, ohne Eingriff
            in das System. Es werden keine Schwachstellen ausgenutzt und keine
@@ -1294,7 +1530,7 @@ def _datenschutz_html() -> str:
         <p>Damit ein Bericht nur an Berechtigte geht, muss Ihre E-Mail-Adresse zur
            geprüften Domain gehören.</p>
 
-        <h2>6. Ihre Rechte</h2>
+        <h2>9. Ihre Rechte</h2>
         <ul>
           <li>Auskunft über die zu Ihnen verarbeiteten Daten (Art. 15 DSGVO)</li>
           <li>Berichtigung (Art. 16) und Löschung (Art. 17)</li>
@@ -1308,7 +1544,8 @@ def _datenschutz_html() -> str:
         <p>Beschwerderecht bei einer Aufsichtsbehörde, für uns zuständig:
            Der Hamburgische Beauftragte für Datenschutz und Informationsfreiheit,
            Ludwig-Erhard-Straße 22, 20459 Hamburg.</p>
-    """)
+    """, pfad="/datenschutz", aktiv="/datenschutz",
+        beschreibung="Datenschutzerklärung: welche Daten verarbeitet werden, warum es kein Cookie-Banner gibt und welche Rechte Sie haben.")
 
 
 def _kontakt_html() -> str:
@@ -1343,7 +1580,8 @@ def _kontakt_html() -> str:
              <a href="mailto:{a["mail"]}">{a["mail"]}</a>, bevor Sie es
              veröffentlichen. Wir melden uns zurück.</p>
         </div>
-    """)
+    """, pfad="/kontakt", aktiv="/kontakt",
+        beschreibung="Kontakt zu websecureaudit: E-Mail, Anschrift und Weg zur Prüfungsanfrage.")
 
 
 def _hilfe_html() -> str:
@@ -1496,7 +1734,8 @@ def _hilfe_html() -> str:
         <p>Häufig blockiert eine Firewall oder ein Bot-Schutz automatisierte
            Zugriffe. Unser Abruf weist sich als <code>WebSecureAudit</code> aus und
            kann in der Konfiguration zugelassen werden.</p>
-    """)
+    """, pfad="/hilfe", aktiv="/hilfe",
+        beschreibung="Hilfe zum Website-Audit: Ablauf, Voraussetzungen, alle 17 Prüfbereiche, Freigabeurteil und Grenzen der Prüfung.")
 
 
 def _system_audit_html(form: dict[str, str] | None = None,
@@ -1551,6 +1790,7 @@ def _system_audit_html(form: dict[str, str] | None = None,
         <h2>Anfrage stellen</h2>
         <div class="card">
           <form method="post" action="/system-audit">
+            {_csrf_feld()}
             <div class="form-grid">
               <div>
                 <label for="sa-name">Name</label>
@@ -1611,7 +1851,9 @@ def _system_audit_html(form: dict[str, str] | None = None,
              <a href="/beispiel-report">Beispiel-Report</a>. Fragen vorab beantworten wir
              unter <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a>.</p>
         </div>
-    """, aktiv="/system-audit")
+    """, aktiv="/system-audit", pfad="/system-audit",
+        beschreibung=("System-Audit mit Lesezugang für Shopsysteme, CMS, CRM und eigene "
+                      "Webanwendungen: Vorgehensweise in sechs Schritten und Anfrage."))
 
 
 def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
@@ -1619,6 +1861,7 @@ def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
     pflicht = {"name": "Ihren Namen", "domain": "die Domain",
                "system": "das eingesetzte System", "email": "Ihre E-Mail-Adresse",
                "nachricht": "eine kurze Beschreibung"}
+    _csrf_pruefen(form)
     for feld, text in pflicht.items():
         if not (form.get(feld) or "").strip():
             raise ValueError(f"Bitte geben Sie {text} an.")
@@ -1721,6 +1964,7 @@ def create_app() -> WebSecureAuditApp:
             email = (form.get("email") or "").strip()
             client_ip = form.get(CLIENT_IP_FIELD, "")
             try:
+                _csrf_pruefen(form)
                 checked_domain = _validate_domain(domain)
                 checked_email = _validate_email_for_domain(email, checked_domain)
                 if form.get("consent") != "ja":
@@ -1735,6 +1979,14 @@ def create_app() -> WebSecureAuditApp:
     @app.route("/favicon.svg", methods=("GET",))
     def favicon(form: dict[str, str]) -> Response:
         return Response(FAVICON_SVG, 200, content_type="image/svg+xml")
+
+    @app.route("/.well-known/security.txt", methods=("GET",))
+    def security_txt(form: dict[str, str]) -> Response:
+        return Response(_security_txt(), 200, content_type="text/plain; charset=utf-8")
+
+    @app.route("/llms.txt", methods=("GET",))
+    def llms_txt(form: dict[str, str]) -> Response:
+        return Response(_llms_txt(), 200, content_type="text/plain; charset=utf-8")
 
     @app.route("/robots.txt", methods=("GET",))
     def robots(form: dict[str, str]) -> Response:

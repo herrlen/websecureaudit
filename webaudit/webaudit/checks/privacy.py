@@ -173,7 +173,9 @@ def _dpia_triggers(ctx: Context) -> list[Finding]:
         triggers.append("Angebot richtet sich (auch) an Minderjährige")
     if scope.is_yes("ki_entscheidungen"):
         triggers.append("KI-gestützte Entscheidungen mit Wirkung auf Personen")
-    if re.search(r"(gesundheit|diagnose|patient|therapie|krankenkasse)", html, re.I):
+    # Wortanfang verlangen: sonst schlaegt "Systemdiagnose" als
+    # Gesundheitsbezug an – im eigenen Audit genau so passiert.
+    if re.search(r"\b(gesundheit|diagnose|patient|therapie|krankenkasse)", html, re.I):
         triggers.append("Gesundheitsbezogene Begriffe im Seiteninhalt")
     if re.search(r"(bewerbung|lebenslauf|karriere/bewerb)", html, re.I):
         triggers.append("Bewerbungs-/Beschäftigtendaten")
