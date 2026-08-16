@@ -15,7 +15,7 @@
 
 <div class="topbar no-print">
   <div class="topbar-inner">
-    <div class="brand">webaudit <span>· Go-Live-Audit</span></div>
+    <a class="brand" href="https://websecureaudit.de/">websecureaudit <span>· Go-Live-Audit</span></a>
     <nav class="nav">
       <a href="#freigabe">Freigabe</a>
       <a href="#ueberblick">Überblick</a>
@@ -44,7 +44,7 @@
     <span>{{ result.started_at[:10] }}, {{ result.started_at[11:16] }} Uhr</span>
     <span>{{ result.meta.pages_scanned }} Seiten · {{ result.meta.requests }} Requests</span>
     <span>Rechtsstand {{ baseline.stand }}</span>
-    <span>webaudit {{ version }}</span>
+    <span>websecureaudit {{ version }}</span>
   </div>
 </header>
 
@@ -528,7 +528,7 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 </section>
 
 <footer>
-  <p><b>webaudit {{ version }}</b> · Bericht erstellt {{ result.finished_at.replace("T", " ") }}</p>
+  <p><b>websecureaudit {{ version }}</b> · Bericht erstellt {{ result.finished_at.replace("T", " ") }}</p>
   <p>Alle technischen Prüfungen erfolgten passiv (lesende HTTP-Requests, ein
   TLS-Handshake{% if result.meta.auth %}, ergänzt um einen authentifizierten
   Backend-Scan{% endif %}). Es wurden keine Schwachstellen ausgenutzt und keine

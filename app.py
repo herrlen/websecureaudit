@@ -271,6 +271,30 @@ def _validate_domain(value: str) -> str:
     return domain
 
 
+def _validate_email_for_domain(email: str, domain: str) -> str:
+    """Die E-Mail muss zur geprüften Domain gehören.
+
+    Das ist kein Eigentumsnachweis, aber es verhindert den Normalfall des
+    Missbrauchs: eine fremde Domain prüfen lassen und den Bericht an eine
+    beliebige Adresse schicken. Wer den Bericht bekommen will, muss ein
+    Postfach der Domain lesen können.
+    """
+    email = (email or "").strip()
+    if email.count("@") != 1 or "." not in email.split("@")[1]:
+        raise ValueError("Bitte geben Sie eine gültige E-Mail-Adresse ein.")
+    mail_domain = email.split("@")[1].lower().strip(".")
+    domain = domain.lower()
+    # Zulässig: exakt die Domain oder eine Subdomain davon (mail.example.de
+    # für example.de) sowie umgekehrt www.example.de → example.de.
+    naked = domain[4:] if domain.startswith("www.") else domain
+    if mail_domain == naked or mail_domain.endswith("." + naked):
+        return email
+    raise ValueError(
+        f"Die E-Mail-Adresse muss zur geprüften Domain gehören – also auf "
+        f"@{naked} enden. So stellen wir sicher, dass der Bericht nur an "
+        f"jemanden geht, der die Domain betreut.")
+
+
 def _assert_scannable(domain: str) -> None:
     """Nur öffentlich erreichbare Ziele prüfen.
 
@@ -571,35 +595,34 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .audit-grid h3 {{ margin-top:0; }}
         .status {{ margin-top:18px; background: rgba(22,163,74,0.12); color:#dcfce7; border:1px solid rgba(34,197,94,0.35); border-radius:12px; padding:14px 16px; }}
         .error {{ margin-top:18px; background: rgba(239,68,68,0.12); color:#fecaca; border:1px solid rgba(239,68,68,0.35); border-radius:12px; padding:14px 16px; }}
+        .field-hint {{ margin:6px 0 0; color:#cbd5e1; font-size:0.86rem; line-height:1.5; }}
+        .consent {{ display:flex; gap:10px; align-items:flex-start; }}
+        .consent input {{ width:20px; height:20px; flex:none; margin-top:2px; }}
+        .consent label {{ font-weight:400; color:#dbeafe; line-height:1.55; font-size:0.92rem; margin:0; }}
+        .consent a {{ color:#7dd3fc; }}
         .paypal {{ display:inline-block; margin-top:26px; background:#fff; color:#003087; text-decoration:none; border-radius:12px; padding:12px 18px; font-weight:700; }}
 
-        /* Kennzahlen im Hero – jede Zahl verlinkt auf ihren Beleg. */
-        .facts {{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px; margin:28px 0 4px; padding:0; list-style:none; }}
-        .facts a {{ display:block; height:100%; background:rgba(15,23,42,0.7); border:1px solid rgba(148,163,184,0.28); border-radius:16px; padding:16px; text-decoration:none; color:inherit; }}
-        .facts a:hover {{ border-color:#7dd3fc; }}
-        .facts .value {{ display:block; font-size:1.7rem; font-weight:700; color:#f8fafc; font-variant-numeric:tabular-nums; }}
-        .facts .label {{ display:block; margin-top:4px; color:#cbd5e1; font-size:0.92rem; line-height:1.45; }}
-        .facts .src {{ display:block; margin-top:8px; color:#7dd3fc; font-size:0.8rem; }}
 
         /* Phasen */
         .section {{ margin-top:76px; }}
         .section > h2 {{ font-size:clamp(1.7rem, 3vw, 2.4rem); margin:0 0 10px; }}
         .section > p.intro {{ color:#cbd5e1; font-size:1.05rem; line-height:1.7; max-width:70ch; margin:0 0 28px; }}
-        .phases {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }}
-        .phase {{ background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.22); border-radius:18px; padding:22px; }}
-        .phase h3 {{ margin:0; font-size:1.15rem; color:#f8fafc; }}
-        .phase .window {{ margin:4px 0 12px; color:#7dd3fc; font-size:0.9rem; }}
+        .phases {{ display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; }}
+        .phase {{ background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:16px; font-size:0.86rem; }}
+        .phase h3 {{ margin:0; font-size:0.98rem; color:#f8fafc; }}
+        .phase .window {{ margin:4px 0 10px; color:#7dd3fc; font-size:0.82rem; }}
         .phase .goal {{ color:#dbeafe; line-height:1.65; margin:0 0 18px; }}
-        .phase h4 {{ margin:18px 0 6px; font-size:0.82rem; letter-spacing:0.09em; text-transform:uppercase; color:#cbd5e1; }}
-        .phase .items {{ margin:6px 0 0 18px; padding:0; color:#e2e8f0; line-height:1.65; }}
+        .phase h4 {{ margin:14px 0 5px; font-size:0.72rem; letter-spacing:0.09em; text-transform:uppercase; color:#cbd5e1; }}
+        .phase .items {{ margin:6px 0 0 16px; padding:0; color:#e2e8f0; line-height:1.5; }}
         .phase .items li {{ margin-bottom:6px; }}
         .phase .hint {{ color:#cbd5e1; font-size:0.88rem; margin:6px 0 0; }}
         .phase .hint a {{ color:#7dd3fc; }}
         .phase .how {{ margin:6px 0 0; }}
-        .phase .how dt {{ font-weight:700; color:#f8fafc; margin-top:8px; font-size:0.94rem; }}
+        .phase .how dt {{ font-weight:700; color:#f8fafc; margin-top:7px; font-size:0.84rem; }}
         .phase .how dd {{ margin:2px 0 0; color:#dbeafe; line-height:1.6; }}
         .phase .range {{ display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 0; }}
-        .phase .range .num {{ background:#132340; border:1px solid #1d4ed8; border-radius:10px; padding:8px 12px; font-weight:700; color:#f8fafc; font-variant-numeric:tabular-nums; }}
+        .phase .range {{ flex-direction:column; gap:6px; }}
+        .phase .range .num {{ background:#132340; border:1px solid #1d4ed8; border-radius:9px; padding:6px 10px; font-weight:700; text-align:center; color:#f8fafc; font-variant-numeric:tabular-nums; }}
         .phase .driver {{ color:#dbeafe; line-height:1.65; margin:6px 0 0; }}
         .calc {{ margin-top:24px; background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.22); border-radius:16px; padding:20px; color:#dbeafe; line-height:1.7; }}
         .calc strong {{ color:#f8fafc; }}
@@ -620,8 +643,10 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .skip {{ position:absolute; left:-9999px; top:0; background:#f8fafc; color:#0f172a; padding:12px 18px; border-radius:0 0 12px 0; font-weight:700; z-index:10; }}
         .skip:focus {{ left:0; }}
         @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }} }}
-        @media (max-width: 900px) {{ .hero, .grid-3, .audit-grid {{ grid-template-columns:1fr; }} .facts {{ grid-template-columns:repeat(2, minmax(0,1fr)); }} }}
-        @media (max-width: 480px) {{ .facts {{ grid-template-columns:1fr; }} .container {{ padding:32px 16px 64px; }} }}
+        @media (max-width: 1100px) {{ .phases {{ grid-template-columns:repeat(2, minmax(0,1fr)); }} }}
+        @media (max-width: 900px) {{ .hero, .grid-3, .audit-grid {{ grid-template-columns:1fr; }} }}
+        @media (max-width: 640px) {{ .phases {{ grid-template-columns:1fr; }} }}
+        @media (max-width: 480px) {{ .container {{ padding:32px 16px 64px; }} }}
       </style>
     </head>
     <body>
@@ -634,25 +659,6 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <p class="lead">Passive Prüfung ohne Eingriff in Ihr System. Sie bekommen ein
               Freigabeurteil, einen Phasenplan mit Kostenindikation und fertige
               Aufgabenpakete, die Claude abarbeiten kann.</p>
-
-            <ul class="facts">
-              <li><a href="{BEISPIEL_REPORT}#plan">
-                <span class="value">5</span>
-                <span class="label">Phasen bis zum Go-Live</span>
-                <span class="src">Beleg im Beispiel-Report</span></a></li>
-              <li><a href="{BEISPIEL_REPORT}#ueberblick">
-                <span class="value">65</span>
-                <span class="label">offene Punkte in 17 Prüfbereichen</span>
-                <span class="src">Beleg im Beispiel-Report</span></a></li>
-              <li><a href="{BEISPIEL_REPORT}#plan">
-                <span class="value">234–1.072 h</span>
-                <span class="label">Aufwand im Beispiel</span>
-                <span class="src">Beleg im Beispiel-Report</span></a></li>
-              <li><a href="{BEISPIEL_REPORT}#automatisierung">
-                <span class="value">98 %</span>
-                <span class="label">davon automatisierbar</span>
-                <span class="src">Beleg im Beispiel-Report</span></a></li>
-            </ul>
 
             <div class="cta-row">
               <a class="btn primary" href="{BEISPIEL_REPORT}">Beispiel-Report ansehen</a>
@@ -669,7 +675,17 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                 </div>
                 <div>
                   <label for="email">E-Mail</label>
-                  <input id="email" name="email" type="email" placeholder="sie@example.de" required>
+                  <input id="email" name="email" type="email" placeholder="sie@beispiel.de"
+                         aria-describedby="email-hint" required>
+                  <p class="field-hint" id="email-hint">Muss zur geprüften Domain gehören –
+                    wir schicken den Bericht nur an ein Postfach dieser Domain.</p>
+                </div>
+                <div class="consent">
+                  <input id="consent" name="consent" type="checkbox" value="ja" required>
+                  <label for="consent">Ich habe die
+                    <a href="/datenschutz">Datenschutzbestimmungen</a> gelesen und bin
+                    damit einverstanden, dass meine Domain geprüft und der Bericht an
+                    meine E-Mail-Adresse geschickt wird.</label>
                 </div>
                 <button type="submit">Audit anfragen</button>
               </div>
@@ -679,21 +695,6 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank" rel="noopener noreferrer">PayPal spenden</a>
           </div>
         </div>
-
-        <section class="section" id="phasen">
-          <h2>Die fünf Phasen bis zum Go-Live</h2>
-          <p class="intro">Jeder Befund landet in genau einer Phase. Die Fenster und Ziele
-            stammen aus dem Werkzeug selbst, die Zahlen aus dem
-            <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
-          <div class="phases">{phase_cards}</div>
-          <p class="calc">
-            <strong>Wie die Zahlen zustande kommen:</strong> Aufwand × Stundensatz je
-            Gewerk – Backend 110 €, Frontend 100 €, DevOps 125 €, SEO 95 €, PM 115 € –
-            zuzüglich Projektmanagement und 15 % Risikozuschlag. Im Beispiel ergibt das
-            <a href="{BEISPIEL_REPORT}#plan">32.863–155.348 €</a> für alle Phasen zusammen.
-            <strong>Indikation für die Budgetplanung, kein Angebot.</strong>
-          </p>
-        </section>
 
         <section class="section" id="umsetzung">
           <h2>So läuft die Behebung</h2>
@@ -792,6 +793,21 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           </div>
         </div>
 
+        <section class="section" id="phasen">
+          <h2>Die fünf Phasen bis zum Go-Live</h2>
+          <p class="intro">Jeder Befund landet in genau einer Phase. Die Fenster und Ziele
+            stammen aus dem Werkzeug selbst, die Zahlen aus dem
+            <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
+          <div class="phases">{phase_cards}</div>
+          <p class="calc">
+            <strong>Wie die Zahlen zustande kommen:</strong> Aufwand × Stundensatz je
+            Gewerk – Backend 110 €, Frontend 100 €, DevOps 125 €, SEO 95 €, PM 115 € –
+            zuzüglich Projektmanagement und 15 % Risikozuschlag. Im Beispiel ergibt das
+            <a href="{BEISPIEL_REPORT}#plan">32.863–155.348 €</a> für alle Phasen zusammen.
+            <strong>Indikation für die Budgetplanung, kein Angebot.</strong>
+          </p>
+        </section>
+
         <footer class="legal">
           <p>Rechtsstand der geprüften Normen: <strong>{RECHTSSTAND}</strong>. Die
             rechtlichen Einordnungen im Report sind technische Indikatoren und ersetzen
@@ -799,11 +815,341 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <p>Alle Zahlen auf dieser Seite stammen aus dem
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a>. Aufwände und Kosten sind
             Spannen zur Budgetplanung, kein Angebot.</p>
+          <p><a href="/hilfe">Hilfe</a> · <a href="/kontakt">Kontakt</a> ·
+            <a href="/datenschutz">Datenschutz</a> · <a href="/impressum">Impressum</a> ·
+            <a href="{BEISPIEL_REPORT}">Beispiel-Report</a></p>
+          <p>{ANBIETER["name"]} · {ANBIETER["strasse"]} · {ANBIETER["ort"]} ·
+            <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a></p>
         </footer>
       </main>
     </body>
     </html>
     """
+
+
+ANBIETER = {
+    "name": "Len Messerschmidt",
+    "strasse": "Norderreihe 21",
+    "ort": "22767 Hamburg",
+    "land": "Deutschland",
+    "mail": "info@websecureaudit.de",
+}
+
+
+def _doc_page(title: str, body: str) -> str:
+    """Gemeinsames Gerüst für Impressum, Datenschutz, Hilfe und Kontakt."""
+    return f"""
+    <!doctype html>
+    <html lang="de">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>{html.escape(title)} – WebSecureAudit</title>
+      <style>
+        * {{ box-sizing:border-box; }}
+        body {{ margin:0; font-family: Arial, sans-serif; background:#f8fafc; color:#0b0b0b; line-height:1.7; }}
+        .bar {{ background:#0f172a; }}
+        .bar-inner, .wrap {{ max-width:820px; margin:0 auto; padding:0 20px; }}
+        .bar-inner {{ display:flex; flex-wrap:wrap; gap:16px; align-items:center; padding-top:14px; padding-bottom:14px; }}
+        .bar a {{ color:#e2e8f0; text-decoration:none; font-size:0.94rem; }}
+        .bar a:hover {{ text-decoration:underline; }}
+        .bar a.home {{ font-weight:700; color:#fff; margin-right:auto; }}
+        .wrap {{ padding-top:36px; padding-bottom:64px; }}
+        h1 {{ font-size:clamp(1.8rem,4vw,2.6rem); line-height:1.2; margin:0 0 8px; }}
+        h2 {{ font-size:1.25rem; margin:36px 0 8px; }}
+        h3 {{ font-size:1.02rem; margin:24px 0 4px; }}
+        p, li {{ color:#1f2937; }}
+        a {{ color:#1d4ed8; }}
+        ul, ol {{ padding-left:22px; }}
+        li {{ margin-bottom:6px; }}
+        address {{ font-style:normal; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:16px 18px; display:inline-block; }}
+        table {{ border-collapse:collapse; width:100%; margin-top:8px; background:#fff; }}
+        th, td {{ text-align:left; padding:10px 12px; border-bottom:1px solid #e2e8f0; vertical-align:top; }}
+        th {{ width:34%; }}
+        .note {{ background:#fff; border-left:3px solid #1d4ed8; padding:12px 16px; margin:18px 0; }}
+        code {{ background:#eef2f7; border-radius:5px; padding:1px 5px; }}
+        footer {{ border-top:1px solid #e2e8f0; margin-top:48px; padding-top:18px; font-size:0.9rem; color:#475569; }}
+        a:focus-visible {{ outline:3px solid #1d4ed8; outline-offset:2px; }}
+      </style>
+    </head>
+    <body>
+      <div class="bar"><div class="bar-inner">
+        <a class="home" href="/">websecureaudit</a>
+        <a href="/hilfe">Hilfe</a>
+        <a href="/kontakt">Kontakt</a>
+        <a href="/datenschutz">Datenschutz</a>
+        <a href="/impressum">Impressum</a>
+        <a href="/beispiel-report">Beispiel-Report</a>
+      </div></div>
+      <main class="wrap">
+        <h1>{html.escape(title)}</h1>
+        {body}
+        <footer>
+          <p>Rechtsstand: {RECHTSSTAND} · <a href="/">Zurück zur Startseite</a></p>
+        </footer>
+      </main>
+    </body>
+    </html>
+    """
+
+
+def _impressum_html() -> str:
+    a = ANBIETER
+    return _doc_page("Impressum", f"""
+        <h2>Angaben nach § 5 DDG</h2>
+        <address>
+          {html.escape(a["name"])}<br>
+          {html.escape(a["strasse"])}<br>
+          {html.escape(a["ort"])}<br>
+          {html.escape(a["land"])}
+        </address>
+
+        <h2>Kontakt</h2>
+        <p>E-Mail: <a href="mailto:{a["mail"]}">{a["mail"]}</a><br>
+           Kontaktformular: <a href="/kontakt">Kontaktseite</a></p>
+
+        <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
+        <p>{html.escape(a["name"])}, Anschrift wie oben.</p>
+
+        <h2>Verbraucherstreitbeilegung</h2>
+        <p>Wir sind nicht verpflichtet und nicht bereit, an einem
+           Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle
+           teilzunehmen (§ 36 VSBG).</p>
+
+        <h2>Haftung für Inhalte und Prüfergebnisse</h2>
+        <p>Die automatisierte Prüfung wertet öffentlich abrufbare Merkmale einer
+           Website aus. Die Ergebnisse sind technische Indikatoren und ersetzen
+           weder eine manuelle Sicherheitsprüfung noch eine Rechtsberatung. Für
+           Entscheidungen, die allein auf dem Bericht beruhen, wird keine Haftung
+           übernommen.</p>
+    """)
+
+
+def _datenschutz_html() -> str:
+    a = ANBIETER
+    return _doc_page("Datenschutzerklärung", f"""
+        <h2>1. Verantwortlicher</h2>
+        <address>
+          {html.escape(a["name"])}<br>
+          {html.escape(a["strasse"])}<br>
+          {html.escape(a["ort"])}<br>
+          E-Mail: <a href="mailto:{a["mail"]}">{a["mail"]}</a>
+        </address>
+
+        <h2>2. Welche Daten wir verarbeiten</h2>
+        <table>
+          <tr><th>Daten</th><td>Wozu, auf welcher Grundlage, wie lange</td></tr>
+          <tr><th>Domain, die Sie eingeben</th>
+              <td>Um die Prüfung durchzuführen. Grundlage: Ihre Einwilligung
+                  (Art. 6 Abs. 1 lit. a DSGVO). Die Domain wird nur für die Dauer
+                  der Prüfung verarbeitet und nicht dauerhaft gespeichert.</td></tr>
+          <tr><th>Ihre E-Mail-Adresse</th>
+              <td>Um Ihnen den Bericht zu schicken. Grundlage: Ihre Einwilligung
+                  (Art. 6 Abs. 1 lit. a DSGVO). Sie verbleibt in unserem
+                  Postausgang, solange die Nachricht dort abgelegt ist.</td></tr>
+          <tr><th>IP-Adresse beim Absenden des Formulars</th>
+              <td>Um Missbrauch zu begrenzen (höchstens drei Prüfungen pro Stunde).
+                  Grundlage: berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
+                  Die Adresse wird ausschließlich im Arbeitsspeicher gehalten und
+                  nach einer Stunde verworfen – sie wird nicht in eine Datei
+                  geschrieben.</td></tr>
+          <tr><th>Verbindungsdaten beim Aufruf der Seite</th>
+              <td>Technisch notwendige Daten, die unser Hoster beim Ausliefern der
+                  Seite verarbeitet. Grundlage: berechtigtes Interesse am sicheren
+                  Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</td></tr>
+        </table>
+
+        <h2>3. Keine Cookies, kein Tracking</h2>
+        <p>Diese Website setzt <strong>keine Cookies</strong> und speichert nichts
+           auf Ihrem Gerät. Es sind keine Analyse-, Werbe- oder Reichweitenmess-
+           werkzeuge eingebunden, und es werden keine Inhalte von fremden Servern
+           nachgeladen – keine externen Schriftarten, keine CDN-Skripte, keine
+           eingebetteten Karten oder Videos. Deshalb gibt es hier auch kein
+           Einwilligungsbanner: Nach § 25 TDDDG ist eines nur nötig, wenn
+           Informationen auf dem Endgerät gespeichert oder ausgelesen werden.
+           Genau das passiert hier nicht.</p>
+        <p>Der PayPal-Spendenknopf ist ein gewöhnlicher Link. Erst wenn Sie ihn
+           anklicken, gelangen Sie zu PayPal; dort gelten die
+           Datenschutzhinweise von PayPal.</p>
+
+        <h2>4. Empfänger</h2>
+        <p>Die Website und das Postfach werden bei der Mittwald CM Service GmbH &amp;
+           Co. KG, Königsberger Straße 4–6, 32339 Espelkamp, betrieben. Das
+           Unternehmen ist als Auftragsverarbeiter nach Art. 28 DSGVO tätig. Eine
+           Weitergabe Ihrer Daten an weitere Dritte findet nicht statt.</p>
+
+        <h2>5. Was bei der Prüfung passiert</h2>
+        <p>Die Prüfung ruft die angegebene Domain so ab, wie es auch ein Besucher
+           oder eine Suchmaschine täte: rein lesend, ohne Anmeldung, ohne Eingriff
+           in das System. Es werden keine Schwachstellen ausgenutzt und keine
+           Daten aus der geprüften Seite dauerhaft gespeichert. Der erzeugte
+           Bericht wird Ihnen zugeschickt und danach verworfen.</p>
+        <p>Damit ein Bericht nur an Berechtigte geht, muss Ihre E-Mail-Adresse zur
+           geprüften Domain gehören.</p>
+
+        <h2>6. Ihre Rechte</h2>
+        <ul>
+          <li>Auskunft über die zu Ihnen verarbeiteten Daten (Art. 15 DSGVO)</li>
+          <li>Berichtigung (Art. 16) und Löschung (Art. 17)</li>
+          <li>Einschränkung der Verarbeitung (Art. 18)</li>
+          <li>Datenübertragbarkeit (Art. 20)</li>
+          <li>Widerspruch gegen Verarbeitungen auf Grundlage berechtigter
+              Interessen (Art. 21)</li>
+          <li>Widerruf einer erteilten Einwilligung mit Wirkung für die Zukunft
+              (Art. 7 Abs. 3) – eine formlose E-Mail genügt</li>
+        </ul>
+        <p>Beschwerderecht bei einer Aufsichtsbehörde, für uns zuständig:
+           Der Hamburgische Beauftragte für Datenschutz und Informationsfreiheit,
+           Ludwig-Erhard-Straße 22, 20459 Hamburg.</p>
+    """)
+
+
+def _kontakt_html() -> str:
+    a = ANBIETER
+    return _doc_page("Kontakt", f"""
+        <p>Fragen zum Bericht, zu einem einzelnen Befund oder zur Zusammenarbeit
+           beantworten wir per E-Mail.</p>
+
+        <h2>E-Mail</h2>
+        <p><a href="mailto:{a["mail"]}">{a["mail"]}</a></p>
+        <p>Wir antworten in der Regel innerhalb von zwei Werktagen. Wenn es um
+           einen konkreten Bericht geht, nennen Sie bitte die geprüfte Domain und
+           das Datum der Prüfung – beides steht im Kopf des Berichts.</p>
+
+        <h2>Anschrift</h2>
+        <address>
+          {html.escape(a["name"])}<br>
+          {html.escape(a["strasse"])}<br>
+          {html.escape(a["ort"])}<br>
+          {html.escape(a["land"])}
+        </address>
+
+        <h2>Prüfung anfordern</h2>
+        <p>Eine Prüfung starten Sie direkt über das
+           <a href="/#anfrage">Formular auf der Startseite</a>. Dafür brauchen Sie
+           keine Anmeldung; die E-Mail-Adresse muss lediglich zur geprüften Domain
+           gehören.</p>
+
+        <div class="note">
+          <p><strong>Sicherheitslücke gefunden?</strong> Wenn Sie ein Problem an
+             dieser Seite selbst entdecken, schreiben Sie bitte an
+             <a href="mailto:{a["mail"]}">{a["mail"]}</a>, bevor Sie es
+             veröffentlichen. Wir melden uns zurück.</p>
+        </div>
+    """)
+
+
+def _hilfe_html() -> str:
+    a = ANBIETER
+    bereiche = "".join(f"<li>{html.escape(b)}</li>" for b in [
+        "Sicherheit: Header, Cookies, Formulare, Mixed Content",
+        "Authentifizierung, Session und Zugriff",
+        "TLS und Zertifikat",
+        "Öffentlich erreichbare Pfade und Dateien",
+        "Aktualität von Core, Plugins und Bibliotheken",
+        "SEO",
+        "GEO – Sichtbarkeit in KI-Systemen",
+        "GEO – Geo-Targeting und Mehrsprachigkeit",
+        "Performance und Core Web Vitals",
+        "Barrierefreiheit / BFSG",
+        "Backend und Betrieb",
+        "Datenschutz / DSGVO",
+        "Consent und § 25 TDDDG",
+        "Pflichtangaben und Informationspflichten",
+        "NIS2 / BSIG",
+        "Digital Services Act",
+        "KI-Governance nach AI Act und KI-Sicherheit",
+    ])
+    return _doc_page("Hilfe", f"""
+        <p>Diese Seite erklärt, was die Prüfung tut, was Sie bekommen und wo die
+           Grenzen liegen. Wenn eine Frage offenbleibt, schreiben Sie an
+           <a href="mailto:{a["mail"]}">{a["mail"]}</a>.</p>
+
+        <h2>In drei Sätzen</h2>
+        <p>Sie geben eine Domain und eine dazugehörige E-Mail-Adresse ein. Wir rufen
+           die Seite lesend ab, bewerten sie in 17 Prüfbereichen und erzeugen daraus
+           einen Bericht mit Freigabeurteil, Einzelbefunden, Phasenplan und
+           Kostenindikation. Den Bericht bekommen Sie als PDF per E-Mail.</p>
+
+        <h2>Ablauf</h2>
+        <ol>
+          <li><strong>Formular absenden.</strong> Die Seite bestätigt sofort; die
+              Prüfung läuft im Hintergrund.</li>
+          <li><strong>Prüfung.</strong> Wir rufen bis zu acht Seiten der Domain ab.
+              Das dauert meist unter einer Minute.</li>
+          <li><strong>Bericht.</strong> Sie erhalten eine E-Mail mit dem PDF im
+              Anhang. In der Mail stehen bereits Note, Freigabeurteil und die
+              dringendsten Punkte.</li>
+        </ol>
+
+        <h2>Voraussetzungen</h2>
+        <ul>
+          <li><strong>Die E-Mail-Adresse muss zur Domain gehören.</strong> Für
+              <code>beispiel.de</code> also eine Adresse, die auf
+              <code>@beispiel.de</code> endet. Andernfalls bricht das Formular mit
+              einer Fehlermeldung ab. So geht ein Bericht über eine Domain nur an
+              jemanden, der ein Postfach dieser Domain lesen kann.</li>
+          <li><strong>Die Domain muss öffentlich erreichbar sein.</strong> Adressen
+              im lokalen Netz, <code>localhost</code> und interne IP-Bereiche werden
+              abgewiesen.</li>
+          <li><strong>Höchstens drei Prüfungen pro Stunde</strong> je Absender und
+              je Empfängeradresse.</li>
+        </ul>
+
+        <h2>Was geprüft wird</h2>
+        <ul>{bereiche}</ul>
+        <p>Wie das im Ergebnis aussieht, zeigt der
+           <a href="/beispiel-report">Beispiel-Report</a>.</p>
+
+        <h2>Das Freigabeurteil verstehen</h2>
+        <table>
+          <tr><th>Freigabe erteilt</th>
+              <td>Kein Befund steht dem Produktivgang entgegen.</td></tr>
+          <tr><th>Freigabe nach Prüfung</th>
+              <td>Keine Blocker, aber Punkte, die vor der Freigabe jemand bewerten
+                  muss.</td></tr>
+          <tr><th>Freigabe blockiert</th>
+              <td>Mindestens ein Befund verhindert den Produktivgang – etwa ein
+                  fehlendes Impressum oder eine fehlende Datenschutzerklärung.</td></tr>
+        </table>
+
+        <h2>Aufwände und Kosten im Bericht</h2>
+        <p>Jeder Befund bekommt eine Aufwandsspanne, die mit dem Stundensatz des
+           passenden Gewerks multipliziert wird – Backend 110 €, Frontend 100 €,
+           DevOps 125 €, SEO 95 €, Projektmanagement 115 €. Dazu kommen
+           Projektmanagement und ein Risikozuschlag von 15 %. Das Ergebnis ist eine
+           <strong>Indikation für die Budgetplanung, kein Angebot</strong>.</p>
+
+        <h2>Grenzen</h2>
+        <ul>
+          <li>Die Prüfung ist <strong>passiv</strong>: lesender Abruf, keine
+              Anmeldung, kein Ausnutzen von Schwachstellen. Sie ersetzt keinen
+              Penetrationstest.</li>
+          <li>Rechtliche Einordnungen sind <strong>technische Indikatoren</strong>
+              und ersetzen keine Rechtsberatung.</li>
+          <li>Automatisierbar heißt: Für den Befund lässt sich ein Aufgabenpaket
+              erzeugen, das ein Entwurf ist. Freigaben, fachliche und rechtliche
+              Bewertungen bleiben beim Menschen.</li>
+          <li>Geprüft wird der Zustand zum Zeitpunkt des Abrufs. Rechtsstand der
+              hinterlegten Normen: {RECHTSSTAND}.</li>
+        </ul>
+
+        <h2>Wenn etwas nicht klappt</h2>
+        <h3>Die E-Mail kommt nicht an</h3>
+        <p>Sehen Sie zuerst im Spam-Ordner nach; der Absender ist
+           <code>{a["mail"]}</code>. Kommt nach 15 Minuten nichts an, schreiben Sie
+           uns mit der geprüften Domain.</p>
+        <h3>„Die E-Mail-Adresse muss zur geprüften Domain gehören"</h3>
+        <p>Das ist die Eigentumsprüfung. Nutzen Sie eine Adresse der Domain. Haben
+           Sie keine, melden Sie sich per <a href="/kontakt">Kontakt</a>.</p>
+        <h3>„Diese Domain ist im DNS nicht auflösbar"</h3>
+        <p>Tippfehler oder die Domain ist nicht öffentlich erreichbar. Geben Sie sie
+           ohne <code>https://</code> und ohne Pfad ein, also <code>beispiel.de</code>.</p>
+        <h3>Die Prüfung meldet, die Seite sei nicht erreichbar</h3>
+        <p>Häufig blockiert eine Firewall oder ein Bot-Schutz automatisierte
+           Zugriffe. Unser Abruf weist sich als <code>WebSecureAudit</code> aus und
+           kann in der Konfiguration zugelassen werden.</p>
+    """)
 
 
 def _beispiel_report_html() -> str | None:
@@ -877,13 +1223,31 @@ def create_app() -> WebSecureAuditApp:
             client_ip = form.get(CLIENT_IP_FIELD, "")
             try:
                 checked_domain = _validate_domain(domain)
-                if "@" not in email:
-                    raise ValueError("Bitte geben Sie eine gültige E-Mail-Adresse ein.")
-                message = _queue_audit(checked_domain, email, client_ip)
+                checked_email = _validate_email_for_domain(email, checked_domain)
+                if form.get("consent") != "ja":
+                    raise ValueError("Bitte bestätigen Sie die "
+                                     "Datenschutzbestimmungen.")
+                message = _queue_audit(checked_domain, checked_email, client_ip)
                 return Response(_landing_page_html(success_msg=message), 200)
             except ValueError as exc:
                 return Response(_landing_page_html(form_error=str(exc)), 200)
         return Response(_landing_page_html(), 200)
+
+    @app.route("/impressum", methods=("GET",))
+    def impressum(form: dict[str, str]) -> Response:
+        return Response(_impressum_html(), 200)
+
+    @app.route("/datenschutz", methods=("GET",))
+    def datenschutz(form: dict[str, str]) -> Response:
+        return Response(_datenschutz_html(), 200)
+
+    @app.route("/kontakt", methods=("GET",))
+    def kontakt(form: dict[str, str]) -> Response:
+        return Response(_kontakt_html(), 200)
+
+    @app.route("/hilfe", methods=("GET",))
+    def hilfe(form: dict[str, str]) -> Response:
+        return Response(_hilfe_html(), 200)
 
     @app.route("/beispiel-report", methods=("GET",))
     def beispiel_report(form: dict[str, str]) -> Response:
