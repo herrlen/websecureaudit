@@ -17,8 +17,8 @@
   <div class="topbar-inner">
     <a class="brand" href="https://websecureaudit.de/">websecureaudit <span>· Website-Audit</span></a>
     <nav class="nav">
-      <a href="#freigabe">Freigabe</a>
       <a href="#ueberblick">Überblick</a>
+      <a href="#freigabe">Freigabe</a>
       <a href="#sicherheit">Sicherheit</a>
       <a href="#aktualitaet">Aktualität</a>
       <a href="#sichtbarkeit">SEO &amp; GEO</a>
@@ -48,95 +48,20 @@
   </div>
 </header>
 
-{% if gate %}
-<section id="freigabe">
-  <div class="verdict" style="--vc: {{ verdict_color }}; --vbg: {{ verdict_bg }}">
-    <div class="verdict-head">
-      <div class="verdict-mark">{{ verdict_mark }}</div>
-      <div>
-        <div class="eyebrow">Freigabeentscheidung</div>
-        <h2>{{ gate.label }}</h2>
-        <div class="sub mono">{{ gate.verdict }}</div>
-      </div>
-    </div>
-    <ul>
-      {% for reason in gate.reasons %}<li>{{ reason|md }}</li>{% endfor %}
-    </ul>
-    <div class="tiles">
-      <div class="tile"><div class="k">Blocker</div>
-        <div class="v" style="color:{{ 'var(--critical)' if gate.blockers else 'inherit' }}">{{ gate.blockers|length }}</div></div>
-      <div class="tile"><div class="k">Hoch, offen</div><div class="v">{{ gate.high|length }}</div></div>
-      <div class="tile"><div class="k">Offene Fragen</div><div class="v">{{ gate.open_scope|length }}</div></div>
-      <div class="tile"><div class="k">Fehlende Nachweise</div><div class="v">{{ gate.missing_evidence|length }}</div></div>
-      <div class="tile"><div class="k">Manuell zu prüfen</div><div class="v">{{ gate.manual_reviews|length }}</div></div>
-      <div class="tile"><div class="k">Akzeptierte Risiken</div><div class="v">{{ gate.accepted|length }}</div></div>
-    </div>
-  </div>
-
-  {% if gate.blockers %}
-  <h3>Was die Freigabe blockiert</h3>
-  <div class="table-card">
-    <table>
-      <thead><tr><th>Befund</th><th>Bereich</th><th>Normbezug</th><th class="num">Aufwand</th></tr></thead>
-      <tbody>
-      {% for f in gate.blockers %}
-        <tr>
-          <td><b>{{ f.title }}</b><br><span class="mono muted">{{ f.id }}</span></td>
-          <td>{{ f.category.label_de }}</td>
-          <td><div class="tagrow">{% for fw in f.frameworks[:3] %}<span class="tag">{{ fw }}</span>{% endfor %}</div></td>
-          <td class="num">{{ f.effort_hours[0] }}–{{ f.effort_hours[1] }} h</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-
-  {% if gate.missing_evidence %}
-  <h3>Fehlende Nachweise</h3>
-  <p class="sub">Organisatorische Anforderungen – technisch von außen nicht prüfbar.</p>
-  <div class="pillrow">
-    {% for e in gate.missing_evidence %}<span class="pill">{{ e.titel }}</span>{% endfor %}
-  </div>
-  {% endif %}
-
-  {% if gate.open_scope %}
-  <h3>Was der Crawl nicht beantworten kann</h3>
-  <p class="sub">{{ gate.inferred|length }} von {{ scope_questions|length }} Angaben wurden
-  automatisch aus dem Crawl abgeleitet (siehe Anhang). Diese
-  {{ gate.open_scope|length }} Punkte gibt eine Website grundsätzlich nicht preis –
-  sie entscheiden aber darüber, ob BFSG, NIS2 oder der AI Act greifen.</p>
-  <div class="scope-grid">
-  {% for q in scope_questions %}
-    {% if q.key in gate.open_scope %}
-    <div class="scope-item open">
-      <span class="k">{{ q.key }}</span>
-      <div class="v">{{ q.frage }}</div>
-      <div class="why">{{ q.beeinflusst|join(", ") }}</div>
-    </div>
-    {% endif %}
-  {% endfor %}
-  </div>
-  {% endif %}
-
-  {% if gate.accepted %}
-  <h3>Formal akzeptierte Restrisiken</h3>
-  <div class="pillrow">
-    {% for f in gate.accepted %}<span class="pill">{{ f.title }}</span>{% endfor %}
-  </div>
-  {% endif %}
-</section>
-{% endif %}
-
 <section id="ueberblick">
 <h2>Überblick</h2>
 <div class="scoreboard">
   <div class="gauge">
-    <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
-      <circle cx="100" cy="100" r="84" fill="none" stroke="var(--surface-2)" stroke-width="16"/>
-      <circle cx="100" cy="100" r="84" fill="none" stroke="{{ summary.grade_color }}"
-              stroke-width="16" stroke-linecap="round"
-              stroke-dasharray="{{ (summary.overall / 100 * 527.8)|round(1) }} 527.8"/>
+    <svg width="200" height="200" viewBox="0 0 200 200" role="img"
+         aria-label="Gesamtauswertung: {{ summary.overall }} von 100 Punkten, Note
+{{ summary.grade }}. Verteilung der Befunde nach Schwere: {% for s in donut %}{{ s.count }} {{ s.label }}{% if not loop.last %}, {% endif %}{% endfor %}.">
+      <circle cx="100" cy="100" r="84" fill="none" stroke="var(--surface-2)" stroke-width="18"/>
+      {% for s in donut %}
+      <circle cx="100" cy="100" r="84" fill="none" stroke="{{ s.color }}" stroke-width="18"
+              stroke-dasharray="{{ s.dash }}" stroke-dashoffset="{{ s.offset }}">
+        <title>{{ s.count }} {{ s.label }} · {{ s.share }} %</title>
+      </circle>
+      {% endfor %}
     </svg>
     <div class="val">
       <div class="num">{{ summary.overall }}</div>
@@ -233,6 +158,86 @@ war, entscheidet ein Mensch.
     <p class="sub">Keine Befunde in diesem Bereich.</p>
   {% endif %}
 {% endmacro %}
+
+{% if gate %}
+<section id="freigabe">
+  <div class="verdict" style="--vc: {{ verdict_color }}; --vbg: {{ verdict_bg }}">
+    <div class="verdict-head">
+      <div class="verdict-mark">{{ verdict_mark }}</div>
+      <div>
+        <div class="eyebrow">Freigabeentscheidung</div>
+        <h2>{{ gate.label }}</h2>
+        <div class="sub mono">{{ gate.verdict }}</div>
+      </div>
+    </div>
+    <ul>
+      {% for reason in gate.reasons %}<li>{{ reason|md }}</li>{% endfor %}
+    </ul>
+    <div class="tiles">
+      <div class="tile"><div class="k">Blocker</div>
+        <div class="v" style="color:{{ 'var(--critical)' if gate.blockers else 'inherit' }}">{{ gate.blockers|length }}</div></div>
+      <div class="tile"><div class="k">Hoch, offen</div><div class="v">{{ gate.high|length }}</div></div>
+      <div class="tile"><div class="k">Offene Fragen</div><div class="v">{{ gate.open_scope|length }}</div></div>
+      <div class="tile"><div class="k">Fehlende Nachweise</div><div class="v">{{ gate.missing_evidence|length }}</div></div>
+      <div class="tile"><div class="k">Manuell zu prüfen</div><div class="v">{{ gate.manual_reviews|length }}</div></div>
+      <div class="tile"><div class="k">Akzeptierte Risiken</div><div class="v">{{ gate.accepted|length }}</div></div>
+    </div>
+  </div>
+
+  {% if gate.blockers %}
+  <h3>Was die Freigabe blockiert</h3>
+  <div class="table-card">
+    <table>
+      <thead><tr><th>Befund</th><th>Bereich</th><th>Normbezug</th><th class="num">Aufwand</th></tr></thead>
+      <tbody>
+      {% for f in gate.blockers %}
+        <tr>
+          <td><b>{{ f.title }}</b><br><span class="mono muted">{{ f.id }}</span></td>
+          <td>{{ f.category.label_de }}</td>
+          <td><div class="tagrow">{% for fw in f.frameworks[:3] %}<span class="tag">{{ fw }}</span>{% endfor %}</div></td>
+          <td class="num">{{ f.effort_hours[0] }}–{{ f.effort_hours[1] }} h</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  {% if gate.missing_evidence %}
+  <h3>Fehlende Nachweise</h3>
+  <p class="sub">Organisatorische Anforderungen – technisch von außen nicht prüfbar.</p>
+  <div class="pillrow">
+    {% for e in gate.missing_evidence %}<span class="pill">{{ e.titel }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if gate.open_scope %}
+  <h3>Was der Crawl nicht beantworten kann</h3>
+  <p class="sub">{{ gate.inferred|length }} von {{ scope_questions|length }} Angaben wurden
+  automatisch aus dem Crawl abgeleitet (siehe Anhang). Diese
+  {{ gate.open_scope|length }} Punkte gibt eine Website grundsätzlich nicht preis –
+  sie entscheiden aber darüber, ob BFSG, NIS2 oder der AI Act greifen.</p>
+  <div class="scope-grid">
+  {% for q in scope_questions %}
+    {% if q.key in gate.open_scope %}
+    <div class="scope-item open">
+      <span class="k">{{ q.key }}</span>
+      <div class="v">{{ q.frage }}</div>
+      <div class="why">{{ q.beeinflusst|join(", ") }}</div>
+    </div>
+    {% endif %}
+  {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if gate.accepted %}
+  <h3>Formal akzeptierte Restrisiken</h3>
+  <div class="pillrow">
+    {% for f in gate.accepted %}<span class="pill">{{ f.title }}</span>{% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
 
 <section id="sicherheit">
 <h2>1 · Sicherheit</h2>

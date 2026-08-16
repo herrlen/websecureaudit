@@ -66,6 +66,42 @@ def _score_color(score: int) -> str:
     return "#d03b3b"
 
 
+# Umfang des Rings in der Gesamtauswertung: 2 * pi * r bei r = 84.
+RING = 527.79
+
+
+def donut_segments(counts: dict, legend) -> list[dict]:
+    """Zerlegt die Befundzahlen in Ringsegmente für die Gesamtauswertung.
+
+    Ein Ring statt einer einzelnen Zahl: Die Note sagt, wie gut es steht,
+    die Verteilung sagt, woraus sie sich zusammensetzt – neun Blocker
+    wiegen anders als neunzig kleine Hinweise.
+    """
+    gesamt = sum(counts.get(key, 0) for key, _, _ in legend)
+    if not gesamt:
+        return []
+
+    LUECKE = 1.6          # kleine Trennung zwischen den Segmenten
+    segmente, versatz = [], 0.0
+    for key, label, farbe in legend:
+        anzahl = counts.get(key, 0)
+        if not anzahl:
+            continue
+        laenge = anzahl / gesamt * RING
+        sichtbar = max(laenge - LUECKE, 1.0)
+        segmente.append({
+            "key": key,
+            "label": label,
+            "color": farbe,
+            "count": anzahl,
+            "share": round(anzahl / gesamt * 100),
+            "dash": f"{sichtbar:.2f} {RING - sichtbar:.2f}",
+            "offset": f"{-versatz:.2f}",
+        })
+        versatz += laenge
+    return segmente
+
+
 def _verdict_text(result: ScanResult, summary: dict) -> str:
     c = summary["counts"]
     stack = result.stack
@@ -125,6 +161,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
               for s in (Severity.BLOCKER, Severity.CRITICAL, Severity.HIGH,
                         Severity.MEDIUM, Severity.LOW, Severity.CONDITIONAL,
                         Severity.OK)]
+    donut = donut_segments(summary["counts"], legend)
 
     template = env.get_template("report.html.j2")
     return template.render(
@@ -134,7 +171,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         verdict_color=v_color, verdict_bg=v_bg, verdict_mark=v_mark,
         severity_glyph=SEVERITY_GLYPH, status_label=STATUS_LABEL,
         severity_label={s.key: s.label_de for s in Severity},
-        severity_legend=legend,
+        severity_legend=legend, donut=donut,
         scope=scope_data, scope_questions=QUESTIONS,
         scope_confirmed=[k for k in scope_data
                          if k not in ("evidence", "accepted_risks", "inferred")

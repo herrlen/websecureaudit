@@ -809,14 +809,18 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
               </ul>
             </div>
             <div class="mini">
-              <h3>Womit das geht</h3>
+              <h3>Für welche Systeme</h3>
               <ul>
-                <li>WordPress und WooCommerce – Konto mit Leserechten</li>
-                <li>Shopify – Admin-API-Token mit Leserechten</li>
-                <li>Andere Systeme – Zugang per Basic-Auth oder Session-Cookie</li>
+                <li>Shopsysteme – WooCommerce, Shopware, Shopify, Magento, PrestaShop
+                  und andere</li>
+                <li>Content-Management – WordPress, TYPO3, Drupal, Joomla, Contao
+                  und andere</li>
+                <li>CRM- und Portalsysteme mit Weboberfläche</li>
+                <li>Eigene Webanwendungen, unabhängig von der Technik</li>
               </ul>
-              <p class="hint" style="margin-top:10px;">Leserechte genügen. Es wird nichts
-                geändert, nichts installiert und nichts gelöscht.</p>
+              <p class="hint" style="margin-top:10px;">Der Zugang passt sich dem System an:
+                Konto mit Leserechten, API-Token, Basic-Auth oder Session-Cookie. Leserechte
+                genügen – es wird nichts geändert, nichts installiert, nichts gelöscht.</p>
             </div>
             <div class="mini">
               <h3>Wie wir damit umgehen</h3>
@@ -1187,8 +1191,11 @@ def _hilfe_html() -> str:
            einer Anmeldung: Benutzerkonten, Plugin-Stände, Systemdiagnose. Reine APIs ohne
            HTML-Oberfläche und native Apps sind ebenfalls kein Ziel dieser Prüfung.</p>
         <p>Genau dafür gibt es das <a href="/#backend">Backend-Audit</a>: mit einem
-           Lesezugang für WordPress, WooCommerce oder Shopify – oder per Basic-Auth
-           beziehungsweise Session-Cookie für andere Systeme. Das ist
+           Lesezugang zum jeweiligen System – Shopsystem, CMS, CRM oder eigene
+           Webanwendung, gleich welcher Technik. Je nach System ist das ein Konto mit
+           Leserechten, ein API-Token, Basic-Auth oder ein Session-Cookie. Für WordPress,
+           WooCommerce und Shopify läuft ein Teil der Prüfung automatisiert; bei allen
+           anderen Systemen wird der Zugang für die manuelle Durchsicht genutzt. Das ist
            <strong>kostenpflichtig und läuft nur über eine Anfrage</strong>, nicht über das
            Formular auf der Startseite. Zugangsdaten schicken Sie bitte nie über das
            Formular; Umfang und Preis werden vorher vereinbart, der Zugang gilt nur für
