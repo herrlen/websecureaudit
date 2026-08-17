@@ -20,6 +20,8 @@ import time
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Callable
+
+import speicher
 from urllib.parse import parse_qs, urlparse
 
 PAYPAL_DONATE_URL = (
@@ -455,7 +457,7 @@ def _build_pdf(result, summary, plan, claude, version) -> bytes:
             return render_pdf(result, summary, plan, claude, version)
 
 
-def _run_audit(domain: str) -> tuple[bytes, dict, dict]:
+def _run_audit(domain: str, empfaenger: str = "") -> tuple[bytes, dict, dict]:
     """Prüft die Domain und liefert (PDF, Kennzahlen, Mailfassungen)."""
     from webaudit import __version__ as webaudit_version
     from webaudit import claudeplan, scoring
@@ -472,6 +474,16 @@ def _run_audit(domain: str) -> tuple[bytes, dict, dict]:
 
     summary = scoring.summarize(result)
     plan = build_roadmap(result, config.rates)
+
+    # Ablegen vor dem Rendern: Wenn das Erzeugen des PDF scheitert, ist der
+    # Lauf trotzdem gesichert und laesst sich spaeter erneut ausgeben.
+    try:
+        lauf_id = speicher.ablegen(result, config.rates, domain, summary,
+                                   empfaenger=empfaenger)
+        _LOG.info("Lauf %s fuer %s abgelegt", lauf_id, domain)
+    except Exception:  # noqa: BLE001 - Ablage darf den Versand nicht stoppen
+        _LOG.exception("Lauf fuer %s konnte nicht abgelegt werden", domain)
+
     with tempfile.TemporaryDirectory(prefix="websecureaudit-") as tmp:
         claude = claudeplan.generate(result, plan, Path(tmp))
         pdf = _build_pdf(result, summary, plan, claude, webaudit_version)
@@ -493,7 +505,7 @@ def _audit_worker() -> None:
     while True:
         domain, recipient = _audit_queue.get()
         try:
-            report, summary, mail = _run_audit(domain)
+            report, summary, mail = _run_audit(domain, recipient)
             _send_report_mail(recipient, domain, report, summary, mail)
             _LOG.info("Bericht für %s versendet (%s/100)", domain, summary["overall"])
         except Exception as exc:  # noqa: BLE001 - der Worker darf nie sterben

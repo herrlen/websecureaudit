@@ -66,6 +66,38 @@ class Gate:
             "manual_reviews": [f.id for f in self.manual_reviews],
         }
 
+    @classmethod
+    def from_dict(cls, data: dict, result: ScanResult) -> "Gate":
+        """Gegenstück zu to_dict.
+
+        Die Listen halten nur Befund-IDs; die Objekte kommen aus dem bereits
+        geladenen Ergebnis. Fehlt eine ID – etwa weil ein Befund umbenannt
+        wurde –, wird sie übergangen statt das Laden abzubrechen.
+        """
+        def befunde(schluessel: str) -> list[Finding]:
+            treffer = []
+            for fid in data.get(schluessel) or []:
+                gefunden = result.find(fid)
+                if gefunden is not None:
+                    treffer.append(gefunden)
+            return treffer
+
+        gate = cls(verdict=data.get("verdict", REVIEW))
+        gate.reasons = list(data.get("reasons") or [])
+        gate.blockers = befunde("blockers")
+        gate.high = befunde("high_open")
+        gate.conditionals = befunde("conditionals")
+        gate.accepted = befunde("accepted")
+        gate.manual_reviews = befunde("manual_reviews")
+        gate.open_scope = list(data.get("open_scope_questions") or [])
+        gate.unconfirmed = list(data.get("unconfirmed_scope") or [])
+        gate.inferred = [{"key": k} for k in data.get("inferred_scope") or []]
+        from .scope import EVIDENCE_ITEMS
+        gate.missing_evidence = [
+            {"key": k, "titel": EVIDENCE_ITEMS.get(k, {}).get("titel", k)}
+            for k in data.get("missing_evidence") or []]
+        return gate
+
 
 def annotate(result: ScanResult, scope: Scope) -> None:
     """Reichert alle Befunde um Normbezüge, Blocker-Status und Akzeptanz an.

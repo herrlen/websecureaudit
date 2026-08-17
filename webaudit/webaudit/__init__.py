@@ -5,7 +5,7 @@ Phasenplan mit Kostenindikation und ein ausführbares Arbeitspaket, mit dem
 Claude die Befunde weitgehend automatisiert behebt.
 """
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 
 from .config import Config  # noqa: E402
 from .models import Category, Finding, ScanResult, Severity  # noqa: E402

@@ -118,6 +118,24 @@ class Finding:
         d["effort_hours"] = list(self.effort_hours)
         return d
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Finding":
+        """Gegenstück zu to_dict – aus einem abgelegten Ergebnis.
+
+        Unbekannte Schlüssel werden übergangen: Ein altes Archiv soll sich
+        auch dann noch laden lassen, wenn das Modell inzwischen Felder
+        dazubekommen hat.
+        """
+        felder = {f.name for f in dataclasses.fields(cls)}
+        werte = {k: v for k, v in data.items() if k in felder}
+        werte["category"] = Category.from_key(data["category"])
+        werte["severity"] = Severity.from_key(data["severity"])
+        # Zahlen so uebernehmen, wie sie im Archiv stehen: aus 1 darf beim
+        # Laden keine 1.0 werden, sonst steht im Bericht "1.0–3.0 h".
+        aufwand = data.get("effort_hours") or (0, 0)
+        werte["effort_hours"] = (aufwand[0], aufwand[1])
+        return cls(**werte)
+
 
 @dataclass
 class Page:
@@ -160,6 +178,11 @@ class TechStack:
     def to_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "TechStack":
+        felder = {f.name for f in dataclasses.fields(cls)}
+        return cls(**{k: v for k, v in (data or {}).items() if k in felder})
+
 
 @dataclass
 class ScanResult:
@@ -195,6 +218,21 @@ class ScanResult:
 
     def find(self, finding_id: str) -> Finding | None:
         return next((f for f in self.findings if f.id == finding_id), None)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "ScanResult":
+        ergebnis = cls(
+            target=data.get("target", ""),
+            started_at=data.get("started_at", ""),
+            finished_at=data.get("finished_at", ""),
+            duration_s=float(data.get("duration_s") or 0.0),
+            stack=TechStack.from_dict(data.get("stack") or {}),
+            pages=list(data.get("pages") or []),
+            meta=dict(data.get("meta") or {}),
+            errors=list(data.get("errors") or []),
+        )
+        ergebnis.findings = [Finding.from_dict(f) for f in data.get("findings") or []]
+        return ergebnis
 
     def to_dict(self) -> dict[str, Any]:
         return {
