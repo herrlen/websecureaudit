@@ -1,0 +1,53 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Übersicht{% endblock %}
+{% block menue %}
+  <a href="/">Übersicht</a>
+  <a href="/konto">Konto</a>
+{% endblock %}
+{% block inhalt %}
+  <h1>Übersicht</h1>
+  <p class="lead">Angemeldet als {{ konto.email }}.</p>
+
+  <div class="karte">
+    <h2>Ihre Domains</h2>
+    {% if domains %}
+      <ul class="liste">
+        {% for d in domains %}
+          <li><strong>{{ d.name }}</strong>
+            {% if d.nachgewiesen %}<span class="marke ok">nachgewiesen</span>
+            {% else %}<span class="marke offen">Nachweis offen</span>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>Noch keine Domain hinterlegt. Das Hinzufügen samt Nachweis kommt im
+        nächsten Schritt (AP 5). Bis dahin starten Sie eine Prüfung über das
+        <a href="{{ seite_url }}/#anfrage">Formular auf der Website</a>.</p>
+    {% endif %}
+  </div>
+
+  <div class="karte">
+    <h2>Ihre Berichte</h2>
+    {% if laeufe %}
+      <table class="tabelle">
+        <thead><tr><th>Domain</th><th>Zeitpunkt</th><th>Punkte</th>
+          <th>Note</th><th>Urteil</th></tr></thead>
+        <tbody>
+          {% for l in laeufe %}
+            <tr>
+              <td>{{ l.domain }}</td>
+              <td>{{ l.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }}</td>
+              <td class="zahl">{{ l.punkte if l.punkte is not none else '–' }}</td>
+              <td>{{ l.note or '–' }}</td>
+              <td>{{ l.urteil or '–' }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>Noch keine Berichte diesem Konto zugeordnet. Läufe, die über das
+        Formular auf der Website entstehen, ordnen wir zu, sobald die Domain
+        hier nachgewiesen ist.</p>
+    {% endif %}
+  </div>
+{% endblock %}

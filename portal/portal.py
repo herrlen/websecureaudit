@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import logging
 import os
 import re
@@ -20,8 +21,8 @@ import sys
 import time
 from pathlib import Path
 
-from flask import (Flask, abort, g, render_template, request,
-                   send_from_directory)
+from flask import (Flask, abort, g, make_response, redirect, render_template,
+                   request, url_for)
 
 # Gemeinsame Module liegen eine Ebene höher im Projekt.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -30,6 +31,7 @@ import umgebung  # noqa: E402
 
 umgebung.laden()
 
+import anmeldung  # noqa: E402
 import datenbank  # noqa: E402
 import speicher  # noqa: E402
 
@@ -80,10 +82,36 @@ def _csrf_wache():
     g.csrf_token = csrf_token()
 
 
+SITZUNGS_COOKIE = "wsa_sitzung"
+
+
+@app.before_request
+def _konto_ermitteln():
+    g.konto = None
+    token = request.cookies.get(SITZUNGS_COOKIE)
+    if token and datenbank.ist_konfiguriert():
+        try:
+            g.konto = anmeldung.konto_zur_sitzung(token)
+        except Exception:  # noqa: BLE001 - eine kaputte Sitzung sperrt nicht aus
+            _LOG.exception("Sitzung konnte nicht geprueft werden")
+
+
 @app.context_processor
 def _vorlagenwerte():
     return {"csrf_token": csrf_token, "csrf_feld": CSRF_FELD,
-            "seite_url": SEITE_URL, "portal_url": PORTAL_URL}
+            "seite_url": SEITE_URL, "portal_url": PORTAL_URL,
+            "konto": getattr(g, "konto", None)}
+
+
+def _anmeldung_noetig():
+    if getattr(g, "konto", None) is None:
+        abort(401)
+    return g.konto
+
+
+@app.errorhandler(401)
+def _nicht_angemeldet(fehler):
+    return redirect(url_for("anmelden_formular"))
 
 
 # --------------------------------------------------------------------------
@@ -128,7 +156,93 @@ def _kopfzeilen(antwort):
 
 @app.route("/")
 def start():
-    return render_template("start.html", datenbank_bereit=datenbank.ist_konfiguriert())
+    if getattr(g, "konto", None) is None:
+        return render_template("start.html",
+                               datenbank_bereit=datenbank.ist_konfiguriert())
+    laeufe = []
+    with datenbank.sitzung() as sitzung:
+        domains = (sitzung.query(datenbank.Domain)
+                   .filter(datenbank.Domain.konto_id == g.konto.id).all())
+        zeilen = (sitzung.query(datenbank.Lauf)
+                  .filter(datenbank.Lauf.konto_id == g.konto.id)
+                  .order_by(datenbank.Lauf.zeitpunkt.desc()).limit(20).all())
+        laeufe = [{"id": z.lauf_id, "domain": z.domain_name,
+                   "zeitpunkt": z.zeitpunkt, "punkte": z.punkte,
+                   "note": z.note, "urteil": z.urteil} for z in zeilen]
+        domains = [{"name": d.name, "nachgewiesen": d.nachgewiesen} for d in domains]
+    return render_template("uebersicht.html", domains=domains, laeufe=laeufe)
+
+
+@app.route("/anmelden")
+def anmelden_formular():
+    if getattr(g, "konto", None) is not None:
+        return redirect(url_for("start"))
+    return render_template("anmelden.html")
+
+
+@app.route("/anmelden", methods=["POST"])
+def anmelden_absenden():
+    try:
+        anmeldung.link_anfordern(request.form.get("email", ""), PORTAL_URL)
+    except anmeldung.AnmeldeFehler as fehler:
+        return render_template("anmelden.html", fehler=str(fehler),
+                               email=request.form.get("email", "")), 400
+    except Exception:  # noqa: BLE001
+        _LOG.exception("Anmeldelink konnte nicht verschickt werden")
+        return render_template("anmelden.html", fehler=(
+            "Der Link konnte gerade nicht verschickt werden. Bitte versuchen "
+            "Sie es in ein paar Minuten erneut.")), 500
+    return render_template("anmelden.html", gesendet=True)
+
+
+@app.route("/anmelden/<token>")
+def anmelden_einloesen(token: str):
+    try:
+        sitzungstoken = anmeldung.anmelden(token)
+    except anmeldung.AnmeldeFehler as fehler:
+        return render_template("anmelden.html", fehler=str(fehler)), 400
+    antwort = make_response(redirect(url_for("start")))
+    antwort.set_cookie(
+        SITZUNGS_COOKIE, sitzungstoken, max_age=anmeldung.SITZUNG_GUELTIG_TAGE * 86400,
+        httponly=True, secure=True, samesite="Lax", path="/")
+    return antwort
+
+
+@app.route("/abmelden", methods=["POST"])
+def abmelden():
+    anmeldung.abmelden(request.cookies.get(SITZUNGS_COOKIE),
+                       alle=request.form.get("alle") == "ja")
+    antwort = make_response(redirect(url_for("anmelden_formular")))
+    antwort.delete_cookie(SITZUNGS_COOKIE, path="/")
+    return antwort
+
+
+@app.route("/konto")
+def konto():
+    _anmeldung_noetig()
+    return render_template("konto.html", sitzungen=anmeldung.sitzungen(g.konto.id))
+
+
+@app.route("/konto/export")
+def konto_export():
+    _anmeldung_noetig()
+    daten = anmeldung.export(g.konto.id)
+    antwort = make_response(json.dumps(daten, ensure_ascii=False, indent=2))
+    antwort.headers["Content-Type"] = "application/json; charset=utf-8"
+    antwort.headers["Content-Disposition"] = (
+        "attachment; filename=websecureaudit-konto.json")
+    return antwort
+
+
+@app.route("/konto/loeschen", methods=["POST"])
+def konto_loeschen():
+    _anmeldung_noetig()
+    if request.form.get("bestaetigt") != "ja":
+        return redirect(url_for("konto"))
+    anmeldung.konto_loeschen(g.konto.id)
+    antwort = make_response(render_template("geloescht.html"))
+    antwort.delete_cookie(SITZUNGS_COOKIE, path="/")
+    return antwort
 
 
 @app.route("/robots.txt")

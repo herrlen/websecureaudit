@@ -1,0 +1,36 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Anmelden{% endblock %}
+{% block inhalt %}
+  <h1>Anmelden</h1>
+  {% if gesendet %}
+    <div class="karte ok-karte">
+      <h2>Link ist unterwegs</h2>
+      <p>Wenn zu dieser Adresse ein Konto gehört oder angelegt werden konnte,
+        liegt der Anmeldelink jetzt im Postfach. Er gilt 30 Minuten und genau
+        einmal.</p>
+      <p class="klein">Nichts angekommen? Sehen Sie im Spam-Ordner nach –
+        Absender ist <code>info@websecureaudit.de</code>.</p>
+    </div>
+  {% else %}
+    <p class="lead">Ohne Passwort: Sie geben Ihre E-Mail-Adresse ein und bekommen
+      einen Link, mit dem Sie sich anmelden. Es gibt kein Passwort, das verloren
+      gehen kann.</p>
+    {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
+    <div class="karte">
+      <form method="post" action="/anmelden">
+        <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <div class="formular">
+          <div>
+            <label for="email">E-Mail-Adresse</label>
+            <input id="email" name="email" type="email" required
+                   autocomplete="email" value="{{ email or '' }}">
+          </div>
+          <button type="submit">Anmeldelink schicken</button>
+        </div>
+      </form>
+      <p class="klein">Mit der Anmeldung stimmen Sie der Verarbeitung nach der
+        <a href="{{ seite_url }}/datenschutz">Datenschutzerklärung</a> zu.
+        Gespeichert werden Ihre Adresse, Ihre Domains und Ihre Berichte.</p>
+    </div>
+  {% endif %}
+{% endblock %}

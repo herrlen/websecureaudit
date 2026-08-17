@@ -61,3 +61,39 @@ a:focus-visible, button:focus-visible, input:focus-visible {
   .status { grid-template-columns:1fr; gap:2px 0; }
   .status dd { margin-bottom:10px; }
 }
+
+/* Formulare, Tabellen und Hinweise */
+.formular { display:grid; gap:14px; }
+label { display:block; font-weight:700; color:var(--ink); margin-bottom:6px; }
+input[type=email], input[type=text] { width:100%; border:1px solid var(--line-strong);
+  background:var(--plane); color:var(--ink); border-radius:11px; padding:13px 15px;
+  font-size:1rem; font-family:inherit; }
+button { border:none; border-radius:11px; background:var(--link); color:#fff;
+  font-size:1rem; font-weight:700; padding:13px 20px; cursor:pointer; font-family:inherit; }
+button:hover { background:var(--link-hover); }
+button.zweitrangig { background:var(--surface-2); color:var(--link);
+  border:1px solid var(--line-strong); }
+.reihe { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+.klein { font-size:0.86rem; color:var(--ink-3); }
+.fehler { background:#fbeceb; color:#a02020; border:1px solid #e8a3a0;
+  border-radius:11px; padding:13px 15px; margin:18px 0; }
+.ok-karte { border-left:3px solid var(--ok-ink); }
+.tabelle { width:100%; border-collapse:collapse; margin-top:8px; }
+.tabelle th, .tabelle td { text-align:left; padding:9px 10px;
+  border-bottom:1px solid var(--line); }
+.tabelle th { color:var(--ink); font-size:0.86rem; text-transform:uppercase;
+  letter-spacing:0.05em; }
+.tabelle .zahl { text-align:right; font-variant-numeric:tabular-nums; }
+.liste { margin:0; padding-left:20px; }
+.marke { font-size:0.78rem; padding:2px 9px; border-radius:999px; margin-left:8px; }
+.marke.ok { background:#e7f6e7; color:var(--ok-ink); }
+.marke.offen { background:#fdf3dd; color:var(--offen-ink); }
+.zustimmung { display:flex; gap:10px; align-items:flex-start; font-weight:400;
+  color:var(--ink-2); margin:12px 0; }
+.zustimmung input { width:20px; height:20px; flex:none; margin-top:2px; }
+.karte.gefahr { border-color:#e8a3a0; }
+.gefahr-knopf { background:#a02020; }
+.gefahr-knopf:hover { background:#7f1a1a; }
+code { background:var(--surface-2); border:1px solid var(--line); border-radius:5px;
+  padding:1px 5px; font-size:0.92em; }
+@media (max-width:640px) { .tabelle { display:block; overflow-x:auto; } }

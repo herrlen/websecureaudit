@@ -1,0 +1,52 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Konto{% endblock %}
+{% block menue %}
+  <a href="/">Übersicht</a>
+  <a href="/konto">Konto</a>
+{% endblock %}
+{% block inhalt %}
+  <h1>Konto</h1>
+  <p class="lead">{{ konto.email }}</p>
+
+  <div class="karte">
+    <h2>Angemeldete Geräte</h2>
+    <table class="tabelle">
+      <thead><tr><th>Angemeldet seit</th><th>Letzter Zugriff</th><th>Gültig bis</th></tr></thead>
+      <tbody>
+        {% for s in sitzungen %}
+          <tr><td>{{ s.angelegt_am.replace('T', ', ') }}</td>
+            <td>{{ s.letzter_zugriff.replace('T', ', ') }}</td>
+            <td>{{ s.gueltig_bis.replace('T', ', ') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <form method="post" action="/abmelden" class="reihe">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <button type="submit">Abmelden</button>
+      <button type="submit" name="alle" value="ja" class="zweitrangig">
+        Überall abmelden</button>
+    </form>
+  </div>
+
+  <div class="karte">
+    <h2>Ihre Daten</h2>
+    <p>Alles, was zu diesem Konto gespeichert ist – Adresse, Domains, Berichte
+      und angemeldete Geräte – als JSON-Datei.</p>
+    <p><a class="btn" href="/konto/export">Daten herunterladen</a></p>
+  </div>
+
+  <div class="karte gefahr">
+    <h2>Konto löschen</h2>
+    <p>Löscht Adresse, Domains und alle Anmeldungen unwiderruflich. Die
+      Prüfberichte bleiben ohne Personenbezug erhalten: Sie hängen an einer
+      Domain, nicht an Ihnen.</p>
+    <form method="post" action="/konto/loeschen">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <label class="zustimmung">
+        <input type="checkbox" name="bestaetigt" value="ja" required>
+        Ja, dieses Konto endgültig löschen.
+      </label>
+      <button type="submit" class="gefahr-knopf">Konto löschen</button>
+    </form>
+  </div>
+{% endblock %}

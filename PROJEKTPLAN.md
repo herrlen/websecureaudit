@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-17 (AP 1 bis 3 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-17 (AP 1 bis 4 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -20,7 +20,7 @@ für die Planung, kein Festpreis.
 | Beispiel-Report unter `/beispiel-report`, aus der Vorlage erzeugt | live |
 | Sicherheits-Header, CSRF, SSRF-Schutz, Rate-Limit | live |
 | robots.txt, sitemap.xml, llms.txt, security.txt, Favicon | live |
-| Portal-Grundgerüst auf app.websecureaudit.de | live |
+| Portal auf app.websecureaudit.de mit Anmeldung | live |
 
 Selbstmessung zuletzt: **89/100, Note B** – offen sind die Nachweisdokumente
 und die Scope-Angaben, beides keine Codearbeit.
@@ -111,11 +111,17 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 
 ### AP 4 – Konten und Anmeldung · 12–20 h
 
-- [ ] Registrierung: E-Mail eingeben, Einmal-Link erhalten
-- [ ] Sitzung als Cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig
-- [ ] Abmelden, Ablauf, Sitzungsübersicht
-- [ ] Konto löschen samt aller Daten (Art. 17 DSGVO)
-- [ ] Datenexport als JSON (Art. 20 DSGVO)
+- [x] Registrierung und Anmeldung über Einmal-Link, 30 Minuten gültig,
+      genau einmal einlösbar
+- [x] Nur der Hash von Anmelde- und Sitzungstoken wird gespeichert
+- [x] Höchstens drei Links pro Stunde und Adresse
+- [x] Sitzung als Cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig
+      hinterlegt, 30 Tage gültig
+- [x] Abmelden – einzeln und auf allen Geräten
+- [x] Sitzungsübersicht im Konto
+- [x] Konto löschen samt Domains und Anmeldungen (Art. 17 DSGVO)
+- [x] Datenexport als JSON (Art. 20 DSGVO)
+- [ ] Läufe einem Konto zuordnen – braucht den Domain-Nachweis aus AP 5
 
 ### AP 5 – Domains und Nachweis · 6–12 h
 
