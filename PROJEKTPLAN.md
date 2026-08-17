@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-17 · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-17 (AP 1 und AP 2 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -58,7 +58,7 @@ kennen.
 | `sitzung` | Token-Hash, Konto, Ablauf, letzter Zugriff |
 | `domain` | Konto, Domainname, Nachweisverfahren, Nachweisstatus, geprüft am |
 | `auftrag` | Domain, Status (wartend/läuft/fertig/fehlgeschlagen), Zeitpunkte |
-| `scan` | Domain, Zeitpunkt, Note, Zählwerte, Pfad zum Ergebnis-JSON |
+| `lauf` | Domain, Zeitpunkt, Note, Urteil, Zählwerte, Pfad zum Ergebnis-JSON |
 
 Die Ergebnis-JSONs liegen als Dateien, in der Datenbank steht der Verweis.
 Grund: Ein Ergebnis ist 100–400 KB und wird nie gefiltert, sondern immer ganz
@@ -79,12 +79,14 @@ gelesen.
 
 ### AP 2 – Datenbank und Migrationen · 10–18 h
 
-- [ ] MySQL-Datenbank im Projekt anlegen (8.4 liegt bereits im Projekt, tägliche
-      Sicherung um 4:24 Uhr ist eingerichtet)
-- [ ] SQLAlchemy-Modelle für die Tabellen oben
-- [ ] Alembic einrichten, erste Migration
-- [ ] Ablage aus AP 1 hinter eine Schnittstelle legen, MySQL-Fassung ergänzen
-- [ ] Datenbank-Dump in die Sicherung aufnehmen
+- [x] Eigene MySQL-Datenbank `websecureaudit-portal` (8.4) im Projekt angelegt
+- [x] SQLAlchemy-Modelle für Konto, Anmeldelink, Sitzung, Domain, Auftrag, Lauf
+- [x] Alembic eingerichtet, erste Migration erzeugt und eingespielt
+- [x] Verlauf läuft über die Datenbank, die Dateifassung bleibt Rückfallweg
+- [x] Bestehende Läufe aus der Dateiablage übernommen
+- [x] Aufbewahrung 24 Monate, Bereinigung als `speicher.bereinigen()`
+- [ ] Bereinigung als Cronjob einplanen (kommt mit AP 6)
+- [ ] Prüfen, ob die tägliche Projektsicherung die neue Datenbank einschließt
 
 ### AP 3 – Umstieg auf Flask · 12–20 h
 
@@ -144,7 +146,8 @@ Diese Punkte kann nur der Betreiber festlegen:
 
 1. Kostenlos versus zahlend – und wenn zahlend, ab wann.
 2. Kontingent je Konto: wie viele Läufe pro Monat, wie viele Domains.
-3. Aufbewahrung: wie lange bleiben Berichte abrufbar.
+   Vorerst gilt weiter die allgemeine Grenze von drei Läufen pro Stunde.
+3. ~~Aufbewahrung~~ – entschieden am 2026-08-17: 24 Monate, danach automatisch löschen.
 4. Preis für das System-Audit mit Zugang.
 
 ### Summe

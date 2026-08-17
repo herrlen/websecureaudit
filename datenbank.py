@@ -1,0 +1,207 @@
+"""Datenmodell des Kundenportals (AP 2 im Projektplan).
+
+Die Tabellen halten Konten, Domains, Aufträge und den Verlauf der Läufe.
+Das Ergebnis eines Laufs bleibt bewusst als JSON-Datei liegen und steht
+nicht in der Datenbank: Es ist 100–400 KB gross und wird immer ganz gelesen,
+nie gefiltert oder sortiert. In der Tabelle steht nur, was der Verlauf
+braucht – Zeitpunkt, Note, Zählwerte und der Verweis auf die Datei.
+
+Zugangsdaten kommen aus der Umgebung, nie aus dem Code. Fehlen sie, meldet
+`ist_konfiguriert()` False und der Dienst fällt auf die Dateiablage zurück;
+so laufen Tests und lokale Starts ohne Datenbank weiter.
+"""
+from __future__ import annotations
+
+import os
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote_plus
+
+from sqlalchemy import (BigInteger, Boolean, DateTime, ForeignKey, Index,
+                        Integer, String, Text, UniqueConstraint, create_engine)
+from sqlalchemy.orm import (DeclarativeBase, Mapped, mapped_column,
+                            relationship, sessionmaker)
+
+# Wie lange Läufe aufbewahrt werden. Entscheidung vom 2026-08-17; gehört ins
+# Löschkonzept und wird von der Bereinigung durchgesetzt.
+AUFBEWAHRUNG_MONATE = 24
+
+
+def _url() -> str | None:
+    """Baut die Verbindungs-URL aus Einzelteilen.
+
+    Absichtlich nicht als fertige URL in der Umgebung: Das Passwort enthält
+    Sonderzeichen, die in einer URL kodiert werden müssen – das geht beim
+    Abtippen zuverlässig schief.
+    """
+    host = os.getenv("DB_HOST")
+    name = os.getenv("DB_NAME")
+    user = os.getenv("DB_USER")
+    passwort = os.getenv("DB_PASSWORD")
+    if not all((host, name, user, passwort)):
+        return None
+    return (f"mysql+pymysql://{quote_plus(user)}:{quote_plus(passwort)}"
+            f"@{host}/{name}?charset=utf8mb4")
+
+
+def ist_konfiguriert() -> bool:
+    return _url() is not None
+
+
+class Basis(DeclarativeBase):
+    pass
+
+
+def _jetzt() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Konto(Basis):
+    __tablename__ = "konto"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    letzte_anmeldung: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    gesperrt: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    domains: Mapped[list["Domain"]] = relationship(
+        back_populates="konto", cascade="all, delete-orphan")
+
+
+class Anmeldelink(Basis):
+    """Einmal-Link für die Anmeldung.
+
+    Gespeichert wird nur der Hash des Tokens: Wer die Tabelle liest, kann sich
+    damit nicht anmelden.
+    """
+    __tablename__ = "anmeldelink"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    konto_id: Mapped[int] = mapped_column(ForeignKey("konto.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    gueltig_bis: Mapped[datetime] = mapped_column(DateTime)
+    verbraucht_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Sitzung(Basis):
+    __tablename__ = "sitzung"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    konto_id: Mapped[int] = mapped_column(ForeignKey("konto.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    gueltig_bis: Mapped[datetime] = mapped_column(DateTime)
+    letzter_zugriff: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+
+
+class Domain(Basis):
+    """Eine Domain eines Kontos.
+
+    Wiederholte Läufe gibt es erst nach bestätigtem Nachweis – die E-Mail an
+    die Domain reicht für einen Einmal-Bericht, nicht für ein Dauerrecht.
+    """
+    __tablename__ = "domain"
+    __table_args__ = (UniqueConstraint("konto_id", "name", name="uq_konto_domain"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    konto_id: Mapped[int] = mapped_column(ForeignKey("konto.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(253))
+    nachweis_verfahren: Mapped[str] = mapped_column(String(20), default="offen")
+    nachweis_wert: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    nachweis_bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+
+    konto: Mapped["Konto"] = relationship(back_populates="domains")
+
+    @property
+    def nachgewiesen(self) -> bool:
+        return self.nachweis_bestaetigt_am is not None
+
+
+class Auftrag(Basis):
+    """Ein wartender oder laufender Prüfauftrag.
+
+    In der Tabelle statt im Arbeitsspeicher, damit ein Neustart keine
+    Aufträge verliert – auf diesem Hosting startet nichts von selbst neu.
+    """
+    __tablename__ = "auftrag"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    domain_name: Mapped[str] = mapped_column(String(253))
+    empfaenger: Mapped[str] = mapped_column(String(254))
+    konto_id: Mapped[int | None] = mapped_column(
+        ForeignKey("konto.id", ondelete="SET NULL"), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="wartend")
+    versuche: Mapped[int] = mapped_column(Integer, default=0)
+    fehler: Mapped[str | None] = mapped_column(Text, nullable=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    gestartet_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    beendet_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Lauf(Basis):
+    """Ein abgeschlossener Prüflauf – der Verlaufseintrag zur Ergebnisdatei."""
+    __tablename__ = "lauf"
+    __table_args__ = (
+        Index("ix_lauf_domain_zeit", "domain_name", "zeitpunkt"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    lauf_id: Mapped[str] = mapped_column(String(40), unique=True)
+    domain_name: Mapped[str] = mapped_column(String(253))
+    konto_id: Mapped[int | None] = mapped_column(
+        ForeignKey("konto.id", ondelete="SET NULL"), nullable=True)
+    empfaenger: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    zeitpunkt: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    punkte: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    note: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    urteil: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    befunde: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    blocker: Mapped[int] = mapped_column(Integer, default=0)
+    hoch: Mapped[int] = mapped_column(Integer, default=0)
+    mittel: Mapped[int] = mapped_column(Integer, default=0)
+    niedrig: Mapped[int] = mapped_column(Integer, default=0)
+    # Relativer Pfad zur Ergebnisdatei, damit ein Umzug des Datenordners
+    # keine Zeile anfassen muss.
+    ergebnis_pfad: Mapped[str] = mapped_column(String(255))
+
+    @property
+    def loeschen_ab(self) -> datetime:
+        return self.zeitpunkt + timedelta(days=AUFBEWAHRUNG_MONATE * 30)
+
+
+_engine = None
+_Sitzungsfabrik = None
+
+
+def engine():
+    global _engine
+    if _engine is None:
+        url = _url()
+        if url is None:
+            raise RuntimeError("Keine Datenbank konfiguriert (DB_HOST, DB_NAME, "
+                               "DB_USER, DB_PASSWORD)")
+        # pool_pre_ping: Der Dienst laeuft lange und still; MySQL wirft
+        # Verbindungen nach einer Weile weg. Ohne den Test scheitert der
+        # erste Zugriff nach einer Pause.
+        _engine = create_engine(url, pool_pre_ping=True, pool_recycle=1800,
+                                future=True)
+    return _engine
+
+
+def sitzung():
+    """Eine Datenbanksitzung als Kontextmanager."""
+    global _Sitzungsfabrik
+    if _Sitzungsfabrik is None:
+        _Sitzungsfabrik = sessionmaker(bind=engine(), future=True,
+                                       expire_on_commit=False)
+    return _Sitzungsfabrik()
+
+
+def anlegen() -> None:
+    """Legt fehlende Tabellen an – für den ersten Start und für Tests.
+
+    Der reguläre Weg sind die Migrationen unter migrationen/.
+    """
+    Basis.metadata.create_all(engine())

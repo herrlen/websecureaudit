@@ -138,3 +138,38 @@ Notes:
   `p=none` only monitors. Once the aggregate reports (which land in the Gmail
   forward) show nothing but legitimate mail, tighten it to `p=quarantine` and
   later `p=reject`.
+
+## 6) Portal-Datenbank
+
+| | |
+|---|---|
+| Datenbank | `websecureaudit-portal`, MySQL 8.4 |
+| Name / Benutzer | `mysql_dz7l7u` / `dbu_dz7l7u` |
+| Host (intern) | `mysql-dz7l7u.pg-s-r0ud3w.db.project.host` |
+| Zugangsdaten | in der `.env` als `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` |
+
+Die Zugangsdaten stehen als Einzelteile in der `.env`, nicht als fertige URL:
+Das Passwort enthält Sonderzeichen, die in einer URL kodiert werden müssten.
+`datenbank.py` setzt die Verbindung zusammen.
+
+Migrationen laufen im App-Container, weil die Datenbank nur von dort erreichbar
+ist:
+
+```bash
+ssh -l len.messerschmidt@gmail.com@a-pe8dwc -i ~/.ssh/mittwald_vouchmi \
+  ssh.schmalge.project.host \
+  'cd /home/p-apz27n/html/websecureaudit-y4irc && python -m alembic upgrade head'
+```
+
+Eine neue Migration nach Modelländerung:
+
+```bash
+python -m alembic revision --autogenerate -m "Was sich geändert hat"
+```
+
+Die erzeugte Datei danach nach `migrationen/versionen/` ins Repo zurückholen –
+sie entsteht auf dem Server, gehört aber in die Versionsverwaltung.
+
+Die Ergebnisdateien der Läufe liegen unter `daten/scans/<domain>/` und sind über
+HTTP nicht erreichbar. Aufbewahrung 24 Monate, Bereinigung über
+`speicher.bereinigen()`.
