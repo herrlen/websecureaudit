@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-17 (AP 1 und 2 erledigt, AP 3 bis auf das Zertifikat) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-17 (AP 1 bis 3 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -20,6 +20,7 @@ für die Planung, kein Festpreis.
 | Beispiel-Report unter `/beispiel-report`, aus der Vorlage erzeugt | live |
 | Sicherheits-Header, CSRF, SSRF-Schutz, Rate-Limit | live |
 | robots.txt, sitemap.xml, llms.txt, security.txt, Favicon | live |
+| Portal-Grundgerüst auf app.websecureaudit.de | live |
 
 Selbstmessung zuletzt: **89/100, Note B** – offen sind die Nachweisdokumente
 und die Scope-Angaben, beides keine Codearbeit.
@@ -104,7 +105,7 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 - [x] `/gesundheit` prüft Anwendung, Datenbank und Ablage
 - [x] Gemeinsame Ablage unter `/home/p-apz27n/files/daten`, beide Apps nutzen sie
 - [x] Deploy-Weg in `mittwald-deploy.md`
-- [ ] Let's-Encrypt-Zertifikat für die Subdomain (angefordert, noch nicht erteilt)
+- [x] Let's-Encrypt-Zertifikat für die Subdomain erteilt und geprüft
 - [ ] Bestehende Seiten der Verkaufsseite auf Jinja umziehen – erst sinnvoll,
       wenn das Portal steht; die Landingpage läuft unverändert weiter
 
