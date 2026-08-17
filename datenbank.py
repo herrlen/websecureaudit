@@ -17,7 +17,8 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote_plus
 
 from sqlalchemy import (BigInteger, Boolean, DateTime, ForeignKey, Index,
-                        Integer, String, Text, UniqueConstraint, create_engine)
+                        Integer, String, Text, UniqueConstraint, create_engine,
+                        text)
 from sqlalchemy.orm import (DeclarativeBase, Mapped, mapped_column,
                             relationship, sessionmaker)
 

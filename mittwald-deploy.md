@@ -173,3 +173,41 @@ sie entsteht auf dem Server, gehört aber in die Versionsverwaltung.
 Die Ergebnisdateien der Läufe liegen unter `daten/scans/<domain>/` und sind über
 HTTP nicht erreichbar. Aufbewahrung 24 Monate, Bereinigung über
 `speicher.bereinigen()`.
+
+## 7) Portal-App auf app.websecureaudit.de
+
+| | |
+|---|---|
+| App | Python, Beschreibung `websecureaudit-portal` |
+| App-ID | `d2d86257-e589-4529-b08e-4554e471c6f5` (kurz `a-rwmq68`) |
+| Verzeichnis | `/home/p-apz27n/html/websecureaudit-jgns3` |
+| Entrypoint | `sh start.sh` → gunicorn mit zwei Arbeitern |
+| Virtualhost | `app.websecureaudit.de` (`fb0a940b-098b-4599-8216-6f73f1211cea`) |
+
+Beide App-Container sehen dasselbe Projektverzeichnis und teilen sich den
+pip-Zielordner unter `/files/.mwsoftware/python/pip`. Ein Paket muss deshalb
+nur einmal installiert werden. Die Ergebnisdateien liegen gemeinsam unter
+`/home/p-apz27n/files/daten` (`DATEN_DIR` in beiden `.env`).
+
+```bash
+SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
+ZIEL=ssh.schmalge.project.host:/home/p-apz27n/html/websecureaudit-jgns3
+
+rsync -a --exclude __pycache__ -e "$SSH_P" portal/ "$ZIEL/"
+rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py "$ZIEL/"
+```
+
+Neustart des Portals – gunicorn beenden, der Supervisor startet neu:
+
+```bash
+ssh -l len.messerschmidt@gmail.com@a-rwmq68 -i ~/.ssh/mittwald_vouchmi \
+  ssh.schmalge.project.host \
+  'for p in $(ps -eo pid,cmd | grep gunicorn | grep -v grep | awk "{print \$1}"); do kill $p; done'
+```
+
+**Achtung, andere SSH-Kennung:** `@a-rwmq68` ist das Portal, `@a-pe8dwc` die
+Verkaufsseite. Ein Neustart im falschen Container trifft die falsche Anwendung.
+
+Wird eine frisch angelegte App nicht gestartet, weil beim Anlegen noch keine
+`start.sh` vorhanden war, hilft ein Setzen des Entrypoints über die API – das
+löst eine Rekonfiguration und damit den Start aus.

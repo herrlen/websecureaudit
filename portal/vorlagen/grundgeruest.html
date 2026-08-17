@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block titel %}Portal{% endblock %} – websecureaudit</title>
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='portal.css') }}">
+</head>
+<body>
+  <a class="skip" href="#inhalt">Direkt zum Inhalt</a>
+  <div class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">websecureaudit<span> · Portal</span></a>
+      <nav class="topnav" aria-label="Portalmenü">
+        {% block menue %}{% endblock %}
+      </nav>
+      <a class="btn small" href="{{ seite_url }}">Zur Website</a>
+    </div>
+  </div>
+  <main class="wrap" id="inhalt">
+    {% block inhalt %}{% endblock %}
+  </main>
+  <footer class="fuss">
+    <p>
+      <a href="{{ seite_url }}/hilfe">Hilfe</a> ·
+      <a href="{{ seite_url }}/kontakt">Kontakt</a> ·
+      <a href="{{ seite_url }}/datenschutz">Datenschutz</a> ·
+      <a href="{{ seite_url }}/impressum">Impressum</a>
+    </p>
+  </footer>
+</body>
+</html>

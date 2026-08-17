@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-17 (AP 1 und AP 2 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-17 (AP 1 und 2 erledigt, AP 3 bis auf das Zertifikat) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -88,13 +88,25 @@ gelesen.
 - [ ] Bereinigung als Cronjob einplanen (kommt mit AP 6)
 - [ ] Prüfen, ob die tägliche Projektsicherung die neue Datenbank einschließt
 
-### AP 3 – Umstieg auf Flask · 12–20 h
+### AP 3 – Eigene Portal-App auf app.websecureaudit.de · 12–20 h
 
-- [ ] Flask + gunicorn, Entrypoint der App umstellen
-- [ ] Bestehende Seiten auf Jinja-Vorlagen umziehen (Inhalte bleiben)
-- [ ] Sicherheits-Header, CSRF und Rate-Limit als Middleware
-- [ ] Fehlerseiten 404/500
-- [ ] Deploy-Weg und Neustart in `mittwald-deploy.md` nachziehen
+Entschieden am 2026-08-17: Das Portal wird eine **eigene App**, nicht ein
+zweiter Pfad. Grund ist die Ausfalltrennung – das Portal wird oft neu
+gestartet, die Verkaufsseite soll davon nichts merken.
+
+- [x] Zweite Python-App im Projekt (`a-rwmq68`, `/websecureaudit-jgns3`)
+- [x] Virtualhost `app.websecureaudit.de` zeigt auf diese App
+- [x] Flask mit gunicorn, zwei Arbeiter, Start über `start.sh`
+- [x] Vorlagen, Stylesheet, Fehlerseiten 400/404/500
+- [x] Sicherheits-Kopfzeilen als Middleware, strenger als auf der
+      Verkaufsseite: `style-src` ohne `unsafe-inline`
+- [x] CSRF für alle schreibenden Anfragen
+- [x] `/gesundheit` prüft Anwendung, Datenbank und Ablage
+- [x] Gemeinsame Ablage unter `/home/p-apz27n/files/daten`, beide Apps nutzen sie
+- [x] Deploy-Weg in `mittwald-deploy.md`
+- [ ] Let's-Encrypt-Zertifikat für die Subdomain (angefordert, noch nicht erteilt)
+- [ ] Bestehende Seiten der Verkaufsseite auf Jinja umziehen – erst sinnvoll,
+      wenn das Portal steht; die Landingpage läuft unverändert weiter
 
 ### AP 4 – Konten und Anmeldung · 12–20 h
 

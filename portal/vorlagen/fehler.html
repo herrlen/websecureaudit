@@ -1,0 +1,13 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Fehler {{ code }}{% endblock %}
+{% block inhalt %}
+  <h1>{{ code }}</h1>
+  <p class="lead">
+    {% if code == 404 %}Diese Seite gibt es hier nicht.
+    {% elif code == 400 %}Die Anfrage war nicht in Ordnung.
+    {% else %}Auf unserer Seite ist etwas schiefgegangen.
+    {% endif %}
+  </p>
+  {% if beschreibung and code != 500 %}<p>{{ beschreibung }}</p>{% endif %}
+  <p><a class="btn" href="/">Zur Übersicht</a></p>
+{% endblock %}

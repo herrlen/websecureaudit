@@ -1,0 +1,27 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Übersicht{% endblock %}
+{% block inhalt %}
+  <h1>Portal</h1>
+  <p class="lead">Hier entstehen Konten, wiederholte Prüfungen und der Verlauf
+    Ihrer Berichte. Die Anmeldung folgt im nächsten Schritt.</p>
+
+  <div class="karte">
+    <h2>Was hier gerade läuft</h2>
+    <dl class="status">
+      <dt>Anwendung</dt><dd class="ok">läuft</dd>
+      <dt>Datenbank</dt>
+      <dd class="{{ 'ok' if datenbank_bereit else 'offen' }}">
+        {{ 'verbunden' if datenbank_bereit else 'nicht konfiguriert' }}</dd>
+      <dt>Anmeldung</dt><dd class="offen">in Arbeit (AP 4)</dd>
+      <dt>Explorer und Verlauf</dt><dd class="offen">geplant (AP 7)</dd>
+    </dl>
+  </div>
+
+  <div class="karte">
+    <h2>Bis dahin</h2>
+    <p>Eine Prüfung starten Sie weiterhin über das
+      <a href="{{ seite_url }}/#anfrage">Formular auf der Website</a>.
+      Jeder Lauf wird bereits gespeichert – sobald die Anmeldung steht, finden
+      Sie hier auch die zurückliegenden Berichte.</p>
+  </div>
+{% endblock %}
