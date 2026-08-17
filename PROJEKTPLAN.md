@@ -183,3 +183,47 @@ tragen alles Weitere, AP 7 ist ohne AP 1 nicht sinnvoll baubar.
 - `og:image` als 1200×630-Bild
 - Über-uns-Seite als Entität für KI-Systeme
 - Backend-Prüfmodule über WordPress und Shopify hinaus
+
+---
+
+## Stand am 2026-08-17 und wie es weitergeht
+
+**Alles läuft.** Verkaufsseite, Beispiel-Report, Portal mit Anmeldung, beide
+Prozesse aktiv, `app.websecureaudit.de/gesundheit` meldet Anwendung, Datenbank
+und Ablage in Ordnung. Der Stand ist committet und auf GitHub.
+
+**Der nächste Schritt ist AP 5 – Domains und Nachweis** (6–12 h). Es ist das
+kleinste offene Paket und es hängt mehr daran, als es aussieht: Ohne den
+Nachweis lassen sich weder bestehende Läufe einem Konto zuordnen noch
+wiederholte Prüfungen freigeben. Konkret zu bauen:
+
+1. Domain im Portal hinzufügen
+2. Nachweis per DNS-TXT-Eintrag oder Datei unter `/.well-known/`
+3. Nachweis prüfen und den Status speichern
+4. Bestehende Läufe der Domain dem Konto zuordnen, sobald der Nachweis steht
+
+### Was von dir gebraucht wird
+
+Nichts davon blockiert AP 5, aber es sammelt sich an:
+
+| Thema | Offen |
+|---|---|
+| Impressum | Umsatzsteuer-ID oder Hinweis auf § 19 UStG, Telefonnummer, gewerblich oder freiberuflich |
+| Datenschutz | Ist der AV-Vertrag mit mittwald im mStudio abgeschlossen? Die Erklärung behauptet es |
+| Sicherung | Schließt die tägliche Projektsicherung um 4:24 Uhr die neue Portal-Datenbank ein? |
+| Preise | Was kostet das System-Audit mit Zugang? Steht auf der Seite noch als „nach Absprache" |
+| Kontingent | Wie viele Läufe und Domains pro Konto? Aktuell gilt nur die allgemeine Grenze von drei pro Stunde |
+| Startseite | Die Kennzahlen im Hero stammen noch aus dem alten Beispiel-Report (65 Befunde, 15 Seiten). Der neue zeigt 113 Befunde bei 4 Seiten – die Zahlen sind derzeit nicht belegt |
+
+### Wo was liegt
+
+| | |
+|---|---|
+| Verkaufsseite | App `a-pe8dwc`, `/home/p-apz27n/html/websecureaudit-y4irc`, `python app.py` |
+| Portal | App `a-rwmq68`, `/home/p-apz27n/html/websecureaudit-jgns3`, gunicorn über `start.sh` |
+| Ergebnisdateien | `/home/p-apz27n/files/daten/scans/<domain>/` |
+| Datenbank | `mysql_dz7l7u`, Zugangsdaten in beiden `.env` |
+| Deploy und Neustart | siehe [mittwald-deploy.md](mittwald-deploy.md), Abschnitte 2 und 7 |
+
+Beide Anwendungen starten **nicht** von selbst neu, wenn Dateien sich ändern –
+das gilt für jede Änderung, auch für die `.env`.
