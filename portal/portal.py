@@ -107,17 +107,21 @@ def _vorlagenwerte():
 
 
 def _csp_mit_hashes(seite: str) -> str:
-    """CSP für eine Seite mit eigenen Inline-Blöcken."""
+    """CSP für eine Seite mit eigenen Inline-Blöcken.
+
+    Für Skripte werden Hashes gesetzt – die kennen wir vollständig. Für
+    Stile bleibt es bei 'unsafe-inline' und **ohne** Hashes: Sobald in
+    style-src ein Hash oder eine Nonce steht, ignoriert der Browser
+    'unsafe-inline' und blockt damit auch die style-Attribute an einzelnen
+    Elementen. Genau daran hingen die Farben der Balken und der Punkte in
+    der Legende – sie waren grau, weil die CSP sie verworfen hat.
+    """
     skripte = [_hash_von(t) for t in
                re.findall(r"<script[^>]*>(.*?)</script>", seite, re.S)]
-    stile = [_hash_von(t) for t in
-             re.findall(r"<style[^>]*>(.*?)</style>", seite, re.S)]
     return "; ".join([
         "default-src 'self'",
         "script-src 'self' " + " ".join(skripte),
-        # Der Report traegt style-Attribute an einzelnen Elementen; dafuer
-        # greifen Hashes nicht.
-        "style-src 'self' 'unsafe-inline' " + " ".join(stile),
+        "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data:",
         "form-action 'self'",
         "frame-ancestors 'none'",
