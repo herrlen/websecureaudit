@@ -32,6 +32,7 @@ import umgebung  # noqa: E402
 umgebung.laden()
 
 import anmeldung  # noqa: E402
+import domains  # noqa: E402
 import datenbank  # noqa: E402
 import speicher  # noqa: E402
 
@@ -159,18 +160,15 @@ def start():
     if getattr(g, "konto", None) is None:
         return render_template("start.html",
                                datenbank_bereit=datenbank.ist_konfiguriert())
-    laeufe = []
     with datenbank.sitzung() as sitzung:
-        domains = (sitzung.query(datenbank.Domain)
-                   .filter(datenbank.Domain.konto_id == g.konto.id).all())
         zeilen = (sitzung.query(datenbank.Lauf)
                   .filter(datenbank.Lauf.konto_id == g.konto.id)
                   .order_by(datenbank.Lauf.zeitpunkt.desc()).limit(20).all())
         laeufe = [{"id": z.lauf_id, "domain": z.domain_name,
                    "zeitpunkt": z.zeitpunkt, "punkte": z.punkte,
                    "note": z.note, "urteil": z.urteil} for z in zeilen]
-        domains = [{"name": d.name, "nachgewiesen": d.nachgewiesen} for d in domains]
-    return render_template("uebersicht.html", domains=domains, laeufe=laeufe)
+    return render_template("uebersicht.html", domains=domains.liste(g.konto.id),
+                           laeufe=laeufe)
 
 
 @app.route("/anmelden")
@@ -215,6 +213,55 @@ def abmelden():
     antwort = make_response(redirect(url_for("anmelden_formular")))
     antwort.delete_cookie(SITZUNGS_COOKIE, path="/")
     return antwort
+
+
+@app.route("/domains")
+def domain_liste():
+    _anmeldung_noetig()
+    return render_template("domains.html", domains=domains.liste(g.konto.id))
+
+
+@app.route("/domains", methods=["POST"])
+def domain_hinzufuegen():
+    _anmeldung_noetig()
+    try:
+        neu = domains.hinzufuegen(g.konto.id, request.form.get("name", ""),
+                                  request.form.get("verfahren", "dns"))
+    except domains.DomainFehler as fehler:
+        return render_template("domains.html", domains=domains.liste(g.konto.id),
+                               fehler=str(fehler),
+                               name=request.form.get("name", "")), 400
+    return redirect(url_for("domain_zeigen", domain_id=neu["id"]))
+
+
+@app.route("/domains/<int:domain_id>")
+def domain_zeigen(domain_id: int):
+    _anmeldung_noetig()
+    try:
+        domain = domains.holen(g.konto.id, domain_id)
+    except domains.DomainFehler:
+        abort(404)
+    return render_template("domain.html", domain=domain)
+
+
+@app.route("/domains/<int:domain_id>/pruefen", methods=["POST"])
+def domain_pruefen(domain_id: int):
+    _anmeldung_noetig()
+    try:
+        domain = domains.holen(g.konto.id, domain_id)
+        ergebnis = domains.pruefen(g.konto.id, domain_id)
+    except domains.DomainFehler:
+        abort(404)
+    return render_template("domain.html", domain=domains.holen(g.konto.id, domain_id),
+                           ergebnis=ergebnis)
+
+
+@app.route("/domains/<int:domain_id>/entfernen", methods=["POST"])
+def domain_entfernen(domain_id: int):
+    _anmeldung_noetig()
+    if request.form.get("bestaetigt") == "ja":
+        domains.entfernen(g.konto.id, domain_id)
+    return redirect(url_for("domain_liste"))
 
 
 @app.route("/konto")

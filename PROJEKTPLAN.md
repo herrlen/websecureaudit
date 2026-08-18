@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-17 (AP 1 bis 4 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-18 (AP 1 bis 5 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -125,9 +125,18 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 
 ### AP 5 – Domains und Nachweis · 6–12 h
 
-- [ ] Domain hinzufügen, Nachweis per DNS-TXT oder Datei unter `/.well-known/`
-- [ ] Nachweis prüfen, Status speichern, erneut prüfen
-- [ ] Ohne Nachweis keine wiederholten Läufe
+- [x] Domain hinzufügen, mit Normalisierung (`https://`, Pfad, `www.` fallen weg)
+      und Sperre für Ziele im privaten Netz
+- [x] Nachweis per DNS-TXT unter `_websecureaudit.<domain>` oder per Datei
+      unter `/.well-known/websecureaudit.txt`
+- [x] Prüfung nennt, was gefunden wurde und was erwartet wird – „nicht
+      bestätigt" ohne Begründung ist bei DNS die schlechteste Antwort
+- [x] Bestätigter Nachweis ordnet alle vorhandenen Läufe der Domain dem Konto zu
+- [x] Domain entfernen; die Berichte bleiben, verlieren nur die Zuordnung
+- [x] Höchstens 25 Domains je Konto
+- [x] Ende zu Ende geprüft: echter TXT-Eintrag für websecureaudit.de gesetzt,
+      Nachweis bestätigt, drei vorhandene Läufe zugeordnet
+- [ ] Wiederholte Läufe aus dem Portal starten – kommt mit AP 6
 
 ### AP 6 – Aufträge, Wiederholung, Cron · 10–18 h
 
@@ -192,15 +201,17 @@ tragen alles Weitere, AP 7 ist ohne AP 1 nicht sinnvoll baubar.
 Prozesse aktiv, `app.websecureaudit.de/gesundheit` meldet Anwendung, Datenbank
 und Ablage in Ordnung. Der Stand ist committet und auf GitHub.
 
-**Der nächste Schritt ist AP 5 – Domains und Nachweis** (6–12 h). Es ist das
-kleinste offene Paket und es hängt mehr daran, als es aussieht: Ohne den
-Nachweis lassen sich weder bestehende Läufe einem Konto zuordnen noch
-wiederholte Prüfungen freigeben. Konkret zu bauen:
+**Der nächste Schritt ist AP 6 – Aufträge, Wiederholung, Cron** (10–18 h):
 
-1. Domain im Portal hinzufügen
-2. Nachweis per DNS-TXT-Eintrag oder Datei unter `/.well-known/`
-3. Nachweis prüfen und den Status speichern
-4. Bestehende Läufe der Domain dem Konto zuordnen, sobald der Nachweis steht
+1. Auftragstabelle statt Warteschlange im Arbeitsspeicher
+2. Worker, der einen Neustart übersteht
+3. Prüfung aus dem Portal starten – nur für nachgewiesene Domains
+4. Wiederkehrende Prüfung per Cronjob, Benachrichtigung nur bei Änderung
+5. Die Bereinigung nach 24 Monaten als Cronjob einplanen
+
+Im Konto `len.messerschmidt@gmail.com` ist `websecureaudit.de` per DNS
+nachgewiesen, die drei vorhandenen Läufe hängen daran. Der TXT-Eintrag
+`_websecureaudit.websecureaudit.de` bleibt bestehen – er ist der Nachweis.
 
 ### Was von dir gebraucht wird
 

@@ -2,6 +2,7 @@
 {% block titel %}Übersicht{% endblock %}
 {% block menue %}
   <a href="/">Übersicht</a>
+  <a href="/domains">Domains</a>
   <a href="/konto">Konto</a>
 {% endblock %}
 {% block inhalt %}
@@ -13,16 +14,16 @@
     {% if domains %}
       <ul class="liste">
         {% for d in domains %}
-          <li><strong>{{ d.name }}</strong>
+          <li><a href="/domains/{{ d.id }}"><strong>{{ d.name }}</strong></a>
             {% if d.nachgewiesen %}<span class="marke ok">nachgewiesen</span>
             {% else %}<span class="marke offen">Nachweis offen</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p>Noch keine Domain hinterlegt. Das Hinzufügen samt Nachweis kommt im
-        nächsten Schritt (AP 5). Bis dahin starten Sie eine Prüfung über das
-        <a href="{{ seite_url }}/#anfrage">Formular auf der Website</a>.</p>
+      <p>Noch keine Domain hinterlegt.
+        <a href="/domains">Domain hinzufügen und nachweisen</a> – danach gehören
+        alle Berichte dieser Domain zu Ihrem Konto.</p>
     {% endif %}
   </div>
 

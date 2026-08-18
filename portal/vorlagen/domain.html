@@ -1,0 +1,92 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}{{ domain.name }}{% endblock %}
+{% block menue %}
+  <a href="/">Übersicht</a>
+  <a href="/domains">Domains</a>
+  <a href="/konto">Konto</a>
+{% endblock %}
+{% block inhalt %}
+  <h1>{{ domain.name }}</h1>
+  <p class="lead">
+    {% if domain.nachgewiesen %}
+      Nachweis bestätigt am {{ domain.bestaetigt_am.strftime('%d.%m.%Y um %H:%M') }} Uhr.
+    {% else %}
+      Der Nachweis fehlt noch. Danach gehören alle Berichte dieser Domain zu
+      Ihrem Konto.
+    {% endif %}
+  </p>
+
+  {% if ergebnis %}
+    {% if ergebnis.bestaetigt %}
+      <div class="karte ok-karte">
+        <h2>Nachweis bestätigt</h2>
+        <p>Gefunden unter <code>{{ ergebnis.wo }}</code>.</p>
+        {% if ergebnis.zugeordnete_laeufe %}
+          <p>{{ ergebnis.zugeordnete_laeufe }} bereits vorhandene
+            {{ 'Bericht' if ergebnis.zugeordnete_laeufe == 1 else 'Berichte' }}
+            dieser Domain wurden Ihrem Konto zugeordnet.</p>
+        {% endif %}
+      </div>
+    {% else %}
+      <div class="fehler" role="alert">
+        <p><strong>Noch nicht bestätigt.</strong> Geprüft wurde
+          <code>{{ ergebnis.wo }}</code>.</p>
+        {% if ergebnis.gefunden %}
+          <p>Gefunden wurde:</p>
+          <ul>{% for g in ergebnis.gefunden %}<li><code>{{ g }}</code></li>{% endfor %}</ul>
+          <p>Erwartet wird genau: <code>{{ ergebnis.erwartet }}</code></p>
+        {% else %}
+          <p>Es war nichts zu finden. Bei DNS kann es bis zu einer Stunde
+            dauern, bis ein neuer Eintrag überall bekannt ist.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <div class="karte">
+    <h2>So weisen Sie die Domain nach</h2>
+    {% if domain.verfahren == 'dns' %}
+      <p>Legen Sie in der DNS-Verwaltung Ihrer Domain diesen TXT-Eintrag an:</p>
+      <table class="tabelle">
+        <tbody>
+          <tr><th>Typ</th><td><code>TXT</code></td></tr>
+          <tr><th>Name</th><td><code>{{ domain.txt_name }}</code></td></tr>
+          <tr><th>Wert</th><td><code>{{ domain.wert }}</code></td></tr>
+        </tbody>
+      </table>
+      <p class="klein">Manche Anbieter erwarten im Feld „Name" nur
+        <code>{{ '_websecureaudit' }}</code> ohne die Domain dahinter. Beides
+        führt zum selben Eintrag.</p>
+    {% else %}
+      <p>Legen Sie auf Ihrem Server diese Datei ab:</p>
+      <table class="tabelle">
+        <tbody>
+          <tr><th>Adresse</th>
+            <td><code>https://{{ domain.name }}{{ domain.datei_pfad }}</code></td></tr>
+          <tr><th>Inhalt</th><td><code>{{ domain.wert }}</code></td></tr>
+        </tbody>
+      </table>
+      <p class="klein">Die Datei muss ohne Weiterleitung mit Status 200
+        erreichbar sein und genau diesen einen Wert enthalten.</p>
+    {% endif %}
+
+    <form method="post" action="/domains/{{ domain.id }}/pruefen" class="reihe">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <button type="submit">Jetzt prüfen</button>
+    </form>
+  </div>
+
+  <div class="karte gefahr">
+    <h2>Domain entfernen</h2>
+    <p>Entfernt die Domain aus Ihrem Konto. Die Berichte bleiben gespeichert,
+      verlieren aber die Zuordnung – ein neuer Nachweis stellt sie wieder her.</p>
+    <form method="post" action="/domains/{{ domain.id }}/entfernen">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <label class="zustimmung">
+        <input type="checkbox" name="bestaetigt" value="ja" required>
+        Ja, {{ domain.name }} entfernen.
+      </label>
+      <button type="submit" class="gefahr-knopf">Entfernen</button>
+    </form>
+  </div>
+{% endblock %}
