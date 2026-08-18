@@ -132,3 +132,38 @@ select { width:100%; border:1px solid var(--line-strong); background:var(--plane
   border:1px solid var(--line-strong); }
 .btn.zweitrangig-link:hover { background:var(--surface); color:var(--link-hover); }
 .marke { background:var(--surface-2); color:var(--ink-2); }
+
+/* ------------------------------------------------------------ Explorer */
+/* Links der Baum, rechts der Inhalt. Die Auswahl steht in der Adresse,
+   nicht in JavaScript: Jeder Zustand ist verlinkbar, der Zurueck-Knopf
+   tut, was er soll, und die strenge CSP bleibt ohne Ausnahme. */
+.explorer { display:grid; grid-template-columns:260px minmax(0,1fr); gap:22px;
+  margin-top:20px; align-items:start; }
+.explorer-nav { position:sticky; top:64px; background:var(--surface);
+  border:1px solid var(--line); border-radius:16px; padding:14px;
+  max-height:calc(100vh - 90px); overflow-y:auto; }
+.nav-klapp > summary { cursor:pointer; font-weight:700; color:var(--ink);
+  padding:4px 2px; font-size:0.94rem; }
+.nav-klapp + .nav-klapp { margin-top:10px; border-top:1px solid var(--line);
+  padding-top:10px; }
+.baum { list-style:none; margin:8px 0 0; padding:0; }
+.baum li { margin:0; }
+.baum a { display:flex; justify-content:space-between; gap:8px; align-items:center;
+  padding:7px 9px; border-radius:9px; text-decoration:none; color:var(--ink-2);
+  font-size:0.9rem; line-height:1.35; }
+.baum a:hover { background:var(--surface-2); color:var(--ink); }
+.baum a.aktiv { background:var(--link); color:#fff; font-weight:700; }
+.baum a.aktiv .zahl-marke { background:rgba(255,255,255,0.25); color:#fff; }
+.zahl-marke { background:var(--surface-2); border-radius:999px; padding:1px 8px;
+  font-size:0.78rem; font-variant-numeric:tabular-nums; color:var(--ink-2);
+  flex:none; }
+.nav-aktionen { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;
+  border-top:1px solid var(--line); padding-top:12px; }
+.explorer-inhalt { background:var(--surface); border:1px solid var(--line);
+  border-radius:16px; padding:22px; min-width:0; }
+.explorer-inhalt > h2:first-child { margin-top:0; }
+@media (max-width:860px) {
+  .explorer { grid-template-columns:1fr; }
+  .explorer-nav { position:static; max-height:none; }
+  .nav-klapp[open] > summary { margin-bottom:2px; }
+}

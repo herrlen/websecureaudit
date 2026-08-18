@@ -330,9 +330,15 @@ def domain_entfernen(domain_id: int):
 @app.route("/berichte")
 def bericht_liste():
     _anmeldung_noetig()
-    return render_template("berichte.html",
-                           laeufe=berichte.laeufe(g.konto.id),
-                           domains=domains.liste(g.konto.id))
+    alle = berichte.laeufe(g.konto.id)
+    vorhandene = []
+    for lauf in alle:
+        if lauf["domain"] not in vorhandene:
+            vorhandene.append(lauf["domain"])
+    gewaehlt = request.args.get("domain") or (vorhandene[0] if vorhandene else None)
+    return render_template("berichte.html", alle=alle, domainnamen=vorhandene,
+                           gewaehlt=gewaehlt,
+                           laeufe=[l for l in alle if l["domain"] == gewaehlt])
 
 
 @app.route("/berichte/<lauf_id>")
@@ -346,9 +352,13 @@ def bericht_zeigen(lauf_id: str):
         abort(404)
     except FileNotFoundError:
         abort(404)
-    vorherige = [l for l in berichte.laeufe(g.konto.id, kopf["domain"])
-                 if l["zeitpunkt"] < kopf["zeitpunkt"]]
+    laeufe = berichte.laeufe(g.konto.id, kopf["domain"])
+    vorherige = [l for l in laeufe if l["zeitpunkt"] < kopf["zeitpunkt"]]
+    # Ohne Auswahl steht rechts der Überblick; sonst die gewählte Kategorie.
+    gewaehlt = request.args.get("kategorie") or ""
+    kategorie = next((k for k in daten["kategorien"] if k["key"] == gewaehlt), None)
     return render_template("bericht.html", kopf=kopf, daten=daten,
+                           laeufe=laeufe, kategorie=kategorie,
                            vorheriger=(vorherige[0] if vorherige else None))
 
 

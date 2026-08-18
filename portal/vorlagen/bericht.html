@@ -11,53 +11,90 @@
   <p class="lead">Geprüft am {{ kopf.zeitpunkt.strftime('%d.%m.%Y um %H:%M') }} Uhr
     · {{ kopf.punkte }} von 100 · Note {{ kopf.note }}</p>
 
-  <div class="karte">
-    <h2>{{ daten.urteil_label or 'Freigabeentscheidung' }}</h2>
-    {% if daten.gruende %}
-      <ul class="liste">
-        {% for grund in daten.gruende %}<li>{{ grund }}</li>{% endfor %}
-      </ul>
-    {% endif %}
-    <div class="reihe">
-      <a class="btn" href="/berichte/{{ kopf.lauf_id }}/report">Vollständiger Bericht</a>
-      <a class="btn zweitrangig-link" href="/berichte/{{ kopf.lauf_id }}/pdf">Als PDF</a>
-      {% if vorheriger %}
-        <a class="btn zweitrangig-link"
-           href="/vergleich/{{ vorheriger.lauf_id }}/{{ kopf.lauf_id }}">
-          Vergleich mit dem Lauf davor</a>
-      {% endif %}
-    </div>
-  </div>
+  <div class="explorer">
+    <nav class="explorer-nav" aria-label="Bericht">
+      <details class="nav-klapp" open>
+        <summary>Dieser Lauf</summary>
+        <ul class="baum">
+          <li><a href="/berichte/{{ kopf.lauf_id }}"
+                 class="{{ 'aktiv' if not kategorie }}">Überblick</a></li>
+          {% for k in daten.kategorien %}
+            <li><a href="/berichte/{{ kopf.lauf_id }}?kategorie={{ k.key }}"
+                   class="{{ 'aktiv' if kategorie and k.key == kategorie.key }}">
+              {{ k.label }} <span class="zahl-marke">{{ k.anzahl }}</span></a></li>
+          {% endfor %}
+        </ul>
+      </details>
 
-  {% for kategorie in daten.kategorien %}
-    <div class="karte">
-      <h2>{{ kategorie.label }} <span class="klein">({{ kategorie.anzahl }})</span></h2>
-      {% for b in kategorie.befunde %}
-        <details class="befund">
-          <summary>
-            <span class="schwere schwere-{{ b.schwere }}">{{ b.schwere_label }}</span>
-            {{ b.titel }}
-          </summary>
-          <div class="befund-inhalt">
-            {% if b.zusammenfassung %}<p>{{ b.zusammenfassung }}</p>{% endif %}
-            {% for beleg in b.belege %}
-              <p class="beleg">{{ beleg }}</p>
+      <details class="nav-klapp">
+        <summary>Weitere Läufe</summary>
+        <ul class="baum">
+          {% for l in laeufe %}
+            <li><a href="/berichte/{{ l.lauf_id }}"
+                   class="{{ 'aktiv' if l.lauf_id == kopf.lauf_id }}">
+              {{ l.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }}
+              <span class="zahl-marke">{{ l.punkte }}</span></a></li>
+          {% endfor %}
+        </ul>
+      </details>
+
+      <div class="nav-aktionen">
+        <a class="btn small" href="/berichte/{{ kopf.lauf_id }}/report">Ganzer Bericht</a>
+        <a class="btn small zweitrangig-link" href="/berichte/{{ kopf.lauf_id }}/pdf">PDF</a>
+        {% if vorheriger %}
+          <a class="btn small zweitrangig-link"
+             href="/vergleich/{{ vorheriger.lauf_id }}/{{ kopf.lauf_id }}">Vergleich</a>
+        {% endif %}
+      </div>
+    </nav>
+
+    <section class="explorer-inhalt">
+      {% if kategorie %}
+        <h2>{{ kategorie.label }} <span class="klein">({{ kategorie.anzahl }})</span></h2>
+        {% for b in kategorie.befunde %}
+          <details class="befund">
+            <summary>
+              <span class="schwere schwere-{{ b.schwere }}">{{ b.schwere_label }}</span>
+              {{ b.titel }}
+            </summary>
+            <div class="befund-inhalt">
+              {% if b.zusammenfassung %}<p>{{ b.zusammenfassung }}</p>{% endif %}
+              {% for beleg in b.belege %}<p class="beleg">{{ beleg }}</p>{% endfor %}
+              {% if b.empfehlung %}<p><strong>Maßnahme:</strong> {{ b.empfehlung }}</p>{% endif %}
+              {% if b.manuell %}
+                <p class="klein"><strong>Manuell zu prüfen:</strong> {{ b.manuell }}</p>
+              {% endif %}
+              <p class="klein">Aufwand {{ b.aufwand }} · <code>{{ b.id }}</code></p>
+              {% if b.quellen %}
+                <p class="klein">Quelle:
+                  {% for q in b.quellen %}<a href="{{ q }}">{{ q }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+                </p>
+              {% endif %}
+            </div>
+          </details>
+        {% endfor %}
+      {% else %}
+        <h2>{{ daten.urteil_label or 'Freigabeentscheidung' }}</h2>
+        {% if daten.gruende %}
+          <ul class="liste">
+            {% for grund in daten.gruende %}<li>{{ grund }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        <h3>Befunde nach Bereich</h3>
+        <table class="tabelle">
+          <thead><tr><th>Bereich</th><th>Befunde</th></tr></thead>
+          <tbody>
+            {% for k in daten.kategorien %}
+              <tr>
+                <td><a href="/berichte/{{ kopf.lauf_id }}?kategorie={{ k.key }}">{{ k.label }}</a></td>
+                <td class="zahl">{{ k.anzahl }}</td>
+              </tr>
             {% endfor %}
-            {% if b.empfehlung %}
-              <p><strong>Maßnahme:</strong> {{ b.empfehlung }}</p>
-            {% endif %}
-            {% if b.manuell %}
-              <p class="klein"><strong>Manuell zu prüfen:</strong> {{ b.manuell }}</p>
-            {% endif %}
-            <p class="klein">Aufwand {{ b.aufwand }} · <code>{{ b.id }}</code></p>
-            {% if b.quellen %}
-              <p class="klein">Quelle:
-                {% for q in b.quellen %}<a href="{{ q }}">{{ q }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
-              </p>
-            {% endif %}
-          </div>
-        </details>
-      {% endfor %}
-    </div>
-  {% endfor %}
+          </tbody>
+        </table>
+        <p class="klein">Links im Baum einen Bereich wählen – die Befunde
+          erscheinen hier und lassen sich einzeln aufklappen.</p>
+      {% endif %}
+    </section>
+  </div>
 {% endblock %}

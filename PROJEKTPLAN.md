@@ -171,7 +171,10 @@ gestartet, die Verkaufsseite soll davon nichts merken.
       abgelegten Datei
 - [x] Eigene CSP für die Berichtsansicht: Skript- und Stilblöcke werden
       gehasht, statt `unsafe-inline` freizugeben
-- [ ] Filter nach Schwere und Kategorie in der Befundliste
+- [x] Zweispaltige Explorer-Ansicht: links der Baum, rechts der Inhalt.
+      Die Auswahl steht in der Adresse, nicht in JavaScript – jeder Zustand
+      ist verlinkbar und der Zurück-Knopf tut, was er soll
+- [ ] Filter nach Schwere zusätzlich zur Kategorie
 - [ ] Einzelnen Befund als „akzeptiertes Restrisiko" markieren – braucht eine
       eigene Tabelle und wirkt auf die Bewertung, deshalb als Nächstes
 

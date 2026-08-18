@@ -8,47 +8,55 @@
 {% endblock %}
 {% block inhalt %}
   <h1>Berichte</h1>
-  {% if laeufe %}
-    <p class="lead">{{ laeufe|length }} gespeicherte
-      {{ 'Prüfung' if laeufe|length == 1 else 'Prüfungen' }}. Zwei Läufe
-      derselben Domain lassen sich vergleichen.</p>
-
-    {% for domain, gruppe in laeufe|groupby('domain') %}
-      {% set reihe = gruppe|list %}
-      <div class="karte">
-        <h2>{{ domain }}</h2>
-        {% if reihe|length > 1 %}
-          {{ verlauf_grafik(reihe) }}
-        {% endif %}
-        <table class="tabelle">
-          <thead><tr><th>Zeitpunkt</th><th>Punkte</th><th>Note</th>
-            <th>Blocker</th><th>Hoch</th><th></th></tr></thead>
-          <tbody>
-            {% for l in reihe %}
-              <tr>
-                <td>{{ l.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }}</td>
-                <td class="zahl">{{ l.punkte if l.punkte is not none else '–' }}</td>
-                <td>{{ l.note or '–' }}</td>
-                <td class="zahl">{{ l.blocker }}</td>
-                <td class="zahl">{{ l.hoch }}</td>
-                <td>
-                  <a href="/berichte/{{ l.lauf_id }}">Befunde</a>
-                  {% if not loop.last %}
-                    · <a href="/vergleich/{{ reihe[loop.index0 + 1].lauf_id }}/{{ l.lauf_id }}">Vergleich</a>
-                  {% endif %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    {% endfor %}
-  {% else %}
+  {% if not alle %}
     <div class="karte">
       <p>Noch keine Berichte. Sobald eine
         <a href="/domains">nachgewiesene Domain</a> geprüft wurde, erscheinen
         die Läufe hier – auch die, die über das Formular auf der Website
         entstanden sind.</p>
+    </div>
+  {% else %}
+    <div class="explorer">
+      <nav class="explorer-nav" aria-label="Domains">
+        <details class="nav-klapp" open>
+          <summary>Domains</summary>
+          <ul class="baum">
+            {% for name in domainnamen %}
+              {% set anzahl = alle|selectattr('domain', 'equalto', name)|list|length %}
+              <li>
+                <a href="/berichte?domain={{ name }}"
+                   class="{{ 'aktiv' if name == gewaehlt }}">
+                  {{ name }} <span class="zahl-marke">{{ anzahl }}</span></a>
+              </li>
+            {% endfor %}
+          </ul>
+        </details>
+      </nav>
+
+      <section class="explorer-inhalt">
+        <h2>{{ gewaehlt }}</h2>
+        {% if laeufe|length > 1 %}
+          {{ verlauf_grafik(laeufe) }}
+        {% endif %}
+        <table class="tabelle">
+          <thead><tr><th>Zeitpunkt</th><th>Punkte</th><th>Note</th>
+            <th>Blocker</th><th>Hoch</th><th></th></tr></thead>
+          <tbody>
+            {% for l in laeufe %}
+              <tr>
+                <td><a href="/berichte/{{ l.lauf_id }}">{{ l.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }}</a></td>
+                <td class="zahl">{{ l.punkte if l.punkte is not none else '–' }}</td>
+                <td>{{ l.note or '–' }}</td>
+                <td class="zahl">{{ l.blocker }}</td>
+                <td class="zahl">{{ l.hoch }}</td>
+                <td>{% if not loop.last %}
+                  <a href="/vergleich/{{ laeufe[loop.index0 + 1].lauf_id }}/{{ l.lauf_id }}">Vergleich</a>
+                {% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
     </div>
   {% endif %}
 {% endblock %}
