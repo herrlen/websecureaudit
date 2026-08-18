@@ -33,6 +33,7 @@ umgebung.laden()
 
 import anmeldung  # noqa: E402
 import auftraege  # noqa: E402
+import berichte  # noqa: E402
 import domains  # noqa: E402
 import datenbank  # noqa: E402
 import speicher  # noqa: E402
@@ -103,6 +104,32 @@ def _vorlagenwerte():
     return {"csrf_token": csrf_token, "csrf_feld": CSRF_FELD,
             "seite_url": SEITE_URL, "portal_url": PORTAL_URL,
             "konto": getattr(g, "konto", None)}
+
+
+def _csp_mit_hashes(seite: str) -> str:
+    """CSP für eine Seite mit eigenen Inline-Blöcken."""
+    skripte = [_hash_von(t) for t in
+               re.findall(r"<script[^>]*>(.*?)</script>", seite, re.S)]
+    stile = [_hash_von(t) for t in
+             re.findall(r"<style[^>]*>(.*?)</style>", seite, re.S)]
+    return "; ".join([
+        "default-src 'self'",
+        "script-src 'self' " + " ".join(skripte),
+        # Der Report traegt style-Attribute an einzelnen Elementen; dafuer
+        # greifen Hashes nicht.
+        "style-src 'self' 'unsafe-inline' " + " ".join(stile),
+        "img-src 'self' data:",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "object-src 'none'",
+    ])
+
+
+def _hash_von(text: str) -> str:
+    import base64
+    return "'sha256-" + base64.b64encode(
+        hashlib.sha256(text.encode("utf-8")).digest()).decode("ascii") + "'"
 
 
 def _anmeldung_noetig():
@@ -269,8 +296,11 @@ def domain_pruefung_starten(domain_id: int):
         return render_template("domain.html", domain=domain, fehler=(
             "Für diese Domain fehlt noch der Nachweis. Ohne ihn lassen wir "
             "keine wiederholten Prüfungen zu.")), 400
-    auftraege.einreihen(domain["name"], g.konto.email, art="portal",
-                        konto_id=g.konto.id)
+    try:
+        auftraege.einreihen(domain["name"], g.konto.email, art="portal",
+                            konto_id=g.konto.id)
+    except auftraege.KontingentErschoepft as fehler:
+        return render_template("domain.html", domain=domain, fehler=str(fehler)), 429
     return render_template("domain.html", domain=domain, auftrag_gestellt=True,
                            offene=auftraege.offene(g.konto.id))
 
@@ -295,6 +325,79 @@ def domain_entfernen(domain_id: int):
     if request.form.get("bestaetigt") == "ja":
         domains.entfernen(g.konto.id, domain_id)
     return redirect(url_for("domain_liste"))
+
+
+@app.route("/berichte")
+def bericht_liste():
+    _anmeldung_noetig()
+    return render_template("berichte.html",
+                           laeufe=berichte.laeufe(g.konto.id),
+                           domains=domains.liste(g.konto.id))
+
+
+@app.route("/berichte/<lauf_id>")
+def bericht_zeigen(lauf_id: str):
+    """Der Explorer: Befunde nach Kategorien, aufklappbar und filterbar."""
+    _anmeldung_noetig()
+    try:
+        kopf = berichte.zugriff_pruefen(g.konto.id, lauf_id)
+        daten = berichte.befunde(kopf["domain"], lauf_id)
+    except PermissionError:
+        abort(404)
+    except FileNotFoundError:
+        abort(404)
+    vorherige = [l for l in berichte.laeufe(g.konto.id, kopf["domain"])
+                 if l["zeitpunkt"] < kopf["zeitpunkt"]]
+    return render_template("bericht.html", kopf=kopf, daten=daten,
+                           vorheriger=(vorherige[0] if vorherige else None))
+
+
+@app.route("/berichte/<lauf_id>/report")
+def bericht_html(lauf_id: str):
+    """Der vollständige Bericht, wie er auch per Mail geht."""
+    _anmeldung_noetig()
+    try:
+        kopf = berichte.zugriff_pruefen(g.konto.id, lauf_id)
+        seite = berichte.als_html(kopf["domain"], lauf_id)
+    except (PermissionError, FileNotFoundError):
+        abort(404)
+    antwort = make_response(seite)
+    # Der Bericht bringt eigenes CSS und ein eigenes Skript mit. Statt hier
+    # 'unsafe-inline' zu erlauben, werden beide Bloecke gehasht - der Rest der
+    # strengen Regel bleibt stehen.
+    antwort.headers["Content-Security-Policy"] = _csp_mit_hashes(seite)
+    return antwort
+
+
+@app.route("/berichte/<lauf_id>/pdf")
+def bericht_pdf(lauf_id: str):
+    _anmeldung_noetig()
+    try:
+        kopf = berichte.zugriff_pruefen(g.konto.id, lauf_id)
+        daten = berichte.als_pdf(kopf["domain"], lauf_id)
+    except (PermissionError, FileNotFoundError):
+        abort(404)
+    antwort = make_response(daten)
+    antwort.headers["Content-Type"] = "application/pdf"
+    antwort.headers["Content-Disposition"] = (
+        f"attachment; filename=audit-{kopf['domain']}-"
+        f"{kopf['zeitpunkt'].strftime('%Y-%m-%d')}.pdf")
+    return antwort
+
+
+@app.route("/vergleich/<alt_id>/<neu_id>")
+def bericht_vergleich(alt_id: str, neu_id: str):
+    _anmeldung_noetig()
+    try:
+        alt = berichte.zugriff_pruefen(g.konto.id, alt_id)
+        neu = berichte.zugriff_pruefen(g.konto.id, neu_id)
+        if alt["domain"] != neu["domain"]:
+            abort(400)
+        daten = berichte.vergleich(alt["domain"], alt_id, neu_id)
+    except (PermissionError, FileNotFoundError):
+        abort(404)
+    return render_template("vergleich.html", domain=alt["domain"], daten=daten,
+                           alt=alt, neu=neu)
 
 
 @app.route("/konto")

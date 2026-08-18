@@ -38,6 +38,9 @@ _LOG = logging.getLogger("auftraege")
 # sind grosszuegig und fangen einen abgestuerzten Prozess trotzdem auf.
 FRIST_MINUTEN = 20
 MAX_VERSUCHE = 3
+# Entscheidung vom 2026-08-18: hoechstens drei Laeufe pro Tag. Gezaehlt wird
+# je Konto; ohne Konto - also ueber das oeffentliche Formular - je Domain.
+MAX_LAEUFE_PRO_TAG = 3
 INTERVALLE = {"aus": None, "woechentlich": 7, "monatlich": 30}
 
 
@@ -53,6 +56,36 @@ def _kennung() -> str:
 # Annehmen
 # --------------------------------------------------------------------------
 
+class KontingentErschoepft(ValueError):
+    """Die Grenze für heute ist erreicht – die Meldung geht auf die Seite."""
+
+
+def _laeufe_heute(sitzung, konto_id: int | None, domain: str) -> int:
+    """Zählt, was heute schon angestoßen wurde – erledigte wie wartende.
+
+    Beides zählt: Sonst könnte man zehn Aufträge einreihen, bevor der erste
+    fertig ist, und die Grenze wäre wirkungslos.
+    """
+    seit = _jetzt() - timedelta(hours=24)
+    if konto_id is not None:
+        laeufe = (sitzung.query(datenbank.Lauf)
+                  .filter(datenbank.Lauf.konto_id == konto_id,
+                          datenbank.Lauf.zeitpunkt >= seit).count())
+        offen = (sitzung.query(datenbank.Auftrag)
+                 .filter(datenbank.Auftrag.konto_id == konto_id,
+                         datenbank.Auftrag.status.in_(("wartend", "laeuft")),
+                         datenbank.Auftrag.angelegt_am >= seit).count())
+    else:
+        laeufe = (sitzung.query(datenbank.Lauf)
+                  .filter(datenbank.Lauf.domain_name == domain,
+                          datenbank.Lauf.zeitpunkt >= seit).count())
+        offen = (sitzung.query(datenbank.Auftrag)
+                 .filter(datenbank.Auftrag.domain_name == domain,
+                         datenbank.Auftrag.status.in_(("wartend", "laeuft")),
+                         datenbank.Auftrag.angelegt_am >= seit).count())
+    return laeufe + offen
+
+
 def einreihen(domain: str, empfaenger: str, art: str = "formular",
               konto_id: int | None = None) -> int | None:
     """Nimmt einen Auftrag an. Gibt die ID zurück – oder None ohne Datenbank."""
@@ -67,6 +100,10 @@ def einreihen(domain: str, empfaenger: str, art: str = "formular",
                  .first())
         if offen is not None:
             return offen.id
+        if _laeufe_heute(sitzung, konto_id, domain) >= MAX_LAEUFE_PRO_TAG:
+            raise KontingentErschoepft(
+                f"Mehr als {MAX_LAEUFE_PRO_TAG} Prüfungen in 24 Stunden sind "
+                f"nicht vorgesehen. Bitte versuchen Sie es morgen erneut.")
         auftrag = datenbank.Auftrag(domain_name=domain, empfaenger=empfaenger,
                                     art=art, konto_id=konto_id)
         sitzung.add(auftrag)

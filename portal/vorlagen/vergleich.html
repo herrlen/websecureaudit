@@ -1,0 +1,55 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Vergleich {{ domain }}{% endblock %}
+{% block menue %}
+  <a href="/">Übersicht</a>
+  <a href="/domains">Domains</a>
+  <a href="/berichte">Berichte</a>
+  <a href="/konto">Konto</a>
+{% endblock %}
+{% block inhalt %}
+  <h1>Vergleich · {{ domain }}</h1>
+  <p class="lead">
+    {{ alt.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }} ({{ daten.alt.punkte }} Punkte)
+    → {{ neu.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }} ({{ daten.neu.punkte }} Punkte)
+    {% set diff = daten.neu.punkte - daten.alt.punkte %}
+    {% if diff > 0 %}<span class="marke ok">+{{ diff }}</span>
+    {% elif diff < 0 %}<span class="marke offen">{{ diff }}</span>
+    {% else %}<span class="marke">unverändert</span>{% endif %}
+  </p>
+
+  <div class="karte">
+    <h2>Behoben <span class="klein">({{ daten.behoben|length }})</span></h2>
+    {% if daten.behoben %}
+      <ul class="liste">
+        {% for b in daten.behoben %}
+          <li><span class="schwere schwere-{{ b.schwere }}">{{ b.schwere_label }}</span>
+            {{ b.titel }} <span class="klein">· {{ b.kategorie }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}<p>Nichts behoben zwischen diesen beiden Läufen.</p>{% endif %}
+  </div>
+
+  <div class="karte">
+    <h2>Neu <span class="klein">({{ daten.neu_dazu|length }})</span></h2>
+    {% if daten.neu_dazu %}
+      <ul class="liste">
+        {% for b in daten.neu_dazu %}
+          <li><span class="schwere schwere-{{ b.schwere }}">{{ b.schwere_label }}</span>
+            {{ b.titel }} <span class="klein">· {{ b.kategorie }}</span></li>
+        {% endfor %}
+      </ul>
+    {% else %}<p>Nichts Neues dazugekommen.</p>{% endif %}
+  </div>
+
+  <div class="karte">
+    <h2>Unverändert <span class="klein">({{ daten.geblieben|length }})</span></h2>
+    {% if daten.geblieben %}
+      <ul class="liste zusammengefaltet">
+        {% for b in daten.geblieben %}
+          <li><span class="schwere schwere-{{ b.schwere }}">{{ b.schwere_label }}</span>
+            {{ b.titel }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}<p>Kein Befund ist gleich geblieben.</p>{% endif %}
+  </div>
+{% endblock %}

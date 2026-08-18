@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-18 (AP 1 bis 6 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-18 (AP 1 bis 7, bis auf Filter und Risikoakzeptanz) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -154,19 +154,26 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 - [x] Drei Cronjobs: abarbeiten (jede Minute), planen (stündlich),
       bereinigen (täglich 3:23 Uhr)
 - [x] Neue Läufe hängen sich selbst ans Konto, wenn die Domain nachgewiesen ist
-- [ ] Kontingente je Konto – wartet auf die Entscheidung, wie viele Läufe
-      pro Monat gelten sollen
+- [x] Kontingent: höchstens drei Läufe in 24 Stunden – je Konto, und über das
+      öffentliche Formular je Domain. Wartende Aufträge zählen mit, sonst
+      wäre die Grenze wirkungslos
 
 ### AP 7 – Explorer und Verlauf · 20–40 h
 
 **Der eigentliche Grund, warum jemand wiederkommt.**
 
-- [ ] Baum: Domain → Lauf → Kategorie → Befund
-- [ ] Filter nach Schwere, Kategorie, Status
-- [ ] Vergleich zweier Läufe: neu, behoben, unverändert
-- [ ] Notenverlauf über die Zeit
-- [ ] Bericht als HTML und PDF aus dem gespeicherten Ergebnis erzeugen
-- [ ] Einzelnen Befund als „akzeptiertes Restrisiko" markieren, mit Begründung
+- [x] Baum: Domain → Lauf → Kategorie → Befund, Befunde aufklappbar mit
+      Beleg, Maßnahme, Aufwand und Quelle
+- [x] Vergleich zweier Läufe: neu, behoben, unverändert – verglichen über die
+      Befund-ID, nicht über den Titel
+- [x] Notenverlauf als Grafik, ohne fremde Bibliothek
+- [x] Bericht als HTML und PDF aus dem gespeicherten Ergebnis, nicht aus einer
+      abgelegten Datei
+- [x] Eigene CSP für die Berichtsansicht: Skript- und Stilblöcke werden
+      gehasht, statt `unsafe-inline` freizugeben
+- [ ] Filter nach Schwere und Kategorie in der Befundliste
+- [ ] Einzelnen Befund als „akzeptiertes Restrisiko" markieren – braucht eine
+      eigene Tabelle und wirkt auf die Bewertung, deshalb als Nächstes
 
 ### AP 8 – Recht und Betrieb · 8–16 h
 
@@ -213,15 +220,10 @@ tragen alles Weitere, AP 7 ist ohne AP 1 nicht sinnvoll baubar.
 Prozesse aktiv, `app.websecureaudit.de/gesundheit` meldet Anwendung, Datenbank
 und Ablage in Ordnung. Der Stand ist committet und auf GitHub.
 
-**Der nächste Schritt ist AP 7 – Explorer und Verlauf** (20–40 h). Das ist der
-Grund, warum jemand wiederkommt:
-
-1. Baum: Domain → Lauf → Kategorie → Befund
-2. Filter nach Schwere, Kategorie, Status
-3. Vergleich zweier Läufe: neu, behoben, unverändert
-4. Notenverlauf über die Zeit
-5. Bericht als HTML und PDF aus dem gespeicherten Ergebnis
-6. Einzelnen Befund als akzeptiertes Restrisiko markieren
+**Als Nächstes steht AP 8 – Recht und Betrieb** an. Mit Konten verarbeiten wir
+dauerhaft personenbezogene Daten; ab jetzt gilt für uns die Checkliste, die der
+Report ausgibt. Dazu die zwei Reste aus AP 7: Filter in der Befundliste und die
+Risikoakzeptanz.
 
 Im Konto `len.messerschmidt@gmail.com` ist `websecureaudit.de` per DNS
 nachgewiesen, die drei vorhandenen Läufe hängen daran. Der TXT-Eintrag

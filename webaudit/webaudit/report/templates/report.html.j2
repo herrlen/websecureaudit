@@ -464,9 +464,9 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 <div class="scope-grid">
 {% for i in gate.inferred %}
   <div class="scope-item inferred">
-    <span class="k">{{ i.key }} · {{ (i.confidence * 100)|round|int }} % sicher</span>
-    <div class="v">{{ i.wert }}</div>
-    <div class="why">{{ i.belege|join(" · ") }}</div>
+    <span class="k">{{ i.key }} · {{ ((i.confidence or 0) * 100)|round|int }} % sicher</span>
+    <div class="v">{{ i.wert or "–" }}</div>
+    <div class="why">{{ (i.belege or [])|join(" · ") }}</div>
   </div>
 {% endfor %}
 </div>

@@ -60,7 +60,7 @@ class Gate:
             "conditionals": [f.id for f in self.conditionals],
             "accepted": [f.id for f in self.accepted],
             "open_scope_questions": self.open_scope,
-            "inferred_scope": [i["key"] for i in self.inferred],
+            "inferred_scope": [dict(i) for i in self.inferred],
             "unconfirmed_scope": self.unconfirmed,
             "missing_evidence": [e["key"] for e in self.missing_evidence],
             "manual_reviews": [f.id for f in self.manual_reviews],
@@ -91,7 +91,17 @@ class Gate:
         gate.manual_reviews = befunde("manual_reviews")
         gate.open_scope = list(data.get("open_scope_questions") or [])
         gate.unconfirmed = list(data.get("unconfirmed_scope") or [])
-        gate.inferred = [{"key": k} for k in data.get("inferred_scope") or []]
+        # Aeltere Archive halten hier nur die Schluessel. Fehlende Felder
+        # werden ergaenzt, damit der Report auch aus so einem Archiv rendert.
+        gate.inferred = []
+        for eintrag in data.get("inferred_scope") or []:
+            if isinstance(eintrag, str):
+                eintrag = {"key": eintrag}
+            gate.inferred.append({"key": eintrag.get("key", "?"),
+                                  "wert": eintrag.get("wert", "–"),
+                                  "confidence": eintrag.get("confidence", 0.0),
+                                  "belege": eintrag.get("belege", []),
+                                  **eintrag})
         from .scope import EVIDENCE_ITEMS
         gate.missing_evidence = [
             {"key": k, "titel": EVIDENCE_ITEMS.get(k, {}).get("titel", k)}

@@ -1,0 +1,74 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Berichte{% endblock %}
+{% block menue %}
+  <a href="/">Übersicht</a>
+  <a href="/domains">Domains</a>
+  <a href="/berichte">Berichte</a>
+  <a href="/konto">Konto</a>
+{% endblock %}
+{% block inhalt %}
+  <h1>Berichte</h1>
+  {% if laeufe %}
+    <p class="lead">{{ laeufe|length }} gespeicherte
+      {{ 'Prüfung' if laeufe|length == 1 else 'Prüfungen' }}. Zwei Läufe
+      derselben Domain lassen sich vergleichen.</p>
+
+    {% for domain, gruppe in laeufe|groupby('domain') %}
+      {% set reihe = gruppe|list %}
+      <div class="karte">
+        <h2>{{ domain }}</h2>
+        {% if reihe|length > 1 %}
+          {{ verlauf_grafik(reihe) }}
+        {% endif %}
+        <table class="tabelle">
+          <thead><tr><th>Zeitpunkt</th><th>Punkte</th><th>Note</th>
+            <th>Blocker</th><th>Hoch</th><th></th></tr></thead>
+          <tbody>
+            {% for l in reihe %}
+              <tr>
+                <td>{{ l.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }}</td>
+                <td class="zahl">{{ l.punkte if l.punkte is not none else '–' }}</td>
+                <td>{{ l.note or '–' }}</td>
+                <td class="zahl">{{ l.blocker }}</td>
+                <td class="zahl">{{ l.hoch }}</td>
+                <td>
+                  <a href="/berichte/{{ l.lauf_id }}">Befunde</a>
+                  {% if not loop.last %}
+                    · <a href="/vergleich/{{ reihe[loop.index0 + 1].lauf_id }}/{{ l.lauf_id }}">Vergleich</a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endfor %}
+  {% else %}
+    <div class="karte">
+      <p>Noch keine Berichte. Sobald eine
+        <a href="/domains">nachgewiesene Domain</a> geprüft wurde, erscheinen
+        die Läufe hier – auch die, die über das Formular auf der Website
+        entstanden sind.</p>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% macro verlauf_grafik(reihe) %}
+  {% set punkte = reihe|map(attribute='punkte')|select('!=', None)|list %}
+  {% if punkte|length > 1 %}
+    {% set breite = 600 %}
+    {% set hoehe = 90 %}
+    {% set schritt = breite / (punkte|length - 1) %}
+    <svg viewBox="0 0 {{ breite }} {{ hoehe }}" class="verlauf" role="img"
+         aria-label="Notenverlauf: {{ punkte|reverse|join(', ') }} von 100 Punkten">
+      <polyline fill="none" stroke="#0369a1" stroke-width="2"
+        points="{% for p in punkte|reverse %}{{ (loop.index0 * schritt)|round(1) }},{{ (hoehe - (p / 100 * hoehe))|round(1) }} {% endfor %}" />
+      {% for p in punkte|reverse %}
+        <circle cx="{{ (loop.index0 * schritt)|round(1) }}"
+                cy="{{ (hoehe - (p / 100 * hoehe))|round(1) }}" r="3"
+                fill="#0369a1"><title>{{ p }} von 100</title></circle>
+      {% endfor %}
+    </svg>
+    <p class="klein">Notenverlauf, älteste Prüfung links.</p>
+  {% endif %}
+{% endmacro %}

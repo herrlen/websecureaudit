@@ -548,6 +548,8 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
             auftraege.einreihen(domain, recipient, art="formular")
             return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
                     f"Minuten an {recipient} gesendet.")
+        except auftraege.KontingentErschoepft as exc:
+            raise ValueError(str(exc))
         except Exception:  # noqa: BLE001 - Warteschlange bleibt der Rueckfallweg
             _LOG.exception("Auftrag fuer %s ging nicht in die Datenbank", domain)
 
