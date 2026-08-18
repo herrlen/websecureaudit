@@ -32,6 +32,7 @@ import umgebung  # noqa: E402
 umgebung.laden()
 
 import anmeldung  # noqa: E402
+import auftraege  # noqa: E402
 import domains  # noqa: E402
 import datenbank  # noqa: E402
 import speicher  # noqa: E402
@@ -254,6 +255,38 @@ def domain_pruefen(domain_id: int):
         abort(404)
     return render_template("domain.html", domain=domains.holen(g.konto.id, domain_id),
                            ergebnis=ergebnis)
+
+
+@app.route("/domains/<int:domain_id>/pruefung", methods=["POST"])
+def domain_pruefung_starten(domain_id: int):
+    """Startet eine Prüfung – nur für nachgewiesene Domains."""
+    _anmeldung_noetig()
+    try:
+        domain = domains.holen(g.konto.id, domain_id)
+    except domains.DomainFehler:
+        abort(404)
+    if not domain["nachgewiesen"]:
+        return render_template("domain.html", domain=domain, fehler=(
+            "Für diese Domain fehlt noch der Nachweis. Ohne ihn lassen wir "
+            "keine wiederholten Prüfungen zu.")), 400
+    auftraege.einreihen(domain["name"], g.konto.email, art="portal",
+                        konto_id=g.konto.id)
+    return render_template("domain.html", domain=domain, auftrag_gestellt=True,
+                           offene=auftraege.offene(g.konto.id))
+
+
+@app.route("/domains/<int:domain_id>/intervall", methods=["POST"])
+def domain_intervall(domain_id: int):
+    """Legt fest, ob und wie oft automatisch geprüft wird."""
+    _anmeldung_noetig()
+    wert = request.form.get("intervall", "aus")
+    if wert not in auftraege.INTERVALLE:
+        abort(400)
+    try:
+        domains.intervall_setzen(g.konto.id, domain_id, wert)
+    except domains.DomainFehler:
+        abort(404)
+    return redirect(url_for("domain_zeigen", domain_id=domain_id))
 
 
 @app.route("/domains/<int:domain_id>/entfernen", methods=["POST"])

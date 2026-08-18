@@ -78,9 +78,18 @@ def _in_index(eintrag: dict[str, Any], ordner: Path, result) -> None:
         try:
             zaehlung = eintrag.get("zaehlung") or {}
             with datenbank.sitzung() as sitzung:
+                # Gehoert die Domain einem Konto mit bestaetigtem Nachweis,
+                # haengt der Lauf gleich dort - sonst muesste der Nutzer nach
+                # jedem Lauf erneut den Nachweis pruefen lassen.
+                besitzer = (sitzung.query(datenbank.Domain)
+                            .filter(datenbank.Domain.name == eintrag["domain"],
+                                    datenbank.Domain.nachweis_bestaetigt_am.isnot(None))
+                            .order_by(datenbank.Domain.nachweis_bestaetigt_am)
+                            .first())
                 sitzung.add(datenbank.Lauf(
                     lauf_id=eintrag["id"],
                     domain_name=eintrag["domain"],
+                    konto_id=besitzer.konto_id if besitzer else None,
                     empfaenger=eintrag.get("empfaenger") or None,
                     punkte=eintrag.get("punkte"),
                     note=eintrag.get("note"),

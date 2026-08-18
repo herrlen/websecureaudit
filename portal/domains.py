@@ -88,6 +88,8 @@ def hinzufuegen(konto_id: int, name: str, verfahren: str = "dns") -> dict:
 def _als_dict(domain) -> dict:
     return {
         "id": domain.id,
+        "intervall": domain.intervall,
+        "naechste_pruefung": domain.naechste_pruefung,
         "name": domain.name,
         "verfahren": domain.nachweis_verfahren,
         "wert": domain.nachweis_wert,
@@ -130,6 +132,34 @@ def entfernen(konto_id: int, domain_id: int) -> None:
          .update({datenbank.Lauf.konto_id: None}))
         sitzung.delete(domain)
         sitzung.commit()
+
+
+def intervall_setzen(konto_id: int, domain_id: int, intervall: str) -> None:
+    """Stellt die Wiederholung ein.
+
+    Ohne Nachweis bleibt sie aus: Eine Domain, die uns nicht gehoert,
+    wiederholt zu scannen waere zudringlich.
+    """
+    with datenbank.sitzung() as sitzung:
+        domain = (sitzung.query(datenbank.Domain)
+                  .filter(datenbank.Domain.id == domain_id,
+                          datenbank.Domain.konto_id == konto_id).first())
+        if domain is None:
+            raise DomainFehler("Diese Domain gehört nicht zu Ihrem Konto.")
+        if intervall != "aus" and domain.nachweis_bestaetigt_am is None:
+            raise DomainFehler("Erst der Nachweis, dann die Wiederholung.")
+        domain.intervall = intervall
+        # Beim Einschalten sofort faellig, damit der erste Lauf nicht eine
+        # Woche auf sich warten laesst.
+        domain.naechste_pruefung = None if intervall != "aus" else None
+        sitzung.commit()
+
+
+def _als_dict_erweitert(domain) -> dict:
+    daten = _als_dict(domain)
+    daten["intervall"] = domain.intervall
+    daten["naechste_pruefung"] = domain.naechste_pruefung
+    return daten
 
 
 # --------------------------------------------------------------------------

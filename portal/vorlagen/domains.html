@@ -43,7 +43,8 @@
     <div class="karte">
       <h2>Hinterlegte Domains</h2>
       <table class="tabelle">
-        <thead><tr><th>Domain</th><th>Nachweis</th><th>Verfahren</th><th></th></tr></thead>
+        <thead><tr><th>Domain</th><th>Nachweis</th><th>Verfahren</th>
+          <th>Wiederholung</th><th></th></tr></thead>
         <tbody>
           {% for d in domains %}
             <tr>
@@ -56,6 +57,8 @@
                 {% endif %}
               </td>
               <td>{{ 'DNS' if d.verfahren == 'dns' else 'Datei' }}</td>
+              <td>{{ {'aus': '–', 'woechentlich': 'wöchentlich',
+                      'monatlich': 'monatlich'}[d.intervall] }}</td>
               <td><a href="/domains/{{ d.id }}">Anleitung und Prüfung</a></td>
             </tr>
           {% endfor %}

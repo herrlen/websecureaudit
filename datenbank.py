@@ -112,6 +112,9 @@ class Domain(Basis):
     nachweis_wert: Mapped[str | None] = mapped_column(String(128), nullable=True)
     nachweis_bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    # aus | woechentlich | monatlich
+    intervall: Mapped[str] = mapped_column(String(20), default="aus")
+    naechste_pruefung: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     konto: Mapped["Konto"] = relationship(back_populates="domains")
 
@@ -134,6 +137,12 @@ class Auftrag(Basis):
     konto_id: Mapped[int | None] = mapped_column(
         ForeignKey("konto.id", ondelete="SET NULL"), nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="wartend")
+    # formular | portal | plan – steht im Protokoll und entscheidet, ob bei
+    # unveraendertem Ergebnis ueberhaupt eine Mail rausgeht.
+    art: Mapped[str] = mapped_column(String(20), default="formular")
+    # Wer den Auftrag abgeholt hat. Zwei gleichzeitige Laeufe der Bereinigung
+    # duerfen nicht denselben Auftrag zweimal ausfuehren.
+    bearbeiter: Mapped[str | None] = mapped_column(String(64), nullable=True)
     versuche: Mapped[int] = mapped_column(Integer, default=0)
     fehler: Mapped[str | None] = mapped_column(Text, nullable=True)
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)

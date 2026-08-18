@@ -538,6 +538,19 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
             raise ValueError(f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Prüfungen "
                              f"pro Stunde möglich. Bitte später erneut versuchen.")
 
+    import auftraege
+    import datenbank
+
+    if datenbank.ist_konfiguriert():
+        # Der Auftrag steht in der Datenbank und ueberlebt einen Neustart.
+        # Abgearbeitet wird er vom Cronjob, der jede Minute nachsieht.
+        try:
+            auftraege.einreihen(domain, recipient, art="formular")
+            return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
+                    f"Minuten an {recipient} gesendet.")
+        except Exception:  # noqa: BLE001 - Warteschlange bleibt der Rueckfallweg
+            _LOG.exception("Auftrag fuer %s ging nicht in die Datenbank", domain)
+
     _ensure_worker()
     try:
         _audit_queue.put_nowait((domain, recipient))

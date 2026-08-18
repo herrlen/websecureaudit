@@ -211,3 +211,26 @@ Verkaufsseite. Ein Neustart im falschen Container trifft die falsche Anwendung.
 Wird eine frisch angelegte App nicht gestartet, weil beim Anlegen noch keine
 `start.sh` vorhanden war, hilft ein Setzen des Entrypoints über die API – das
 löst eine Rekonfiguration und damit den Start aus.
+
+## 8) Cronjobs
+
+| Was | Intervall | Skript |
+|---|---|---|
+| Prüfaufträge abarbeiten | `* * * * *` | `cron-auftraege.sh` |
+| Wiederholungen einreihen | `7 * * * *` | `cron-planen.sh` |
+| Abgelaufene Berichte löschen | `23 3 * * *` | `cron-bereinigen.sh` |
+
+Alle drei laufen in der App der Verkaufsseite (`a-pe8dwc`), weil dort `app.py`
+mit der Prüfstrecke liegt.
+
+**Wichtig:** Der Cron-Dienst führt genau **eine Datei** aus, keine Befehlszeile.
+`cd … && python auftraege.py` scheitert mit Exit-Code 127 und der Meldung
+`No such file or directory` – die ganze Zeile wird als Dateiname behandelt.
+Deshalb die drei Startskripte; sie wechseln selbst ins Verzeichnis.
+
+Fehlersuche:
+
+```bash
+ssh -l len.messerschmidt@gmail.com@a-pe8dwc -i ~/.ssh/mittwald_vouchmi \
+  ssh.schmalge.project.host 'ls -t /var/log/cronjobs/*.stderr.log | head -3'
+```

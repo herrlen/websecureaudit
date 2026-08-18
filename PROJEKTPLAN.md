@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-18 (AP 1 bis 5 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-18 (AP 1 bis 6 erledigt) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -140,10 +140,22 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 
 ### AP 6 – Aufträge, Wiederholung, Cron · 10–18 h
 
-- [ ] Auftragstabelle statt Warteschlange im Speicher
-- [ ] Worker zieht Aufträge; überlebt einen Neustart
-- [ ] Kontingente je Konto (Läufe pro Monat, gleichzeitige Läufe)
-- [ ] Wiederkehrende Prüfung per Cronjob, Benachrichtigung nur bei Änderung
+- [x] Auftragstabelle statt Warteschlange im Speicher; das Formular reiht
+      dort ein, die Warteschlange bleibt nur Rückfallweg ohne Datenbank
+- [x] Ein Auftrag wird beansprucht, bevor er läuft – zwei gleichzeitige
+      Cron-Läufe führen ihn nicht zweimal aus
+- [x] Hängengebliebene Aufträge werden nach 20 Minuten wieder aufgenommen,
+      höchstens drei Versuche
+- [x] Doppelte Aufträge derselben Domain werden zusammengefasst
+- [x] Prüfung aus dem Portal starten – nur für nachgewiesene Domains
+- [x] Wiederholung je Domain: aus, wöchentlich, monatlich
+- [x] Bei geplanten Läufen geht nur dann eine Mail raus, wenn sich etwas
+      geändert hat
+- [x] Drei Cronjobs: abarbeiten (jede Minute), planen (stündlich),
+      bereinigen (täglich 3:23 Uhr)
+- [x] Neue Läufe hängen sich selbst ans Konto, wenn die Domain nachgewiesen ist
+- [ ] Kontingente je Konto – wartet auf die Entscheidung, wie viele Läufe
+      pro Monat gelten sollen
 
 ### AP 7 – Explorer und Verlauf · 20–40 h
 
@@ -201,13 +213,15 @@ tragen alles Weitere, AP 7 ist ohne AP 1 nicht sinnvoll baubar.
 Prozesse aktiv, `app.websecureaudit.de/gesundheit` meldet Anwendung, Datenbank
 und Ablage in Ordnung. Der Stand ist committet und auf GitHub.
 
-**Der nächste Schritt ist AP 6 – Aufträge, Wiederholung, Cron** (10–18 h):
+**Der nächste Schritt ist AP 7 – Explorer und Verlauf** (20–40 h). Das ist der
+Grund, warum jemand wiederkommt:
 
-1. Auftragstabelle statt Warteschlange im Arbeitsspeicher
-2. Worker, der einen Neustart übersteht
-3. Prüfung aus dem Portal starten – nur für nachgewiesene Domains
-4. Wiederkehrende Prüfung per Cronjob, Benachrichtigung nur bei Änderung
-5. Die Bereinigung nach 24 Monaten als Cronjob einplanen
+1. Baum: Domain → Lauf → Kategorie → Befund
+2. Filter nach Schwere, Kategorie, Status
+3. Vergleich zweier Läufe: neu, behoben, unverändert
+4. Notenverlauf über die Zeit
+5. Bericht als HTML und PDF aus dem gespeicherten Ergebnis
+6. Einzelnen Befund als akzeptiertes Restrisiko markieren
 
 Im Konto `len.messerschmidt@gmail.com` ist `websecureaudit.de` per DNS
 nachgewiesen, die drei vorhandenen Läufe hängen daran. Der TXT-Eintrag
@@ -235,6 +249,7 @@ Nichts davon blockiert AP 5, aber es sammelt sich an:
 | Ergebnisdateien | `/home/p-apz27n/files/daten/scans/<domain>/` |
 | Datenbank | `mysql_dz7l7u`, Zugangsdaten in beiden `.env` |
 | Deploy und Neustart | siehe [mittwald-deploy.md](mittwald-deploy.md), Abschnitte 2 und 7 |
+| Cronjobs | jede Minute abarbeiten, stündlich planen, täglich 3:23 Uhr bereinigen |
 
 Beide Anwendungen starten **nicht** von selbst neu, wenn Dateien sich ändern –
 das gilt für jede Änderung, auch für die `.env`.

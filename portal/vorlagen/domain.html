@@ -16,6 +16,17 @@
     {% endif %}
   </p>
 
+  {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
+
+  {% if auftrag_gestellt %}
+    <div class="karte ok-karte">
+      <h2>Prüfung eingereiht</h2>
+      <p>Der Auftrag steht in der Warteschlange und wird in den nächsten
+        Minuten abgearbeitet. Den Bericht bekommen Sie per E-Mail, und er
+        erscheint danach in Ihrer Übersicht.</p>
+    </div>
+  {% endif %}
+
   {% if ergebnis %}
     {% if ergebnis.bestaetigt %}
       <div class="karte ok-karte">
@@ -75,6 +86,39 @@
       <button type="submit">Jetzt prüfen</button>
     </form>
   </div>
+
+  {% if domain.nachgewiesen %}
+    <div class="karte">
+      <h2>Prüfen</h2>
+      <p>Eine Prüfung dauert unter einer Minute. Den Bericht bekommen Sie per
+        E-Mail als PDF.</p>
+      <form method="post" action="/domains/{{ domain.id }}/pruefung" class="reihe">
+        <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <button type="submit">Jetzt prüfen</button>
+      </form>
+
+      <h3>Automatisch wiederholen</h3>
+      <p class="klein">Bei geplanten Prüfungen schicken wir nur dann eine
+        E-Mail, wenn sich etwas geändert hat – sonst liest sie nach dem
+        dritten Mal niemand mehr.</p>
+      <form method="post" action="/domains/{{ domain.id }}/intervall" class="reihe">
+        <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <select name="intervall" aria-label="Wiederholung">
+          <option value="aus" {{ 'selected' if domain.intervall == 'aus' }}>
+            keine Wiederholung</option>
+          <option value="woechentlich" {{ 'selected' if domain.intervall == 'woechentlich' }}>
+            wöchentlich</option>
+          <option value="monatlich" {{ 'selected' if domain.intervall == 'monatlich' }}>
+            monatlich</option>
+        </select>
+        <button type="submit" class="zweitrangig">Übernehmen</button>
+      </form>
+      {% if domain.intervall != 'aus' and domain.naechste_pruefung %}
+        <p class="klein">Nächste Prüfung nicht vor
+          {{ domain.naechste_pruefung.strftime('%d.%m.%Y') }}.</p>
+      {% endif %}
+    </div>
+  {% endif %}
 
   <div class="karte gefahr">
     <h2>Domain entfernen</h2>
