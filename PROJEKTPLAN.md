@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-18 (AP 1 bis 7, bis auf Filter und Risikoakzeptanz) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-19 (AP 1 bis 7, bis auf Filter und Risikoakzeptanz) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -20,7 +20,7 @@ für die Planung, kein Festpreis.
 | Beispiel-Report unter `/beispiel-report`, aus der Vorlage erzeugt | live |
 | Sicherheits-Header, CSRF, SSRF-Schutz, Rate-Limit | live |
 | robots.txt, sitemap.xml, llms.txt, security.txt, Favicon | live |
-| Portal auf app.websecureaudit.de mit Anmeldung | live |
+| Portal auf app.websecureaudit.de mit Registrierung und Passwort-Anmeldung | steht, noch nicht ausgerollt |
 
 Selbstmessung zuletzt: **89/100, Note B** – offen sind die Nachweisdokumente
 und die Scope-Angaben, beides keine Codearbeit.
@@ -40,8 +40,13 @@ kennen.
    Layout ein – genau daran ist der Beispiel-Report zweimal auseinandergelaufen.
 2. **Der Stundensatz wird mitgespeichert.** Sonst ändern sich alte
    Kostenindikationen, sobald die Sätze angepasst werden.
-3. **Anmeldung ohne Passwort**, per Einmal-Link an eine Adresse der Domain.
-   Kein Passwort-Hashing, kein Zurücksetzen-Flow, nichts zu verlieren.
+3. ~~**Anmeldung ohne Passwort**, per Einmal-Link.~~ **Umgekehrt am
+   2026-08-19** auf Registrierung und Anmeldung mit **E-Mail und Passwort**.
+   Die Adresse bleibt der eindeutige Schlüssel, der Benutzername ist nur
+   Anzeigename. Der Einmal-Link ist damit nicht weg, sondern trägt jetzt zwei
+   andere Zwecke: die Bestätigung der Adresse und das Zurücksetzen des
+   Passworts. Was dazukam und vorher bewusst vermieden war: PBKDF2-Hashing,
+   ein Zurücksetzen-Flow und eine Sperre nach Fehlversuchen.
 4. **Domain-Nachweis ist Pflicht**, bevor eine Domain wiederholt geprüft werden
    darf. E-Mail an die Domain reicht für einen Einmal-Bericht, nicht für ein
    Dauerrecht.
@@ -54,8 +59,8 @@ kennen.
 
 | Tabelle | Inhalt |
 |---|---|
-| `konto` | E-Mail, Status, angelegt am, letzte Anmeldung |
-| `anmeldelink` | Token-Hash, Ablauf, verbraucht am |
+| `konto` | E-Mail, Benutzername, Passwort-Hash, bestätigt am, Fehlversuche, Status, angelegt am, letzte Anmeldung |
+| `anmeldelink` | Token-Hash, Zweck (Bestätigung/Passwort), Ablauf, verbraucht am |
 | `sitzung` | Token-Hash, Konto, Ablauf, letzter Zugriff |
 | `domain` | Konto, Domainname, Nachweisverfahren, Nachweisstatus, geprüft am |
 | `auftrag` | Domain, Status (wartend/läuft/fertig/fehlgeschlagen), Zeitpunkte |
@@ -111,17 +116,34 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 
 ### AP 4 – Konten und Anmeldung · 12–20 h
 
-- [x] Registrierung und Anmeldung über Einmal-Link, 30 Minuten gültig,
-      genau einmal einlösbar
-- [x] Nur der Hash von Anmelde- und Sitzungstoken wird gespeichert
-- [x] Höchstens drei Links pro Stunde und Adresse
+- [x] ~~Anmeldung über Einmal-Link~~ – am 2026-08-19 auf Passwort umgestellt
+- [x] Registrierung mit Benutzername, E-Mail, Domain und Passwort; die Domain
+      landet gleich als erste im Konto, mit Nachweisstatus „offen"
+- [x] Bestätigung der Adresse per Einmal-Link, 24 Stunden gültig, genau einmal
+- [x] Anmeldung mit E-Mail und Passwort; „Passwort vergessen" mit Link,
+      60 Minuten gültig, danach fallen alle offenen Sitzungen weg
+- [x] Passwort ändern im Konto, das bisherige muss stimmen
+- [x] Passwort als PBKDF2-Hash (600 000 Runden), nie im Klartext, nicht im
+      Datenexport – es ist kein Datum über die Person, sondern ein Zugangsmittel
+- [x] Mindestens 10 Zeichen, Länge statt erzwungener Zeichenklassen; abgewiesen
+      werden die üblichen Verdächtigen und alles, was den Namen enthält
+- [x] Keine Auskunft darüber, wer ein Konto hat: Registrierung auf eine
+      vergebene Adresse, „Passwort vergessen" ins Leere und ein falsches
+      Passwort antworten alle gleich. Wer schon ein Konto hat, erfährt es
+      im eigenen Postfach, nicht auf der Seite
+- [x] Sperre von 15 Minuten nach fünf Fehlversuchen
+- [x] Nur der Hash von Link- und Sitzungstoken wird gespeichert
+- [x] Höchstens drei Mails pro Stunde und Adresse
+- [x] Menü zeigt angemeldet und abgemeldet das Passende – einmal im
+      Grundgerüst statt achtmal in den Vorlagen
+- [x] 54 Tests: Ablauf der Anmeldung und die Routen über den HTTP-Weg
 - [x] Sitzung als Cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig
       hinterlegt, 30 Tage gültig
 - [x] Abmelden – einzeln und auf allen Geräten
 - [x] Sitzungsübersicht im Konto
 - [x] Konto löschen samt Domains und Anmeldungen (Art. 17 DSGVO)
 - [x] Datenexport als JSON (Art. 20 DSGVO)
-- [ ] Läufe einem Konto zuordnen – braucht den Domain-Nachweis aus AP 5
+- [x] Läufe einem Konto zuordnen – über den Domain-Nachweis aus AP 5
 
 ### AP 5 – Domains und Nachweis · 6–12 h
 
@@ -217,15 +239,27 @@ tragen alles Weitere, AP 7 ist ohne AP 1 nicht sinnvoll baubar.
 
 ---
 
-## Stand am 2026-08-17 und wie es weitergeht
+## Stand am 2026-08-19 und wie es weitergeht
 
-**Alles läuft.** Verkaufsseite, Beispiel-Report, Portal mit Anmeldung, beide
-Prozesse aktiv, `app.websecureaudit.de/gesundheit` meldet Anwendung, Datenbank
-und Ablage in Ordnung. Der Stand ist committet und auf GitHub.
+**Alles läuft.** Verkaufsseite, Beispiel-Report, Portal, beide Prozesse aktiv,
+`app.websecureaudit.de/gesundheit` meldet Anwendung, Datenbank und Ablage in
+Ordnung.
+
+**Neu und noch nicht ausgerollt:** Registrierung und Anmeldung mit Passwort
+statt Einmal-Link (siehe AP 4). Vor dem nächsten Start des Portals muss die
+Migration `a1b2c3d4e5f6` laufen, sonst sucht der frische Prozess Spalten, die
+es noch nicht gibt.
+
+**Für das Bestandskonto `len.messerschmidt@gmail.com`:** Es hat kein Passwort
+und kann sich nach dem Ausrollen zunächst nicht anmelden. Der Weg hinein führt
+einmalig über „Passwort vergessen" auf `/passwort-vergessen`. Die Migration
+setzt `bestaetigt_am` auf das Anlagedatum – die Adresse gilt als bestätigt, sie
+war es über den alten Einmal-Link ja bereits.
 
 **Als Nächstes steht AP 8 – Recht und Betrieb** an. Mit Konten verarbeiten wir
 dauerhaft personenbezogene Daten; ab jetzt gilt für uns die Checkliste, die der
-Report ausgibt. Dazu die zwei Reste aus AP 7: Filter in der Befundliste und die
+Report ausgibt. Die Datenschutzerklärung braucht jetzt zusätzlich einen Satz
+zum Passwort. Dazu die zwei Reste aus AP 7: Filter in der Befundliste und die
 Risikoakzeptanz.
 
 Im Konto `len.messerschmidt@gmail.com` ist `websecureaudit.de` per DNS
@@ -255,6 +289,7 @@ Nichts davon blockiert AP 5, aber es sammelt sich an:
 | Datenbank | `mysql_dz7l7u`, Zugangsdaten in beiden `.env` |
 | Deploy und Neustart | siehe [mittwald-deploy.md](mittwald-deploy.md), Abschnitte 2 und 7 |
 | Cronjobs | jede Minute abarbeiten, stündlich planen, täglich 3:23 Uhr bereinigen |
+| Portal-Tests | `tests/` – brauchen Python ≥ 3.10, weil die Modelle `str \| None` schreiben |
 
 Beide Anwendungen starten **nicht** von selbst neu, wenn Dateien sich ändern –
 das gilt für jede Änderung, auch für die `.env`.

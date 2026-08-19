@@ -57,10 +57,31 @@ def _jetzt() -> datetime:
 
 
 class Konto(Basis):
+    """Ein Kundenkonto.
+
+    Die Anmeldung laeuft ueber E-Mail und Passwort. Die Adresse ist der
+    eindeutige Schluessel, der Benutzername nur Anzeigename – sonst muesste
+    sich der Nutzer zwei Kennungen merken und wir zwei auf Eindeutigkeit
+    pruefen.
+
+    `passwort_hash` darf leer sein: Konten aus der Zeit der Einmal-Links
+    haben keins. Sie kommen ueber „Passwort vergessen“ an eins, und der Weg
+    dorthin geht wieder ueber ihr Postfach – also ueber genau den Nachweis,
+    mit dem sie sich frueher angemeldet haben.
+
+    `gesperrt` ist die Sperre von Hand, `gesperrt_bis` die vom System nach
+    zu vielen Fehlversuchen. Zwei Felder, weil eine abgelaufene Zeitsperre
+    das Konto wieder freigeben soll, eine Sperre von Hand aber nicht.
+    """
     __tablename__ = "konto"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
+    benutzername: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    passwort_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    fehlversuche: Mapped[int] = mapped_column(Integer, default=0)
+    gesperrt_bis: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
     letzte_anmeldung: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     gesperrt: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -70,16 +91,28 @@ class Konto(Basis):
 
 
 class Anmeldelink(Basis):
-    """Einmal-Link für die Anmeldung.
+    """Einmal-Link per Mail – zur Bestaetigung oder fuers neue Passwort.
 
-    Gespeichert wird nur der Hash des Tokens: Wer die Tabelle liest, kann sich
-    damit nicht anmelden.
+    Gespeichert wird nur der Hash des Tokens: Wer die Tabelle liest, kann
+    damit nichts anfangen.
+
+    `zweck` trennt die beiden Faelle. Ohne die Trennung koennte ein
+    Bestaetigungslink ein Passwort setzen – zwei verschiedene Rechte am
+    selben Token, und das faellt frueher oder spaeter jemandem auf.
     """
     __tablename__ = "anmeldelink"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     konto_id: Mapped[int] = mapped_column(ForeignKey("konto.id", ondelete="CASCADE"))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # bestaetigung | passwort
+    zweck: Mapped[str] = mapped_column(String(20), default="bestaetigung")
+    # Das Passwort, das genau dieser Link setzen soll – bei der Bestaetigung
+    # das aus dem Registrierungsformular. Es gehoert an den Link und nicht
+    # ans Konto: Sonst koennte eine zweite Registrierung auf dieselbe, noch
+    # unbestaetigte Adresse das Passwort unterschieben, das der Inhaber mit
+    # seinem eigenen Link dann festschreibt.
+    passwort_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
     gueltig_bis: Mapped[datetime] = mapped_column(DateTime)
     verbraucht_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

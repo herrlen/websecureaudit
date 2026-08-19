@@ -1,11 +1,5 @@
 {% extends "grundgeruest.html" %}
 {% block titel %}{{ kopf.domain }}{% endblock %}
-{% block menue %}
-  <a href="/">Übersicht</a>
-  <a href="/domains">Domains</a>
-  <a href="/berichte">Berichte</a>
-  <a href="/konto">Konto</a>
-{% endblock %}
 {% block inhalt %}
   <h1>{{ kopf.domain }}</h1>
   <p class="lead">Geprüft am {{ kopf.zeitpunkt.strftime('%d.%m.%Y um %H:%M') }} Uhr

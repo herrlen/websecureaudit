@@ -2,21 +2,27 @@
 {% block titel %}Anmelden{% endblock %}
 {% block inhalt %}
   <h1>Anmelden</h1>
-  {% if gesendet %}
-    <div class="karte ok-karte">
-      <h2>Link ist unterwegs</h2>
-      <p>Wenn zu dieser Adresse ein Konto gehört oder angelegt werden konnte,
-        liegt der Anmeldelink jetzt im Postfach. Er gilt 30 Minuten und genau
-        einmal.</p>
-      <p class="klein">Nichts angekommen? Sehen Sie im Spam-Ordner nach –
-        Absender ist <code>info@websecureaudit.de</code>.</p>
+  {% if bestaetigung_gesendet %}
+    <div class="karte ok-karte schmal">
+      <h2>Bestätigung ist unterwegs</h2>
+      <p>Wenn zu dieser Adresse ein noch unbestätigtes Konto gehört, liegt der
+        Link jetzt im Postfach. Er gilt 24 Stunden und genau einmal.</p>
+      <p class="klein"><a href="/anmelden">Zurück zur Anmeldung</a></p>
     </div>
   {% else %}
-    <p class="lead">Ohne Passwort: Sie geben Ihre E-Mail-Adresse ein und bekommen
-      einen Link, mit dem Sie sich anmelden. Es gibt kein Passwort, das verloren
-      gehen kann.</p>
-    {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
-    <div class="karte">
+    {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
+    {% if unbestaetigt %}
+      <div class="karte schmal">
+        <p>Ihr Passwort stimmt – es fehlt nur noch die Bestätigung Ihrer
+          Adresse.</p>
+        <form method="post" action="/bestaetigung">
+          <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+          <input type="hidden" name="email" value="{{ email or '' }}">
+          <button type="submit">Bestätigungsmail noch einmal schicken</button>
+        </form>
+      </div>
+    {% endif %}
+    <div class="karte schmal">
       <form method="post" action="/anmelden">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
         <div class="formular">
@@ -25,12 +31,18 @@
             <input id="email" name="email" type="email" required
                    autocomplete="email" value="{{ email or '' }}">
           </div>
-          <button type="submit">Anmeldelink schicken</button>
+          <div>
+            <label for="passwort">Passwort</label>
+            <input id="passwort" name="passwort" type="password" required
+                   autocomplete="current-password">
+          </div>
+          <button type="submit">Anmelden</button>
         </div>
       </form>
-      <p class="klein">Mit der Anmeldung stimmen Sie der Verarbeitung nach der
-        <a href="{{ seite_url }}/datenschutz">Datenschutzerklärung</a> zu.
-        Gespeichert werden Ihre Adresse, Ihre Domains und Ihre Berichte.</p>
     </div>
+    <p class="nebenweg schmal">
+      <a href="/passwort-vergessen">Passwort vergessen</a>
+      <a href="/registrieren">Neues Konto anlegen</a>
+    </p>
   {% endif %}
 {% endblock %}

@@ -60,6 +60,16 @@ def namen_pruefen(name: str) -> str:
     return name
 
 
+def neuer_nachweiswert() -> str:
+    """Das Geheimnis, das im TXT-Eintrag oder in der Datei stehen muss.
+
+    An einer Stelle, weil die Registrierung die erste Domain selbst anlegt
+    – ohne den Umweg ueber `hinzufuegen`, das eine eigene Sitzung oeffnet
+    und das noch nicht festgeschriebene Konto nicht saehe.
+    """
+    return f"websecureaudit-nachweis={secrets.token_hex(16)}"
+
+
 def hinzufuegen(konto_id: int, name: str, verfahren: str = "dns") -> dict:
     if verfahren not in VERFAHREN:
         raise DomainFehler("Unbekanntes Nachweisverfahren.")
@@ -79,7 +89,7 @@ def hinzufuegen(konto_id: int, name: str, verfahren: str = "dns") -> dict:
             konto_id=konto_id, name=name, nachweis_verfahren=verfahren,
             # Der Wert ist das Geheimnis des Nachweises; er wird nicht neu
             # erzeugt, damit ein einmal gesetzter Eintrag gültig bleibt.
-            nachweis_wert=f"websecureaudit-nachweis={secrets.token_hex(16)}")
+            nachweis_wert=neuer_nachweiswert())
         sitzung.add(domain)
         sitzung.commit()
         return _als_dict(domain)

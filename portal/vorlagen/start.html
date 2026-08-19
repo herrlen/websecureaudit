@@ -2,8 +2,19 @@
 {% block titel %}Übersicht{% endblock %}
 {% block inhalt %}
   <h1>Portal</h1>
-  <p class="lead">Hier entstehen Konten, wiederholte Prüfungen und der Verlauf
-    Ihrer Berichte. Die Anmeldung folgt im nächsten Schritt.</p>
+  <p class="lead">Hier prüfen Sie Ihre Website wiederholt, sehen den Verlauf
+    und vergleichen zwei Läufe miteinander.</p>
+
+  <div class="karte schmal">
+    <h2>Anmelden oder Konto anlegen</h2>
+    <p>Für ein Konto brauchen Sie Benutzername, E-Mail-Adresse, die zu prüfende
+      Domain und ein Passwort. Die Adresse bestätigen Sie über einen Link, den
+      wir Ihnen schicken.</p>
+    <p class="reihe">
+      <a class="btn" href="/anmelden">Anmelden</a>
+      <a class="btn" href="/registrieren">Konto anlegen</a>
+    </p>
+  </div>
 
   <div class="karte">
     <h2>Was hier gerade läuft</h2>
@@ -12,16 +23,16 @@
       <dt>Datenbank</dt>
       <dd class="{{ 'ok' if datenbank_bereit else 'offen' }}">
         {{ 'verbunden' if datenbank_bereit else 'nicht konfiguriert' }}</dd>
-      <dt>Anmeldung</dt><dd class="offen">in Arbeit (AP 4)</dd>
-      <dt>Explorer und Verlauf</dt><dd class="offen">geplant (AP 7)</dd>
+      <dt>Anmeldung</dt><dd class="ok">läuft</dd>
+      <dt>Explorer und Verlauf</dt><dd class="ok">läuft</dd>
     </dl>
   </div>
 
   <div class="karte">
-    <h2>Bis dahin</h2>
-    <p>Eine Prüfung starten Sie weiterhin über das
-      <a href="{{ seite_url }}/#anfrage">Formular auf der Website</a>.
-      Jeder Lauf wird bereits gespeichert – sobald die Anmeldung steht, finden
-      Sie hier auch die zurückliegenden Berichte.</p>
+    <h2>Ohne Konto</h2>
+    <p>Eine einzelne Prüfung starten Sie auch ohne Konto über das
+      <a href="{{ seite_url }}/#anfrage">Formular auf der Website</a>. Mit
+      einem Konto kommen wiederholte Läufe, der Verlauf und der Vergleich
+      zweier Läufe dazu.</p>
   </div>
 {% endblock %}

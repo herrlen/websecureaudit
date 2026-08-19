@@ -65,7 +65,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 /* Formulare, Tabellen und Hinweise */
 .formular { display:grid; gap:14px; }
 label { display:block; font-weight:700; color:var(--ink); margin-bottom:6px; }
-input[type=email], input[type=text] { width:100%; border:1px solid var(--line-strong);
+input[type=email], input[type=text], input[type=password] { width:100%; border:1px solid var(--line-strong);
   background:var(--plane); color:var(--ink); border-radius:11px; padding:13px 15px;
   font-size:1rem; font-family:inherit; }
 button { border:none; border-radius:11px; background:var(--link); color:#fff;
@@ -167,3 +167,12 @@ select { width:100%; border:1px solid var(--line-strong); background:var(--plane
   .explorer-nav { position:static; max-height:none; }
   .nav-klapp[open] > summary { margin-bottom:2px; }
 }
+
+/* Anmeldung und Registrierung */
+.topform { margin:0; }
+.topform button { padding:7px 14px; font-size:0.9rem; }
+.schmal { max-width:34rem; }
+.nebenweg { margin-top:14px; display:flex; gap:14px; flex-wrap:wrap;
+  font-size:0.9rem; }
+.hinweis { background:var(--surface-2); border:1px solid var(--line);
+  border-radius:11px; padding:11px 14px; font-size:0.9rem; margin:0 0 14px; }

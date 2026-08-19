@@ -203,6 +203,75 @@ def start():
                            laeufe=laeufe)
 
 
+def _sitzung_setzen(sitzungstoken: str, ziel: str):
+    """Setzt das Sitzungs-Cookie und leitet weiter.
+
+    An einer Stelle, weil die Merkmale des Cookies zusammengehoeren: Ein
+    vergessenes `secure` an einem von vier Orten faellt niemandem auf.
+    """
+    antwort = make_response(redirect(ziel))
+    antwort.set_cookie(
+        SITZUNGS_COOKIE, sitzungstoken,
+        max_age=anmeldung.SITZUNG_GUELTIG_TAGE * 86400,
+        httponly=True, secure=True, samesite="Lax", path="/")
+    return antwort
+
+
+@app.route("/registrieren")
+def registrieren_formular():
+    if getattr(g, "konto", None) is not None:
+        return redirect(url_for("start"))
+    return render_template("registrieren.html")
+
+
+@app.route("/registrieren", methods=["POST"])
+def registrieren_absenden():
+    werte = {feld: request.form.get(feld, "")
+             for feld in ("benutzername", "email", "domain")}
+    passwort = request.form.get("passwort", "")
+    if passwort != request.form.get("passwort2", ""):
+        return render_template("registrieren.html",
+                               fehler="Die beiden Passwörter stimmen nicht überein.",
+                               **werte), 400
+    if request.form.get("einverstanden") != "ja":
+        return render_template("registrieren.html", fehler=(
+            "Bitte bestätigen Sie, dass Sie die Datenschutzerklärung gelesen "
+            "haben."), **werte), 400
+    try:
+        anmeldung.registrieren(werte["email"], werte["benutzername"],
+                               werte["domain"], passwort, PORTAL_URL)
+    except (anmeldung.AnmeldeFehler, domains.DomainFehler) as fehler:
+        return render_template("registrieren.html", fehler=str(fehler), **werte), 400
+    except Exception:  # noqa: BLE001
+        _LOG.exception("Registrierung fehlgeschlagen")
+        return render_template("registrieren.html", fehler=(
+            "Das hat gerade nicht geklappt. Bitte versuchen Sie es in ein paar "
+            "Minuten erneut."), **werte), 500
+    return render_template("registrieren.html", gesendet=True,
+                           email=werte["email"])
+
+
+@app.route("/bestaetigen/<token>")
+def bestaetigen(token: str):
+    try:
+        sitzungstoken = anmeldung.bestaetigen(token)
+    except anmeldung.AnmeldeFehler as fehler:
+        return render_template("anmelden.html", fehler=str(fehler)), 400
+    return _sitzung_setzen(sitzungstoken, url_for("domain_liste"))
+
+
+@app.route("/bestaetigung", methods=["POST"])
+def bestaetigung_erneut():
+    email = request.form.get("email", "")
+    try:
+        anmeldung.bestaetigung_erneut(email, PORTAL_URL)
+    except anmeldung.AnmeldeFehler as fehler:
+        return render_template("anmelden.html", fehler=str(fehler), email=email), 400
+    except Exception:  # noqa: BLE001
+        _LOG.exception("Bestaetigungsmail konnte nicht verschickt werden")
+    return render_template("anmelden.html", bestaetigung_gesendet=True)
+
+
 @app.route("/anmelden")
 def anmelden_formular():
     if getattr(g, "konto", None) is not None:
@@ -212,30 +281,75 @@ def anmelden_formular():
 
 @app.route("/anmelden", methods=["POST"])
 def anmelden_absenden():
+    email = request.form.get("email", "")
     try:
-        anmeldung.link_anfordern(request.form.get("email", ""), PORTAL_URL)
-    except anmeldung.AnmeldeFehler as fehler:
+        sitzungstoken = anmeldung.anmelden(email, request.form.get("passwort", ""))
+    except anmeldung.NichtBestaetigt as fehler:
         return render_template("anmelden.html", fehler=str(fehler),
-                               email=request.form.get("email", "")), 400
-    except Exception:  # noqa: BLE001
-        _LOG.exception("Anmeldelink konnte nicht verschickt werden")
-        return render_template("anmelden.html", fehler=(
-            "Der Link konnte gerade nicht verschickt werden. Bitte versuchen "
-            "Sie es in ein paar Minuten erneut.")), 500
-    return render_template("anmelden.html", gesendet=True)
-
-
-@app.route("/anmelden/<token>")
-def anmelden_einloesen(token: str):
-    try:
-        sitzungstoken = anmeldung.anmelden(token)
+                               email=email, unbestaetigt=True), 403
     except anmeldung.AnmeldeFehler as fehler:
-        return render_template("anmelden.html", fehler=str(fehler)), 400
-    antwort = make_response(redirect(url_for("start")))
-    antwort.set_cookie(
-        SITZUNGS_COOKIE, sitzungstoken, max_age=anmeldung.SITZUNG_GUELTIG_TAGE * 86400,
-        httponly=True, secure=True, samesite="Lax", path="/")
-    return antwort
+        return render_template("anmelden.html", fehler=str(fehler), email=email), 401
+    except Exception:  # noqa: BLE001
+        _LOG.exception("Anmeldung fehlgeschlagen")
+        return render_template("anmelden.html", fehler=(
+            "Die Anmeldung hat gerade nicht geklappt. Bitte versuchen Sie es "
+            "in ein paar Minuten erneut.")), 500
+    return _sitzung_setzen(sitzungstoken, url_for("start"))
+
+
+@app.route("/passwort-vergessen")
+def passwort_vergessen_formular():
+    return render_template("passwort-vergessen.html")
+
+
+@app.route("/passwort-vergessen", methods=["POST"])
+def passwort_vergessen_absenden():
+    email = request.form.get("email", "")
+    try:
+        anmeldung.passwort_vergessen(email, PORTAL_URL)
+    except anmeldung.AnmeldeFehler as fehler:
+        return render_template("passwort-vergessen.html", fehler=str(fehler),
+                               email=email), 400
+    except Exception:  # noqa: BLE001
+        # Auch hier keine Auskunft: Der Fehler steht im Protokoll, nicht auf
+        # der Seite. Sonst waere die Fehlermeldung selbst die Antwort auf die
+        # Frage, ob es das Konto gibt.
+        _LOG.exception("Passwortmail konnte nicht verschickt werden")
+    return render_template("passwort-vergessen.html", gesendet=True)
+
+
+@app.route("/passwort-neu/<token>")
+def passwort_neu_formular(token: str):
+    return render_template("passwort-neu.html", token=token)
+
+
+@app.route("/passwort-neu/<token>", methods=["POST"])
+def passwort_neu_absenden(token: str):
+    passwort = request.form.get("passwort", "")
+    if passwort != request.form.get("passwort2", ""):
+        return render_template("passwort-neu.html", token=token,
+                               fehler="Die beiden Passwörter stimmen nicht "
+                                      "überein."), 400
+    try:
+        sitzungstoken = anmeldung.passwort_setzen(token, passwort)
+    except anmeldung.AnmeldeFehler as fehler:
+        return render_template("passwort-neu.html", token=token,
+                               fehler=str(fehler)), 400
+    return _sitzung_setzen(sitzungstoken, url_for("start"))
+
+
+@app.route("/konto/passwort", methods=["POST"])
+def passwort_aendern():
+    _anmeldung_noetig()
+    neu = request.form.get("neu", "")
+    if neu != request.form.get("neu2", ""):
+        return _konto_seite(passwort_fehler="Die beiden Passwörter stimmen "
+                                            "nicht überein."), 400
+    try:
+        anmeldung.passwort_aendern(g.konto.id, request.form.get("alt", ""), neu)
+    except anmeldung.AnmeldeFehler as fehler:
+        return _konto_seite(passwort_fehler=str(fehler)), 400
+    return _konto_seite(passwort_ok=True)
 
 
 @app.route("/abmelden", methods=["POST"])
@@ -414,10 +528,17 @@ def bericht_vergleich(alt_id: str, neu_id: str):
                            alt=alt, neu=neu)
 
 
+def _konto_seite(**zusatz):
+    """Die Kontoseite. Eigene Funktion, weil der Passwortwechsel sie mit
+    seiner eigenen Meldung noch einmal ausgibt."""
+    return render_template("konto.html", sitzungen=anmeldung.sitzungen(g.konto.id),
+                           **zusatz)
+
+
 @app.route("/konto")
 def konto():
     _anmeldung_noetig()
-    return render_template("konto.html", sitzungen=anmeldung.sitzungen(g.konto.id))
+    return _konto_seite()
 
 
 @app.route("/konto/export")

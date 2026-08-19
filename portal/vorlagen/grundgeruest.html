@@ -14,9 +14,28 @@
     <div class="topbar-inner">
       <a class="brand" href="/">websecureaudit<span> · Portal</span></a>
       <nav class="topnav" aria-label="Portalmenü">
-        {% block menue %}{% endblock %}
+        {# Einmal hier statt in jeder Vorlage: Ein Menuepunkt, der auf einer
+           Seite fehlt, ist sonst nicht zu bemerken. #}
+        {% block menue %}
+          {% if konto %}
+            <a href="/">Übersicht</a>
+            <a href="/domains">Domains</a>
+            <a href="/berichte">Berichte</a>
+            <a href="/konto">Konto</a>
+          {% else %}
+            <a href="/anmelden">Anmelden</a>
+            <a href="/registrieren">Registrieren</a>
+          {% endif %}
+        {% endblock %}
       </nav>
-      <a class="btn small" href="{{ seite_url }}">Zur Website</a>
+      {% if konto %}
+        <form method="post" action="/abmelden" class="topform">
+          <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+          <button type="submit" class="btn small zweitrangig">Abmelden</button>
+        </form>
+      {% else %}
+        <a class="btn small" href="{{ seite_url }}">Zur Website</a>
+      {% endif %}
     </div>
   </div>
   <main class="wrap" id="inhalt">

@@ -1,0 +1,37 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Passwort vergessen{% endblock %}
+{% block inhalt %}
+  <h1>Passwort vergessen</h1>
+  {% if gesendet %}
+    <div class="karte ok-karte schmal">
+      <h2>Wenn es das Konto gibt, ist die Mail unterwegs</h2>
+      <p>Wir schreiben nicht, ob zu dieser Adresse ein Konto besteht – sonst
+        wäre dieses Formular eine Auskunft für jeden, der eine Adresse
+        eintippt.</p>
+      <p class="klein">Der Link gilt 60 Minuten und genau einmal. Sobald Sie
+        das neue Passwort gesetzt haben, werden alle offenen Anmeldungen
+        beendet.</p>
+      <p class="klein"><a href="/anmelden">Zurück zur Anmeldung</a></p>
+    </div>
+  {% else %}
+    <p class="lead">Geben Sie Ihre E-Mail-Adresse ein. Sie bekommen einen Link,
+      mit dem Sie ein neues Passwort setzen.</p>
+    {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
+    <div class="karte schmal">
+      <form method="post" action="/passwort-vergessen">
+        <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <div class="formular">
+          <div>
+            <label for="email">E-Mail-Adresse</label>
+            <input id="email" name="email" type="email" required
+                   autocomplete="email" value="{{ email or '' }}">
+          </div>
+          <button type="submit">Link schicken</button>
+        </div>
+      </form>
+    </div>
+    <p class="nebenweg schmal">
+      <a href="/anmelden">Zurück zur Anmeldung</a>
+    </p>
+  {% endif %}
+{% endblock %}

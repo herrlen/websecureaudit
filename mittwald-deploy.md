@@ -194,8 +194,15 @@ SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
 ZIEL=ssh.schmalge.project.host:/home/p-apz27n/html/websecureaudit-jgns3
 
 rsync -a --exclude __pycache__ -e "$SSH_P" portal/ "$ZIEL/"
-rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py "$ZIEL/"
+rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py post.py auftraege.py "$ZIEL/"
 ```
+
+Die gemeinsamen Module am Ende gehören dazu: `post.py` verschickt die
+Bestätigungs- und Passwortmails, `auftraege.py` reiht die Prüfungen ein. Ohne
+sie startet das Portal nicht.
+
+Nach einer Modelländerung erst die Migration fahren, dann neu starten – sonst
+sucht der frische Prozess Spalten, die es noch nicht gibt.
 
 Neustart des Portals – gunicorn beenden, der Supervisor startet neu:
 
