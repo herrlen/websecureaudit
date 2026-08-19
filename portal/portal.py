@@ -60,6 +60,18 @@ app.config.update(
 # --------------------------------------------------------------------------
 # CSRF: HMAC über ein Zeitfenster, damit es ohne Zustand auskommt.
 # --------------------------------------------------------------------------
+# Ohne feste Geheimnisse in der Umgebung wuerfelt sich jeder gunicorn-Arbeiter
+# beim Start eigene aus. Ein Formular, das Arbeiter A ausgeliefert hat, passt
+# dann nicht zu Arbeiter B, und rund jede zweite Absendung scheitert mit „Das
+# Formular ist abgelaufen“. Am 2026-08-19 genau so passiert – der Fehler ist
+# still, deshalb sagt der Dienst es jetzt selbst.
+GEHEIMNISSE_FEHLEN = [name for name in ("PORTAL_SECRET", "CSRF_SECRET")
+                      if not os.getenv(name)]
+if GEHEIMNISSE_FEHLEN:
+    _LOG.warning("%s fehlen in der Umgebung. Mit mehreren Arbeitern scheitert "
+                 "damit ein Teil aller Formulare am CSRF-Token.",
+                 " und ".join(GEHEIMNISSE_FEHLEN))
+
 _CSRF_SECRET = (os.getenv("CSRF_SECRET", "").encode("utf-8")
                 or app.config["SECRET_KEY"].encode("utf-8"))
 CSRF_FELD = "_token"
@@ -582,6 +594,8 @@ def gesundheit():
         zustand["datenbank"] = f"fehler: {exc.__class__.__name__}"
     zustand["ablage"] = ("ok" if speicher.DATEN_VERZEICHNIS.is_dir()
                          else "fehlt")
+    zustand["geheimnisse"] = ("ok" if not GEHEIMNISSE_FEHLEN
+                              else "fehlen: " + ", ".join(GEHEIMNISSE_FEHLEN))
     fehler = [k for k, v in zustand.items() if v != "ok"]
     return zustand, (200 if not fehler else 503)
 

@@ -197,6 +197,17 @@ rsync -a --exclude __pycache__ -e "$SSH_P" portal/ "$ZIEL/"
 rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py post.py auftraege.py "$ZIEL/"
 ```
 
+**`PORTAL_SECRET` und `CSRF_SECRET` müssen in der `.env` des Portals stehen.**
+Das Portal läuft unter gunicorn mit zwei Arbeitern, und jeder liest die `.env`
+für sich. Fehlen die beiden, würfelt sich jeder Arbeiter beim Start eigene
+Geheimnisse aus – dann passt ein Formular, das Arbeiter A ausgeliefert hat,
+nicht zu Arbeiter B, und rund jede zweite Absendung scheitert mit „Das Formular
+ist abgelaufen". Gesetzt am 2026-08-19, nachdem genau das passiert war:
+
+```bash
+python -c 'import secrets; print(secrets.token_hex(32))'   # je einmal für beide
+```
+
 Die gemeinsamen Module am Ende gehören dazu: `post.py` verschickt die
 Bestätigungs- und Passwortmails, `auftraege.py` reiht die Prüfungen ein. Ohne
 sie startet das Portal nicht.

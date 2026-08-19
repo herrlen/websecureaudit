@@ -203,3 +203,25 @@ def test_kopfzeilen_stehen(klient):
     assert "unsafe-inline" not in kopf["Content-Security-Policy"]
     assert kopf["X-Frame-Options"] == "DENY"
     assert "noindex" in kopf["X-Robots-Tag"]
+
+
+def test_gesundheit_meldet_die_geheimnisse(klient):
+    """Der stille Fehler vom 2026-08-19 soll sichtbar sein.
+
+    Fehlen `PORTAL_SECRET` und `CSRF_SECRET`, hat jeder gunicorn-Arbeiter
+    eigene, und ein Teil aller Formulare scheitert am CSRF-Token – ohne
+    dass irgendwo etwas rot wird.
+    """
+    # Nur dieses eine Feld: Ablage und Datenbank zeigen im Test erwartbar
+    # „fehlt“, weil es beide hier nicht als echte Ressource gibt.
+    assert klient.get("/gesundheit").get_json()["geheimnisse"] == "ok"
+
+
+def test_gesundheit_schlaegt_an_wenn_sie_fehlen(monkeypatch):
+    import portal
+    monkeypatch.setattr(portal, "GEHEIMNISSE_FEHLEN", ["CSRF_SECRET"])
+    with portal.app.test_client() as c:
+        c.environ_base["wsgi.url_scheme"] = "https"
+        antwort = c.get("/gesundheit")
+    assert antwort.status_code == 503
+    assert "CSRF_SECRET" in antwort.get_json()["geheimnisse"]
