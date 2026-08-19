@@ -76,7 +76,13 @@
       <div class="score-row">
         <span class="label">{{ group.label }}</span>
         <span class="num">{{ group.score }}</span>
-        <span class="track"><i style="width:{{ [group.score, 2]|max }}%; background:{{ score_color(group.score) }}"></i></span>
+        <span class="track">
+          <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="track-bg" width="100" height="6" rx="3"></rect>
+            <rect class="track-fill stufe-{{ score_stufe(group.score) }}"
+                  width="{{ [group.score, 2]|max }}" height="6" rx="3"></rect>
+          </svg>
+        </span>
       </div>
     {% endfor %}
     </div>
@@ -85,7 +91,7 @@
 
 <div class="chips">
   {% for key, label, farbe in severity_legend %}
-  <span class="chip"><span class="dot" style="background:{{ farbe }}"></span>
+  <span class="chip"><span class="dot dot-{{ key }}"></span>
     <b>{{ summary.counts[key] }}</b> {{ label }}</span>
   {% endfor %}
 </div>
@@ -161,7 +167,7 @@ war, entscheidet ein Mensch.
 
 {% if gate %}
 <section id="freigabe">
-  <div class="verdict" style="--vc: {{ verdict_color }}; --vbg: {{ verdict_bg }}">
+  <div class="verdict verdict-{{ gate.verdict|lower }}">
     <div class="verdict-head">
       <div class="verdict-mark">{{ verdict_mark }}</div>
       <div>
@@ -175,7 +181,7 @@ war, entscheidet ein Mensch.
     </ul>
     <div class="tiles">
       <div class="tile"><div class="k">Blocker</div>
-        <div class="v" style="color:{{ 'var(--critical)' if gate.blockers else 'inherit' }}">{{ gate.blockers|length }}</div></div>
+        <div class="v{{ ' v-kritisch' if gate.blockers }}">{{ gate.blockers|length }}</div></div>
       <div class="tile"><div class="k">Hoch, offen</div><div class="v">{{ gate.high|length }}</div></div>
       <div class="tile"><div class="k">Offene Fragen</div><div class="v">{{ gate.open_scope|length }}</div></div>
       <div class="tile"><div class="k">Fehlende Nachweise</div><div class="v">{{ gate.missing_evidence|length }}</div></div>
@@ -361,7 +367,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 <div class="total">
   <div class="sub">Gesamtinvestition (Indikation)</div>
   <div class="big">{{ money(plan.cost.total_min) }} – {{ money(plan.cost.total_max) }} {{ plan.currency }}</div>
-  <table style="margin-top:16px">
+  <table class="abstand-oben">
     <tbody>
       <tr><td>Umsetzung ({{ plan.hours.min|round|int }}–{{ plan.hours.max|round|int }} h)</td>
           <td class="num">{{ money(plan.cost.base_min) }} – {{ money(plan.cost.base_max) }}</td></tr>
@@ -372,10 +378,10 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
       <tr><td><b>Summe</b></td>
           <td class="num"><b>{{ money(plan.cost.total_min) }} – {{ money(plan.cost.total_max) }}</b></td></tr>
       <tr><td>abzüglich Automatisierungseffekt (Abschnitt 8)</td>
-          <td class="num" style="color:var(--good-text)">− bis {{ money(plan.automation.savings_max) }}</td></tr>
+          <td class="num num-gut">− bis {{ money(plan.automation.savings_max) }}</td></tr>
     </tbody>
   </table>
-  <p class="sub" style="margin:14px 0 0">
+  <p class="sub abstand-oben-klein">
     Stundensätze: Backend {{ plan.rates.dev_backend|round|int }} · Frontend
     {{ plan.rates.dev_frontend|round|int }} · DevOps {{ plan.rates.devops|round|int }} ·
     SEO {{ plan.rates.seo|round|int }} · PM {{ plan.rates.pm|round|int }} {{ plan.currency }}/h.
@@ -389,7 +395,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 automatisierbare Befund ist ein fertiger Arbeitsauftrag mit Verifikationsschritt
 und – wo nötig – menschlichem Freigabe-Gate.</p>
 
-<div class="tiles" style="margin:18px 0 24px">
+<div class="tiles abstand-rundum">
   <div class="tile"><div class="k">Arbeitsaufträge</div><div class="v">{{ claude.task_count }}</div></div>
   <div class="tile"><div class="k">mit Freigabe-Gate</div><div class="v">{{ claude.gated }}</div></div>
   <div class="tile"><div class="k">manuell</div><div class="v">{{ claude.manual|length }}</div></div>

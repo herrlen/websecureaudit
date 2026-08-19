@@ -54,6 +54,22 @@ def _money(value: float) -> str:
     return f"{value:,.0f}".replace(",", ".")
 
 
+STUFEN = [(85, "sehr-gut"), (70, "gut"), (50, "mittel"), (30, "schwach")]
+
+
+def _score_stufe(score: int) -> str:
+    """Name der Farbstufe – die Vorlage setzt daraus eine Klasse.
+
+    Farbwerte gehoeren ins Stylesheet, nicht in ein style-Attribut: Sonst
+    braucht die Seite 'unsafe-inline' in der CSP, nur um vier Balken
+    einzufaerben.
+    """
+    for schwelle, name in STUFEN:
+        if score >= schwelle:
+            return name
+    return "kritisch"
+
+
 def _score_color(score: int) -> str:
     if score >= 85:
         return "#0ca30c"
@@ -135,6 +151,7 @@ def _environment() -> Environment:
                       autoescape=True, trim_blocks=True, lstrip_blocks=True)
     env.globals["money"] = _money
     env.globals["score_color"] = _score_color
+    env.globals["score_stufe"] = _score_stufe
     env.filters["md"] = _md
     return env
 

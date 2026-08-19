@@ -187,24 +187,26 @@ def _script_hash(js: str) -> str:
         hashlib.sha256(js.encode("utf-8")).digest()).decode("ascii") + "'"
 
 
-@functools.lru_cache(maxsize=1)
-def _csp() -> str:
-    """Content-Security-Policy mit Hashes statt 'unsafe-inline' für Skripte.
+def _bloecke(seite: str, art: str) -> list[str]:
+    return [_script_hash(t) for t in
+            re.findall(rf"<{art}[^>]*>(.*?)</{art}>", seite, re.S)]
 
-    Die beiden Inline-Skripte dieser Seite sind bekannt: der Umschalter der
-    Seiten und der des ausgelieferten Beispiel-Reports. Für Stile bleibt
-    'unsafe-inline' nötig, weil im Report style-Attribute an einzelnen
-    Elementen hängen und Hashes dafür nicht greifen.
+
+@functools.lru_cache(maxsize=8)
+def _csp_fuer(seite: str) -> str:
+    """Content-Security-Policy zu genau dieser Seite.
+
+    Skript- und Stilblöcke werden gehasht, statt 'unsafe-inline' zu
+    erlauben. Das geht erst, seit weder die Seiten noch der Report ein
+    einziges style-Attribut mehr tragen – ein Hash in style-src hebt
+    'unsafe-inline' auf, beides zusammen ergibt keinen Sinn.
     """
-    hashes = [_script_hash(THEME_JS)]
-    report = _beispiel_report_html()
-    if report:
-        for treffer in re.findall(r"<script[^>]*>(.*?)</script>", report, re.S):
-            hashes.append(_script_hash(treffer))
+    skripte = _bloecke(seite, "script")
+    stile = _bloecke(seite, "style")
     return "; ".join([
         "default-src 'self'",
-        "script-src 'self' " + " ".join(hashes),
-        "style-src 'self' 'unsafe-inline'",
+        ("script-src 'self' " + " ".join(skripte)).strip(),
+        ("style-src 'self' " + " ".join(stile)).strip(),
         "img-src 'self' data:",
         "font-src 'self'",
         "connect-src 'self'",
@@ -216,9 +218,9 @@ def _csp() -> str:
     ])
 
 
-def _security_headers() -> dict[str, str]:
+def _security_headers(seite: str = "") -> dict[str, str]:
     return {
-        "Content-Security-Policy": _csp(),
+        "Content-Security-Policy": _csp_fuer(seite),
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
         "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -305,7 +307,9 @@ class WebSecureAuditApp:
                 self.send_response(response.status_code)
                 self.send_header("Content-Type", response.content_type)
                 self.send_header("Content-Length", str(len(response.data)))
-                for name, wert in _security_headers().items():
+                inhalt = (response.data.decode("utf-8", "replace")
+                          if response.content_type.startswith("text/html") else "")
+                for name, wert in _security_headers(inhalt).items():
                     self.send_header(name, wert)
                 for name, wert in response.headers.items():
                     self.send_header(name, wert)
@@ -806,6 +810,9 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                    text-decoration:none; border-radius:11px; padding:11px 17px; font-weight:700; }}
         .paypal:hover {{ background:#f0b429; color:#0b0b0b; }}
         .hint {{ color:var(--ink-3); font-size:0.86rem; line-height:1.55; }}
+        .ohne-abstand {{ margin-top:0; }}
+        .abstand-oben {{ margin-top:10px; }}
+        .field-hint.inline {{ display:inline; }}
 
         .section {{ margin-top:76px; }}
         .section > h2 {{ font-size:clamp(1.6rem, 3vw, 2.2rem); margin:0 0 10px; }}
@@ -888,7 +895,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             </div>
           </div>
           <div class="card" id="anfrage">
-            <h2 style="margin-top:0;">Audit anfragen</h2>
+            <h2 class="ohne-abstand">Audit anfragen</h2>
             <form method="post" action="/">
               {_csrf_feld()}
               <div class="form-grid">
@@ -1049,7 +1056,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                 <li>CRM- und Portalsysteme mit Weboberfläche</li>
                 <li>Eigene Webanwendungen, unabhängig von der Technik</li>
               </ul>
-              <p class="hint" style="margin-top:10px;">Der Zugang passt sich dem System an:
+              <p class="hint abstand-oben">Der Zugang passt sich dem System an:
                 Konto mit Leserechten, API-Token, Basic-Auth oder Session-Cookie. Leserechte
                 genügen – es wird nichts geändert, nichts installiert, nichts gelöscht.</p>
             </div>
@@ -1397,6 +1404,9 @@ def _doc_page(title: str, body: str, aktiv: str = "",
           color:var(--cta-ink); font-size:1rem; font-weight:700; padding:14px 20px; cursor:pointer; }}
         button[type=submit]:hover {{ background:var(--link-hover); }}
         .field-hint {{ margin:6px 0 0; color:var(--ink-3); font-size:0.86rem; line-height:1.5; }}
+        .field-hint.inline {{ display:inline; margin:0; }}
+        .ohne-abstand {{ margin-top:0; }}
+        .abstand-oben {{ margin-top:10px; }}
         .consent {{ display:flex; gap:10px; align-items:flex-start; }}
         .consent input {{ width:20px; height:20px; flex:none; margin-top:2px; }}
         .consent label {{ font-weight:400; color:var(--ink-2); font-size:0.92rem; margin:0; }}
@@ -1839,8 +1849,7 @@ def _system_audit_html(form: dict[str, str] | None = None,
                 <input id="sa-name" name="name" type="text" value="{wert("name")}" required>
               </div>
               <div>
-                <label for="sa-firma">Firma <span class="field-hint"
-                  style="display:inline;">(optional)</span></label>
+                <label for="sa-firma">Firma <span class="field-hint inline">(optional)</span></label>
                 <input id="sa-firma" name="firma" type="text" value="{wert("firma")}">
               </div>
               <div>

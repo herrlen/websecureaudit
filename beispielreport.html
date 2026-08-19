@@ -410,6 +410,37 @@ footer p { max-width: 90ch; }
   .gauge .num { font-size: 36px; }
 }
 
+
+/* ------------------------------------------------- Farben ohne Attribut */
+/* Die Balken der Bereichswertung sind ein SVG: Die Breite steht als
+   Geometrie-Attribut, die Farbe kommt von hier. Damit braucht der Report
+   kein 'unsafe-inline' in der CSP, nur um vier Balken einzufaerben. */
+.track svg { display: block; width: 100%; height: 7px; }
+.track-bg { fill: var(--surface-2); }
+.stufe-sehr-gut { fill: var(--good); }
+.stufe-gut      { fill: #7cb342; }
+.stufe-mittel   { fill: var(--warning); }
+.stufe-schwach  { fill: var(--serious); }
+.stufe-kritisch { fill: var(--critical); }
+
+.dot-blocker, .dot-critical { background: var(--critical); }
+.dot-high        { background: var(--serious); }
+.dot-medium      { background: var(--warning); }
+.dot-low         { background: var(--info); }
+.dot-conditional { background: var(--open); }
+.dot-info        { background: var(--ink-3); }
+.dot-ok          { background: var(--good); }
+
+.verdict-pass            { --vc: var(--good);     --vbg: var(--good-bg); }
+.verdict-review_required { --vc: var(--warning);  --vbg: var(--warning-bg); }
+.verdict-blocked         { --vc: var(--critical); --vbg: var(--critical-bg); }
+
+.v-kritisch { color: var(--critical); }
+.num-gut { color: var(--good-text); }
+.abstand-oben { margin-top: 16px; }
+.abstand-oben-klein { margin: 14px 0 0; }
+.abstand-rundum { margin: 18px 0 24px; }
+
 </style>
 </head>
 <body>
@@ -442,10 +473,10 @@ footer p { max-width: 90ch; }
   <h1>Mustershop</h1>
   <div class="meta-row">
     <span><b>http://127.0.0.1:8099/</b></span>
-    <span>2026-08-16, 22:00 Uhr</span>
+    <span>2026-08-19, 19:49 Uhr</span>
     <span>4 Seiten · 81 Requests</span>
     <span>Rechtsstand 2026-08-16</span>
-    <span>websecureaudit 1.7.0</span>
+    <span>websecureaudit 1.10.0</span>
   </div>
 </header>
 
@@ -498,46 +529,76 @@ E. Verteilung der Befunde nach Schwere: 15 Blocker, 3 Kritisch, 34 Hoch, 29 Mitt
       <div class="score-row">
         <span class="label">Sicherheit</span>
         <span class="num">20</span>
-        <span class="track"><i style="width:20%; background:#d03b3b"></i></span>
+        <span class="track">
+          <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="track-bg" width="100" height="6" rx="3"></rect>
+            <rect class="track-fill stufe-kritisch"
+                  width="20" height="6" rx="3"></rect>
+          </svg>
+        </span>
       </div>
       <div class="score-row">
         <span class="label">Recht &amp; Datenschutz</span>
         <span class="num">39</span>
-        <span class="track"><i style="width:39%; background:#ec835a"></i></span>
+        <span class="track">
+          <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="track-bg" width="100" height="6" rx="3"></rect>
+            <rect class="track-fill stufe-schwach"
+                  width="39" height="6" rx="3"></rect>
+          </svg>
+        </span>
       </div>
       <div class="score-row">
         <span class="label">KI</span>
         <span class="num">0</span>
-        <span class="track"><i style="width:2%; background:#d03b3b"></i></span>
+        <span class="track">
+          <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="track-bg" width="100" height="6" rx="3"></rect>
+            <rect class="track-fill stufe-kritisch"
+                  width="2" height="6" rx="3"></rect>
+          </svg>
+        </span>
       </div>
       <div class="score-row">
         <span class="label">Aktualität</span>
         <span class="num">0</span>
-        <span class="track"><i style="width:2%; background:#d03b3b"></i></span>
+        <span class="track">
+          <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="track-bg" width="100" height="6" rx="3"></rect>
+            <rect class="track-fill stufe-kritisch"
+                  width="2" height="6" rx="3"></rect>
+          </svg>
+        </span>
       </div>
       <div class="score-row">
         <span class="label">Sichtbarkeit &amp; Qualität</span>
         <span class="num">48</span>
-        <span class="track"><i style="width:48%; background:#ec835a"></i></span>
+        <span class="track">
+          <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+            <rect class="track-bg" width="100" height="6" rx="3"></rect>
+            <rect class="track-fill stufe-schwach"
+                  width="48" height="6" rx="3"></rect>
+          </svg>
+        </span>
       </div>
     </div>
   </div>
 </div>
 
 <div class="chips">
-  <span class="chip"><span class="dot" style="background:#d03b3b"></span>
+  <span class="chip"><span class="dot dot-blocker"></span>
     <b>15</b> Blocker</span>
-  <span class="chip"><span class="dot" style="background:#d03b3b"></span>
+  <span class="chip"><span class="dot dot-critical"></span>
     <b>3</b> Kritisch</span>
-  <span class="chip"><span class="dot" style="background:#ec835a"></span>
+  <span class="chip"><span class="dot dot-high"></span>
     <b>34</b> Hoch</span>
-  <span class="chip"><span class="dot" style="background:#fab219"></span>
+  <span class="chip"><span class="dot dot-medium"></span>
     <b>29</b> Mittel</span>
-  <span class="chip"><span class="dot" style="background:#2a78d6"></span>
+  <span class="chip"><span class="dot dot-low"></span>
     <b>19</b> Niedrig</span>
-  <span class="chip"><span class="dot" style="background:#4a3aa7"></span>
+  <span class="chip"><span class="dot dot-conditional"></span>
     <b>4</b> Klärung nötig</span>
-  <span class="chip"><span class="dot" style="background:#0ca30c"></span>
+  <span class="chip"><span class="dot dot-ok"></span>
     <b>1</b> Bestanden</span>
 </div>
 
@@ -555,7 +616,7 @@ war, entscheidet ein Mensch.
 
 
 <section id="freigabe">
-  <div class="verdict" style="--vc: #d03b3b; --vbg: #fbeceb">
+  <div class="verdict verdict-blocked">
     <div class="verdict-head">
       <div class="verdict-mark">⛔</div>
       <div>
@@ -568,7 +629,7 @@ war, entscheidet ein Mensch.
 <li>15 Blocker offen: Seite wird nicht über HTTPS ausgeliefert, Passwortübertragung über HTTP, .env-Datei öffentlich erreichbar, Einwilligungspflichtige Dienste laden vor der Einwilligung, Einwilligungspflichtige Dienste ohne Einwilligungsabfrage …</li>    </ul>
     <div class="tiles">
       <div class="tile"><div class="k">Blocker</div>
-        <div class="v" style="color:var(--critical)">15</div></div>
+        <div class="v v-kritisch">15</div></div>
       <div class="tile"><div class="k">Hoch, offen</div><div class="v">26</div></div>
       <div class="tile"><div class="k">Offene Fragen</div><div class="v">14</div></div>
       <div class="tile"><div class="k">Fehlende Nachweise</div><div class="v">15</div></div>
@@ -1483,7 +1544,7 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
       <div class="fbody">
         <p>Plugin-Schwachstellen sind der mit Abstand häufigste Kompromittierungsweg bei WordPress-Installationen.</p>
         <h4>Belege</h4>
-<div class="evidence">contact-form-7: 5.4.1 → 6.1.6</div><div class="evidence">woocommerce: 6.1.0 → 11.0.1</div>        <h4>Empfehlung</h4>
+<div class="evidence">contact-form-7: 5.4.1 → 6.1.7</div><div class="evidence">woocommerce: 6.1.0 → 11.0.1</div>        <h4>Empfehlung</h4>
         <p>Updates gebündelt auf Staging einspielen, testen, dann produktiv. Danach automatische Updates für unkritische Plugins aktivieren.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
@@ -2120,12 +2181,12 @@ Disallow: /
       <summary>
         <span class="sev sev-ok"><span class="glyph">✓</span>Bestanden</span>
 
-        <span class="ftitle">Serverantwortzeit: 16 ms</span>
+        <span class="ftitle">Serverantwortzeit: 3 ms</span>
       </summary>
       <div class="fbody">
         <p>Serverantwortzeit im guten Bereich.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: 16 ms, 2 KB HTML</div>        <div class="tagrow">
+<div class="evidence">http://127.0.0.1:8099/: 3 ms, 2 KB HTML</div>        <div class="tagrow">
 <span class="tag">Core-Web-Vitals</span>        </div>
         <p class="metaline">
           <span>Aufwand 0–0 h</span>
@@ -4051,7 +4112,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 <div class="total">
   <div class="sub">Gesamtinvestition (Indikation)</div>
   <div class="big">39.039 – 177.089 EUR</div>
-  <table style="margin-top:16px">
+  <table class="abstand-oben">
     <tbody>
       <tr><td>Umsetzung (280–1227 h)</td>
           <td class="num">30.310 – 133.905</td></tr>
@@ -4062,10 +4123,10 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
       <tr><td><b>Summe</b></td>
           <td class="num"><b>39.039 – 177.089</b></td></tr>
       <tr><td>abzüglich Automatisierungseffekt (Abschnitt 8)</td>
-          <td class="num" style="color:var(--good-text)">− bis 72.066</td></tr>
+          <td class="num num-gut">− bis 72.066</td></tr>
     </tbody>
   </table>
-  <p class="sub" style="margin:14px 0 0">
+  <p class="sub abstand-oben-klein">
     Stundensätze: Backend 110 · Frontend
     100 · DevOps 125 ·
     SEO 95 · PM 115 EUR/h.
@@ -4079,7 +4140,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 automatisierbare Befund ist ein fertiger Arbeitsauftrag mit Verifikationsschritt
 und – wo nötig – menschlichem Freigabe-Gate.</p>
 
-<div class="tiles" style="margin:18px 0 24px">
+<div class="tiles abstand-rundum">
   <div class="tile"><div class="k">Arbeitsaufträge</div><div class="v">100</div></div>
   <div class="tile"><div class="k">mit Freigabe-Gate</div><div class="v">54</div></div>
   <div class="tile"><div class="k">manuell</div><div class="v">4</div></div>
@@ -4941,7 +5002,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
 <div class="pillrow"><span class="pill">AGB / Nutzungsbedingungen nicht verlinkt</span><span class="pill">Widerrufsbelehrung nicht verlinkt</span><span class="pill">NIS2-/BSIG-Einstufung nicht geklärt</span><span class="pill">BFSG-Anwendbarkeit nicht geklärt</span></div>
 
 <div class="callout note">
-Die erzeugten Dateien liegen unter <span class="mono">/tmp/tmpwuqegyuj/claude-fixes</span>:
+Die erzeugten Dateien liegen unter <span class="mono">/tmp/tmpk_nv249_/claude-fixes</span>:
 PROJEKTPLAN.md, CLAUDE.md, tasks.json, prompts/, .mcp.json, run.sh.
 Erster Lauf immer mit <span class="mono">DRY_RUN=1 ./run.sh</span>.
 </div>
@@ -5065,7 +5126,7 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 </section>
 
 <footer>
-  <p><b>websecureaudit 1.7.0</b> · Bericht erstellt 2026-08-16 22:00:29</p>
+  <p><b>websecureaudit 1.10.0</b> · Bericht erstellt 2026-08-19 19:49:31</p>
   <p>Alle technischen Prüfungen erfolgten passiv (lesende HTTP-Requests, ein
   TLS-Handshake). Es wurden keine Schwachstellen ausgenutzt und keine
   Zugangsdaten geraten.</p>

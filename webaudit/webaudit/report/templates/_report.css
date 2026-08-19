@@ -319,3 +319,34 @@ footer p { max-width: 90ch; }
   .gauge { width: 148px; height: 148px; }
   .gauge .num { font-size: 36px; }
 }
+
+
+/* ------------------------------------------------- Farben ohne Attribut */
+/* Die Balken der Bereichswertung sind ein SVG: Die Breite steht als
+   Geometrie-Attribut, die Farbe kommt von hier. Damit braucht der Report
+   kein 'unsafe-inline' in der CSP, nur um vier Balken einzufaerben. */
+.track svg { display: block; width: 100%; height: 7px; }
+.track-bg { fill: var(--surface-2); }
+.stufe-sehr-gut { fill: var(--good); }
+.stufe-gut      { fill: #7cb342; }
+.stufe-mittel   { fill: var(--warning); }
+.stufe-schwach  { fill: var(--serious); }
+.stufe-kritisch { fill: var(--critical); }
+
+.dot-blocker, .dot-critical { background: var(--critical); }
+.dot-high        { background: var(--serious); }
+.dot-medium      { background: var(--warning); }
+.dot-low         { background: var(--info); }
+.dot-conditional { background: var(--open); }
+.dot-info        { background: var(--ink-3); }
+.dot-ok          { background: var(--good); }
+
+.verdict-pass            { --vc: var(--good);     --vbg: var(--good-bg); }
+.verdict-review_required { --vc: var(--warning);  --vbg: var(--warning-bg); }
+.verdict-blocked         { --vc: var(--critical); --vbg: var(--critical-bg); }
+
+.v-kritisch { color: var(--critical); }
+.num-gut { color: var(--good-text); }
+.abstand-oben { margin-top: 16px; }
+.abstand-oben-klein { margin: 14px 0 0; }
+.abstand-rundum { margin: 18px 0 24px; }
