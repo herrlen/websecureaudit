@@ -136,6 +136,10 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 - [x] Höchstens drei Mails pro Stunde und Adresse
 - [x] Menü zeigt angemeldet und abgemeldet das Passende – einmal im
       Grundgerüst statt achtmal in den Vorlagen
+- [x] Die Verkaufsseite verweist aufs Portal: „Anmelden" als Knopf in der
+      Kopfleiste, „Portal" im Fuß. Vorher führte von websecureaudit.de kein
+      einziger Verweis dorthin – wer sich anmelden wollte, musste die
+      Adresse der Subdomain kennen
 - [x] 54 Tests: Ablauf der Anmeldung und die Routen über den HTTP-Weg
 - [x] Sitzung als Cookie: `HttpOnly`, `Secure`, `SameSite=Lax`, serverseitig
       hinterlegt, 30 Tage gültig

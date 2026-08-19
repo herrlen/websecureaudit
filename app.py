@@ -1094,7 +1094,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <p>Alle Zahlen auf dieser Seite stammen aus dem
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a>. Aufwände und Kosten sind
             Spannen zur Budgetplanung, kein Angebot.</p>
-          <p><a href="/system-audit">System Audit</a> · <a href="/hilfe">Hilfe</a> ·
+          <p><a href="{PORTAL_URL}">Portal</a> ·
+            <a href="/system-audit">System Audit</a> · <a href="/hilfe">Hilfe</a> ·
             <a href="/kontakt">Kontakt</a> ·
             <a href="/datenschutz">Datenschutz</a> · <a href="/impressum">Impressum</a> ·
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a></p>
@@ -1154,6 +1155,7 @@ def _topbar(aktiv: str = "") -> str:
         <div class="topbar-inner">
           <a class="brand" href="/">websecureaudit</a>
           <nav class="topnav" aria-label="Hauptmenü">{punkte}</nav>
+          <a class="btn small" href="{PORTAL_URL}">Anmelden</a>
           <a class="btn primary small" href="/system-audit">System Audit</a>
           <button class="theme-toggle" id="theme-toggle" type="button"
                   aria-pressed="false">Dunkel</button>
@@ -1163,6 +1165,11 @@ def _topbar(aktiv: str = "") -> str:
 
 
 SITE_URL = "https://websecureaudit.de"
+
+# Das Portal ist eine eigene App auf einer eigenen Subdomain. Von der
+# Verkaufsseite fuehrte bis zum 2026-08-19 kein einziger Verweis dorthin –
+# wer sich anmelden wollte, musste die Adresse kennen.
+PORTAL_URL = os.getenv("PORTAL_URL", "https://app.websecureaudit.de")
 
 # Als SVG, damit ein einziges Bild von 16 px bis zum Kachelsymbol reicht.
 # Bewusst grob: Ein Schild mit Haken bleibt auch bei 16 px lesbar.
