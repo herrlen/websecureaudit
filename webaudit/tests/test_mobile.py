@@ -95,6 +95,36 @@ def test_schmale_feste_breite_ist_kein_befund():
     assert "mobile.feste_breite" not in ids(mobile.run(_Ctx(seite(VIEWPORT, koerper))))
 
 
+@pytest.mark.parametrize("stil", [
+    "max-width: 1180px",
+    "max-width:1180px;margin:0 auto",
+    "MAX-WIDTH: 980px",
+])
+def test_max_width_ist_die_loesung_und_kein_mangel(stil):
+    """Am 2026-08-20 an der eigenen Seite aufgefallen: Sechs Meldungen für
+    genau das Muster, das der Befund selbst empfiehlt."""
+    koerper = f'<div style="{stil}">richtig gemacht</div>'
+    assert "mobile.feste_breite" not in ids(mobile.run(_Ctx(seite(VIEWPORT, koerper))))
+
+
+def test_max_width_im_stylesheet_ebenso():
+    kopf = VIEWPORT + "<style>.wrap { max-width: 1180px; margin: 0 auto }</style>"
+    assert "mobile.feste_breite" not in ids(mobile.run(_Ctx(seite(kopf))))
+
+
+def test_min_width_zaehlt_weiterhin():
+    """min-width über der Gerätebreite erzwingt waagerechtes Scrollen."""
+    koerper = '<div style="min-width: 900px">zu breit</div>'
+    assert nach_id(mobile.run(_Ctx(seite(VIEWPORT, koerper))), "mobile.feste_breite")
+
+
+def test_bilder_mit_massangabe_sind_kein_mobiler_mangel():
+    """width/height am Bild ist genau das, was perf.img.dimensions verlangt –
+    beides zu melden hieße, zwei widersprüchliche Anweisungen zu geben."""
+    koerper = '<img src="/a.jpg" width="1200" height="800">'
+    assert "mobile.feste_breite" not in ids(mobile.run(_Ctx(seite(VIEWPORT, koerper))))
+
+
 def test_alte_width_attribute_an_tabellen():
     koerper = '<table width="900"><tr><td>x</td></tr></table>'
     assert nach_id(mobile.run(_Ctx(seite(VIEWPORT, koerper))), "mobile.feste_breite")

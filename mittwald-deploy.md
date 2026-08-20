@@ -41,6 +41,27 @@ ssh -l len.messerschmidt@gmail.com@a-pe8dwc -i ~/.ssh/mittwald_vouchmi \
   'cd /home/p-apz27n/html/websecureaudit-y4irc && python -m pip install --upgrade ./webaudit-src'
 ```
 
+Zwei weitere Fallen, beide am 2026-08-20 aufgelaufen:
+
+**`--force-reinstall` allein reicht bei `PIP_TARGET` nicht.** Ohne
+`--upgrade` lässt pip vorhandene Dateien im Zielordner unangetastet – neue
+Dateien landen, geänderte nicht. Der Import zieht dann stillschweigend die
+alte Fassung. Immer beide Schalter zusammen:
+`python -m pip install --upgrade --force-reinstall --no-deps ./webaudit-src`
+
+**Alte `dist-info`-Verzeichnisse häufen sich an.** `PIP_TARGET` räumt sie
+nicht weg; es lagen fünfzehn Stück von 1.3.0 bis 1.11.0 nebeneinander.
+`importlib.metadata.version()` greift sich dann irgendeines davon, und der
+Bericht weist eine falsche Werkzeugversion aus. Nach jeder Installation:
+
+```bash
+ZIEL=/files/.mwsoftware/python/pip
+for d in "$ZIEL"/webaudit-*.dist-info; do
+  case "$d" in *webaudit-<aktuelle-version>.dist-info) continue;; esac
+  rm -rf "$d"
+done
+```
+
 **The platform does not restart the app when files change** — you have to restart
 it yourself, otherwise the old process keeps serving the old code and the old
 `.env`. There is no `pkill` in the container, so kill the PID:

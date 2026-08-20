@@ -91,27 +91,38 @@ def _viewport(ctx: Context) -> list[Finding]:
     return out
 
 
+# `max-width` ist ausdruecklich die empfohlene Loesung und darf hier nicht
+# mittreffen – am 2026-08-20 an der eigenen Seite aufgefallen, die sechsmal
+# ein voellig korrektes `max-width:1180px` gemeldet bekam. Die Lookbehinds
+# sorgen dafuer, dass nur ein alleinstehendes `width` und `min-width` zaehlen.
+BREITE = re.compile(r"(?<![-\w])(?:min-)?width\s*:\s*(\d{3,5})px", re.I)
+
+
 def _feste_breiten(ctx: Context) -> list[Finding]:
     """Feste Pixelbreiten, die breiter sind als das schmalste Gerät."""
     soup = ctx.soup(ctx.home)
     treffer: list[str] = []
 
     for el in soup.find_all(style=True):
-        for wert in re.finditer(r"(?:min-)?width\s*:\s*(\d{3,5})px", el.get("style", ""), re.I):
+        for wert in BREITE.finditer(el.get("style", "")):
             if int(wert.group(1)) > SCHMALSTES_GERAET:
                 treffer.append(f"<{el.name} style=\"…width:{wert.group(1)}px…\">")
                 break
 
     for block in soup.find_all("style"):
-        for wert in re.finditer(r"(?:min-)?width\s*:\s*(\d{3,5})px", block.get_text(), re.I):
+        for wert in BREITE.finditer(block.get_text()):
             if int(wert.group(1)) > SCHMALSTES_GERAET:
                 treffer.append(f"<style>: width:{wert.group(1)}px")
 
-    # width-Attribut an Tabellen und Bildern, die alte Variante desselben Fehlers
-    for el in soup.find_all(["table", "img"], width=True):
+    # Das width-Attribut an Tabellen ist die alte Variante desselben Fehlers.
+    # Bilder bleiben bewusst aussen vor: Dort ist `width` samt `height`
+    # genau das, was `perf.img.dimensions` gegen Layoutspruenge verlangt.
+    # Beides zu melden hiesse, dem Kunden zwei sich widersprechende
+    # Anweisungen zu geben.
+    for el in soup.find_all("table", width=True):
         wert = str(el.get("width", "")).strip().rstrip("px")
         if wert.isdigit() and int(wert) > SCHMALSTES_GERAET:
-            treffer.append(f"<{el.name} width=\"{wert}\">")
+            treffer.append(f"<table width=\"{wert}\">")
 
     if not treffer:
         return []
