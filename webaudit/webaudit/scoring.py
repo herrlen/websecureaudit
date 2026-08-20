@@ -32,6 +32,10 @@ WEIGHTS = {
     Category.GEO_AI: 0.05,
     Category.GEO_LOCAL: 0.02,
     Category.PERFORMANCE: 0.03,
+    # Etwas hoeher als Performance: Der weit ueberwiegende Teil der Zugriffe
+    # kommt vom Telefon, und eine Seite, die dort nicht bedienbar ist, nuetzt
+    # auch mit guten Ladezeiten nichts.
+    Category.MOBILE: 0.04,
     Category.ACCESSIBILITY: 0.03,
     Category.BACKEND: 0.03,
 }

@@ -318,29 +318,130 @@ def _social(ctx: Context) -> list[Finding]:
 
 
 def _links(ctx: Context) -> list[Finding]:
+    """Tote Links und Weiterleitungsketten über alle abgerufenen Seiten.
+
+    Eigene Links zuerst: Das Prüfbudget ist begrenzt, und ein 404 in der
+    eigenen Navigation wiegt schwerer als ein toter Verweis nach draußen –
+    den hat meist jemand anders zu verantworten.
+    """
     out: list[Finding] = []
     if not ctx.config.check_broken_links:
         return out
-    soup = ctx.soup(ctx.home)
-    seen: list[str] = []
-    for a in soup.find_all("a", href=True):
-        url = urlparse.urljoin(ctx.home.final_url or ctx.base, a["href"]).split("#")[0]
-        if url.startswith("http") and url not in seen:
-            seen.append(url)
-    broken: list[str] = []
-    for url in seen[: ctx.config.max_link_checks]:
+
+    eigener_host = (urlparse.urlparse(ctx.base).hostname or "").removeprefix("www.")
+    intern: list[str] = []
+    extern: list[str] = []
+    quelle: dict[str, str] = {}
+
+    for seite in ctx.pages:
+        basis = seite.final_url or seite.url
+        for a in ctx.soup(seite).find_all("a", href=True):
+            ziel = a["href"].strip()
+            if ziel.startswith(("mailto:", "tel:", "javascript:", "#", "data:")):
+                continue
+            url = urlparse.urljoin(basis, ziel).split("#")[0]
+            if not url.startswith("http"):
+                continue
+            host = (urlparse.urlparse(url).hostname or "").removeprefix("www.")
+            liste = intern if host == eigener_host else extern
+            if url not in liste:
+                liste.append(url)
+                quelle.setdefault(url, basis)
+
+    budget = ctx.config.max_link_checks
+    zu_pruefen = (intern + extern)[:budget]
+    ungeprueft = len(intern) + len(extern) - len(zu_pruefen)
+
+    tot_intern: list[str] = []
+    tot_extern: list[str] = []
+    ketten: list[str] = []
+    unsicher: list[str] = []
+
+    for url in zu_pruefen:
         page = ctx.client.head(url)
+        host = (urlparse.urlparse(url).hostname or "").removeprefix("www.")
+        ist_intern = host == eigener_host
+
         if page.error or page.status in (404, 410) or page.status >= 500:
-            broken.append(f"{url} → {page.status or page.error}")
-    if broken:
-        out.append(_agg(ctx, "seo.broken_links", f"{len(broken)} defekte Links",
-                        Severity.MEDIUM,
-                        "Tote Links verschwenden Crawl-Budget und schaden der "
-                        "Nutzererfahrung.",
-                        broken, "Links korrigieren oder mit 301 auf passende "
-                                "Zielseiten weiterleiten.", (1.0, 6.0),
-                        "Korrigiere die aufgeführten defekten Links bzw. richte "
-                        "passende 301-Weiterleitungen ein."))
+            eintrag = (f"{url} → {page.status or page.error} "
+                       f"(verlinkt auf {quelle.get(url, ctx.base)})")
+            (tot_intern if ist_intern else tot_extern).append(eintrag)
+            continue
+
+        # Mehr als ein Sprung: Jeder kostet eine Anfrage, und bei internen
+        # Links ist die Kette meist ein vergessener Umzug.
+        if len(page.redirects) > 1:
+            weg = " → ".join([*page.redirects, page.final_url or url])
+            ketten.append(f"{weg} ({len(page.redirects)} Sprünge)")
+
+        if ist_intern and url.startswith("http://"):
+            unsicher.append(f"{url} (verlinkt auf {quelle.get(url, ctx.base)})")
+
+    if tot_intern:
+        out.append(_agg(
+            ctx, "seo.broken_links.intern",
+            f"{len(tot_intern)} tote Links in der eigenen Website",
+            Severity.HIGH,
+            "Diese Verweise zeigen auf eigene Seiten, die es nicht mehr gibt. "
+            "Besucher landen im Nichts, und Suchmaschinen verlieren den Pfad "
+            "zu den dahinterliegenden Inhalten.",
+            tot_intern,
+            "Ziel korrigieren oder mit 301 auf die passende Nachfolgeseite "
+            "weiterleiten.", (1.0, 6.0),
+            "Korrigiere die toten internen Links bzw. richte 301-"
+            "Weiterleitungen auf die passenden Nachfolgeseiten ein."))
+
+    if tot_extern:
+        out.append(_agg(
+            ctx, "seo.broken_links.extern",
+            f"{len(tot_extern)} tote Links nach außen",
+            Severity.LOW,
+            "Verweise auf fremde Seiten, die nicht mehr erreichbar sind. "
+            "Kein Fehler der eigenen Website, aber sichtbar für jeden Besucher.",
+            tot_extern,
+            "Ziel aktualisieren, auf eine Archivfassung verweisen oder den "
+            "Link entfernen.", (0.5, 3.0),
+            "Prüfe die toten externen Links und aktualisiere oder entferne sie."))
+
+    if ketten:
+        out.append(_agg(
+            ctx, "seo.redirect_chains",
+            f"{len(ketten)} Links mit Weiterleitungskette",
+            Severity.LOW,
+            "Jeder Sprung ist eine zusätzliche Anfrage, bevor der Inhalt "
+            "kommt – auf Mobilfunk spürbar. Suchmaschinen brechen lange "
+            "Ketten irgendwann ab.",
+            ketten,
+            "Direkt auf das Endziel verlinken; serverseitige Ketten zu einer "
+            "einzigen Weiterleitung zusammenfassen.", (0.5, 4.0),
+            "Ersetze verkettete Weiterleitungen durch einen direkten Verweis "
+            "auf das Endziel."))
+
+    if unsicher:
+        out.append(_agg(
+            ctx, "seo.interne_http_links",
+            f"{len(unsicher)} interne Links zeigen noch auf http://",
+            Severity.LOW,
+            "Jeder Aufruf läuft erst unverschlüsselt und wird dann "
+            "umgeleitet. Das kostet einen Sprung und öffnet ein Zeitfenster, "
+            "in dem sich die Anfrage umbiegen lässt.",
+            unsicher,
+            "Interne Verweise auf https:// umstellen oder relativ notieren.",
+            (0.5, 3.0),
+            "Stelle interne Verweise von http:// auf https:// um."))
+
+    # Keine stillen Grenzen: Wenn das Budget nicht gereicht hat, steht das da.
+    if ungeprueft:
+        out.append(Finding(
+            id="seo.links.budget", category=C, severity=Severity.INFO,
+            title=f"{ungeprueft} weitere Links nicht geprüft",
+            summary=f"Geprüft wurden {len(zu_pruefen)} von "
+                    f"{len(intern) + len(extern)} gefundenen Links – zuerst die "
+                    f"eigenen. Die Grenze steht in der Konfiguration "
+                    f"(max_link_checks).",
+            effort_hours=(0, 0), automated=False,
+            manual_check="Für eine vollständige Prüfung max_link_checks "
+                         "erhöhen; jeder Link kostet eine Anfrage."))
     return out
 
 

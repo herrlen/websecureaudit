@@ -1,8 +1,14 @@
-"""Authentifizierte Backend-Prüfungen (WordPress-Admin, Shopify-Admin-API).
+"""Authentifizierte Backend-Prüfungen (WordPress, Shopify-Admin-API).
 
 Läuft nur, wenn ein Zugang konfiguriert wurde. Liefert die Daten, die von
 außen prinzipiell nicht sichtbar sind: exakte Plugin-Versionen, ausstehende
 Updates, PHP-/DB-Version, Benutzerrollen, installierte Apps.
+
+Für WordPress gibt es zwei Wege. Mit einem **Anwendungspasswort** lesen wir
+die REST-Schnittstelle – der empfohlene Weg, weil ein solcher Schlüssel
+einzeln widerrufbar ist und das wp-admin nicht öffnet. Mit einem **echten
+Admin-Passwort** werden stattdessen die wp-admin-Seiten ausgewertet; das
+deckt die Update-Übersicht mit ab, die es über REST nicht gibt.
 """
 from __future__ import annotations
 
@@ -309,13 +315,192 @@ def _shopify(ctx: Context) -> list[Finding]:
     return out
 
 
+# --------------------------------------------------- WordPress über REST
+def _rest(ctx: Context, pfad: str):
+    """Liest einen REST-Endpunkt. None heißt: nicht verfügbar oder verwehrt."""
+    import json
+    page = ctx.client.get(f"{ctx.base.rstrip('/')}/wp-json/{pfad}",
+                          use_cache=False)
+    if not page.ok:
+        return None
+    try:
+        return json.loads(page.html)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _wp_rest_plugins(ctx: Context) -> list[Finding]:
+    """Plugin-Bestand mit Versionen, verglichen gegen wordpress.org.
+
+    Das ist der Kern der Prüfung mit Zugang: Von außen ist eine
+    Plugin-Version bestenfalls zu erraten, hier steht sie exakt da – auch
+    von Plugins, die nach außen keine Spur hinterlassen.
+    """
+    plugins = _rest(ctx, "wp/v2/plugins")
+    if not isinstance(plugins, list):
+        return [Finding(
+            id="backend.wp.rest.plugins_verwehrt", category=C,
+            severity=Severity.INFO,
+            title="Plugin-Übersicht über REST nicht abrufbar",
+            summary="Der hinterlegte Zugang darf /wp-json/wp/v2/plugins nicht "
+                    "lesen. Dafür wird die Administratorrolle benötigt; manche "
+                    "Sicherheits-Plugins sperren den Endpunkt zusätzlich.",
+            effort_hours=(0, 0), platform="wordpress", automated=False)]
+
+    veraltet: list[str] = []
+    inaktiv: list[str] = []
+    bestand: list[str] = []
+    for p in plugins:
+        name = (p.get("name") or p.get("plugin") or "?")
+        version = p.get("version") or "?"
+        slug = (p.get("plugin") or "").split("/")[0]
+        aktiv = p.get("status") == "active"
+        bestand.append(f"{name} {version}" + ("" if aktiv else " (inaktiv)"))
+        if not aktiv:
+            inaktiv.append(f"{name} {version}")
+        info = ctx.intel.latest_wp_plugin(slug) if slug else None
+        neueste = (info or {}).get("version")
+        if neueste and is_older(version, neueste):
+            veraltet.append(f"{name}: {version} → {neueste}"
+                            + ("" if aktiv else " (inaktiv)"))
+
+    out: list[Finding] = []
+    if veraltet:
+        out.append(Finding(
+            id="backend.wp.rest.plugins_veraltet", category=CUR,
+            severity=Severity.HIGH,
+            title=f"{len(veraltet)} Plugins sind nicht auf dem Stand",
+            summary="Die Versionen stammen aus dem Backend und sind damit "
+                    "exakt – nicht geraten. Veraltete Plugins sind der mit "
+                    "Abstand häufigste Einbruchsweg in WordPress.",
+            evidence=veraltet[:20],
+            recommendation="Updates auf einer Kopie einspielen, testen, dann "
+                           "produktiv setzen. Automatische Updates für "
+                           "Sicherheitsfreigaben einschalten.",
+            effort_hours=(2.0, 12.0), tags=["backend"], platform="wordpress",
+            claude_fixable=False))
+
+    if inaktiv:
+        out.append(Finding(
+            id="backend.wp.rest.plugins_inaktiv", category=SEC,
+            severity=Severity.MEDIUM,
+            title=f"{len(inaktiv)} inaktive Plugins liegen installiert herum",
+            summary="Inaktive Plugins werden nicht ausgeführt, aber ihre "
+                    "Dateien liegen im Webverzeichnis und werden oft auch "
+                    "nicht aktualisiert. Eine Lücke darin ist trotzdem "
+                    "erreichbar.",
+            evidence=inaktiv[:20],
+            recommendation="Nicht benötigte Plugins löschen, nicht nur "
+                           "deaktivieren.",
+            effort_hours=(0.5, 2.0), tags=["backend"], platform="wordpress"))
+
+    out.append(Finding(
+        id="backend.wp.rest.bestand", category=C, severity=Severity.INFO,
+        title=f"{len(plugins)} Plugins installiert",
+        summary="Vollständiger Bestand aus dem Backend.",
+        evidence=sorted(bestand)[:40], effort_hours=(0, 0),
+        platform="wordpress"))
+    return out
+
+
+def _wp_rest_themes(ctx: Context) -> list[Finding]:
+    themes = _rest(ctx, "wp/v2/themes")
+    if not isinstance(themes, list):
+        return []
+    veraltet = []
+    for t in themes:
+        version = ((t.get("version") or {}) if isinstance(t.get("version"), dict)
+                   else {"raw": t.get("version")}).get("raw") or t.get("version")
+        name = ((t.get("name") or {}).get("rendered")
+                if isinstance(t.get("name"), dict) else t.get("name")) or "?"
+        slug = t.get("stylesheet") or ""
+        if not (slug and version):
+            continue
+        neueste = ctx.intel.latest_wp_theme(slug)
+        if neueste and is_older(str(version), neueste):
+            veraltet.append(f"{name}: {version} → {neueste}")
+    if not veraltet:
+        return []
+    return [Finding(
+        id="backend.wp.rest.themes_veraltet", category=CUR,
+        severity=Severity.MEDIUM,
+        title=f"{len(veraltet)} Themes sind nicht auf dem Stand",
+        summary="Auch ein nicht aktives Theme wird mit ausgeliefert und kann "
+                "eine Lücke enthalten.",
+        evidence=veraltet[:10],
+        recommendation="Themes aktualisieren, nicht genutzte löschen – bis auf "
+                       "ein aktuelles Standard-Theme als Rückfallweg.",
+        effort_hours=(1.0, 4.0), tags=["backend"], platform="wordpress")]
+
+
+def _wp_rest_users(ctx: Context) -> list[Finding]:
+    nutzer = _rest(ctx, "wp/v2/users?context=edit&per_page=100")
+    if not isinstance(nutzer, list):
+        return []
+    admins = [u for u in nutzer if "administrator" in (u.get("roles") or [])]
+    out: list[Finding] = []
+
+    if len(admins) > 3:
+        out.append(Finding(
+            id="backend.wp.rest.viele_admins", category=Category.AUTH,
+            severity=Severity.MEDIUM,
+            title=f"{len(admins)} Benutzer mit Administratorrechten",
+            summary="Jedes Administratorkonto ist ein vollwertiger Zugang zur "
+                    "Website. Je mehr davon, desto grösser die Angriffsfläche "
+                    "– und desto wahrscheinlicher, dass eines davon niemandem "
+                    "mehr gehört.",
+            evidence=[f"{u.get('name', '?')} ({u.get('slug', '?')})"
+                      for u in admins[:20]],
+            recommendation="Rollen auf das Nötige zurückschneiden: Redaktion "
+                           "braucht Redakteur, nicht Administrator. Konten "
+                           "ausgeschiedener Mitarbeiter löschen.",
+            effort_hours=(0.5, 3.0), tags=["backend"], platform="wordpress"))
+
+    verraeterisch = [u for u in nutzer
+                     if (u.get("slug") or "").lower() in
+                     ("admin", "administrator", "root", "webmaster")]
+    if verraeterisch:
+        out.append(Finding(
+            id="backend.wp.rest.standardname", category=Category.AUTH,
+            severity=Severity.MEDIUM,
+            title="Benutzerkonto mit erratbarem Namen",
+            summary="Konten wie „admin“ sind die erste Zeile jeder "
+                    "Anmeldeliste, die durchprobiert wird. Der Angreifer muss "
+                    "dann nur noch das Passwort raten statt beides.",
+            evidence=[f"{u.get('name', '?')} ({u.get('slug', '?')})"
+                      for u in verraeterisch],
+            recommendation="Neues Administratorkonto mit eigenem Namen anlegen, "
+                           "Inhalte übertragen, das alte löschen.",
+            effort_hours=(0.5, 2.0), tags=["backend"], platform="wordpress"))
+    return out
+
+
+def _wp_rest_site_health(ctx: Context) -> list[Finding]:
+    """PHP- und Datenbankversion aus der Site-Health-Schnittstelle."""
+    daten = _rest(ctx, "wp-site-health/v1/directory-sizes")
+    if daten is None:
+        return []
+    return [Finding(
+        id="backend.wp.rest.groessen", category=C, severity=Severity.INFO,
+        title="Speicherbelegung der Installation",
+        summary="Aus der Site-Health-Schnittstelle.",
+        evidence=[f"{k}: {(v or {}).get('size', '?')}"
+                  for k, v in daten.items() if isinstance(v, dict)][:10],
+        effort_hours=(0, 0), platform="wordpress")]
+
+
 def run(ctx: Context) -> list[Finding]:
     state = ctx.extra.get("auth_state")
     if not state or not state.ok:
         return []
     out: list[Finding] = []
     fns = []
-    if state.mode in ("wordpress", "cookie") and ctx.stack.platform == "wordpress":
+    if state.mode == "wordpress_app":
+        # Über REST gibt es keine Update-Übersicht; dafür sind die
+        # Versionsangaben exakt und werden gegen wordpress.org geprüft.
+        fns = [_wp_rest_plugins, _wp_rest_themes, _wp_rest_users,
+               _wp_rest_site_health]
+    elif state.mode in ("wordpress", "cookie") and ctx.stack.platform == "wordpress":
         fns = [_wp_updates, _wp_plugins_detail, _wp_site_health, _wp_users]
     elif state.mode == "shopify":
         fns = [_shopify]

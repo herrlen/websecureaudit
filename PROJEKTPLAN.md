@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-19 (AP 1 bis 7, bis auf Filter und Risikoakzeptanz) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-20 (AP 1 bis 7 und 9, bis auf Filter und Risikoakzeptanz) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -204,12 +204,65 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 - [ ] Einzelnen Befund als „akzeptiertes Restrisiko" markieren – braucht eine
       eigene Tabelle und wirkt auf die Bewertung, deshalb als Nächstes
 
+### AP 9 – Mehr Prüfungen · 20–36 h
+
+Beauftragt am 2026-08-20. Die Performance-Prüfung gehört in jeden Lauf, die
+CMS-Prüfung nur zu hinterlegtem Zugang.
+
+**In der normalen Prüfung, ohne Zugang:**
+
+- [x] Core Web Vitals aus echtem Nutzerverkehr (CrUX) – der Wert, nach dem
+      Google rankt. Lighthouse misst im Labor, das hier misst die Besucher
+      der letzten 28 Tage
+- [x] Lighthouse mobil ausgebaut: Einzelmaßnahmen nach Zeitgewinn sortiert
+      statt nur einer Gesamtzahl
+- [x] Ohne `PSI_API_KEY` sagt der Bericht das, statt zu schweigen – vorher
+      fehlte die ganze Messung stillschweigend
+- [x] Neue Kategorie **Mobile Nutzbarkeit** (Gewicht 0,04): unterdrückter
+      Zoom (WCAG 1.4.4 und damit BFSG), feste Pixelbreiten, falsche
+      Tastaturen auf Eingabefeldern, zu kleine Grundschrift
+- [x] **E-Mail-Zustellbarkeit**: SPF, DKIM, DMARC. Ohne DMARC kann jeder in
+      fremdem Namen Rechnungen verschicken
+- [x] Tote Links getrennt nach innen und außen – ein 404 in der eigenen
+      Navigation wiegt schwerer als ein toter Verweis nach draußen –, dazu
+      Weiterleitungsketten und interne `http://`-Links
+- [x] Keine stillen Grenzen: Wenn das Prüfbudget für Links nicht reicht,
+      steht das im Bericht
+
+**Nur mit hinterlegtem Zugang (AP 9b):**
+
+- [x] `zugang`-Tabelle, ein Zugang je Domain, nur für nachgewiesene Domains
+- [x] Verschlüsselt mit Fernet; der Schlüssel steht in der Umgebung, nicht
+      in der Datenbank. Schlüsselwechsel ohne Ausfall möglich
+- [x] Das Geheimnis kommt nie wieder heraus – auch nicht ins Formular, auch
+      nicht in den DSGVO-Export
+- [x] WordPress über **Anwendungspasswort** (empfohlen: einzeln widerrufbar,
+      öffnet nur die REST-Schnittstelle, verträgt Zwei-Faktor) mit
+      Plugin- und Theme-Bestand, Versionsabgleich gegen wordpress.org,
+      Benutzerrollen
+- [x] WordPress über echtes Admin-Passwort bleibt für Installationen vor 5.6
+- [x] Shopify über Admin-API-Token
+- [x] Der letzte Anmeldeversuch steht auf der Domainseite – sonst wundert
+      sich der Kunde, warum der Bericht plötzlich weniger enthält
+- [x] Zugang verschwindet mit der Domain und mit dem Konto. Ausdrücklich als
+      ORM-Beziehung, nicht nur als Fremdschlüssel: Ob ein lebender
+      Zugangsschlüssel verschwindet, darf nicht davon abhängen, ob der
+      Treiber Kaskaden durchsetzt
+- [ ] **Noch nicht ausgerollt** – braucht `ZUGANG_SCHLUESSEL` in beiden
+      `.env` und `PSI_API_KEY` in der Verkaufsseite
+
 ### AP 8 – Recht und Betrieb · 8–16 h
 
 Mit Konten verarbeitest du dauerhaft personenbezogene Daten. Ab dann gilt für
 uns genau die Checkliste, die der Report ausgibt.
 
 - [ ] Datenschutzerklärung um Konto, Speicherdauer, Löschung, Export erweitern
+- [ ] **Dringend seit AP 9b:** Mit hinterlegten Backend-Zugängen verwahren wir
+      Schlüssel zu fremden Systemen. Das gehört in die Datenschutzerklärung,
+      ins Verarbeitungsverzeichnis und in die Nutzungsbedingungen – samt der
+      Frage, wer haftet, wenn ein Zugang missbraucht wird. Technisch ist es
+      abgesichert (verschlüsselt, Schlüssel getrennt, nur nach Domain-
+      Nachweis); rechtlich ist es noch nicht beschrieben
 - [ ] Nutzungsbedingungen
 - [ ] Verzeichnis von Verarbeitungstätigkeiten
 - [ ] Lösch- und Aufbewahrungskonzept (Wie lange bleiben Berichte?)
@@ -228,7 +281,7 @@ Diese Punkte kann nur der Betreiber festlegen:
 
 ### Summe
 
-**76–138 h** über alle Arbeitspakete. Die Reihenfolge ist bindend: AP 2 und 3
+**96–174 h** über alle Arbeitspakete (mit AP 9). Die Reihenfolge ist bindend: AP 2 und 3
 tragen alles Weitere, AP 7 ist ohne AP 1 nicht sinnvoll baubar.
 
 ---

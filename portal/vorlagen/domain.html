@@ -115,6 +115,116 @@
     </div>
   {% endif %}
 
+  {% if domain.nachgewiesen %}
+    <div class="karte">
+      <h2>Backend-Zugang für die CMS-Prüfung</h2>
+      <p>Mit einem Zugang sieht die Prüfung, was von außen unsichtbar bleibt:
+        die genauen Plugin-Versionen samt ausstehender Updates, inaktive
+        Plugins, Benutzerrollen. Ohne Zugang läuft die Prüfung wie bisher von
+        außen – nur eben ohne diesen Teil.</p>
+
+      {% if not zugang_moeglich %}
+        <div class="hinweis">Die Zugangsverwaltung ist derzeit nicht
+          verfügbar. Bitte wenden Sie sich an den Kontakt auf der Website.</div>
+      {% else %}
+        {% if zugang_fehler %}
+          <div class="fehler" role="alert">{{ zugang_fehler }}</div>
+        {% endif %}
+        {% if zugang_gespeichert %}
+          <div class="hinweis">Der Zugang ist hinterlegt. Ob er trägt, zeigt
+            sich beim nächsten Lauf.</div>
+        {% endif %}
+
+        {% if zugang %}
+          <dl class="status">
+            <dt>Art</dt><dd>{{ zugang.art_anzeige }}</dd>
+            <dt>Benutzer</dt><dd><code>{{ zugang.benutzer }}</code></dd>
+            <dt>Hinterlegt</dt>
+            <dd>{{ zugang.geaendert_am.strftime('%d.%m.%Y') }}</dd>
+            <dt>Letzter Versuch</dt>
+            <dd class="{{ 'ok' if zugang.status == 'ok' else 'offen' }}">
+              {% if not zugang.zuletzt_geprueft_am %}
+                noch nicht verwendet
+              {% elif zugang.status == 'ok' %}
+                erfolgreich am
+                {{ zugang.zuletzt_geprueft_am.strftime('%d.%m.%Y') }}
+              {% else %}
+                fehlgeschlagen am
+                {{ zugang.zuletzt_geprueft_am.strftime('%d.%m.%Y') }} –
+                {{ zugang.meldung }}
+              {% endif %}
+            </dd>
+          </dl>
+          <form method="post" action="/domains/{{ domain.id }}/zugang/entfernen"
+                class="reihe">
+            <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+            <button type="submit" class="zweitrangig">Zugang löschen</button>
+          </form>
+          <p class="klein">Das Geheimnis selbst wird nie wieder angezeigt –
+            auch uns gegenüber nicht. Zum Ändern tragen Sie unten ein neues
+            ein.</p>
+        {% endif %}
+
+        <h3>{{ 'Zugang ersetzen' if zugang else 'Zugang hinterlegen' }}</h3>
+        <form method="post" action="/domains/{{ domain.id }}/zugang">
+          <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+          <div class="formular">
+            <div>
+              <label for="art">System</label>
+              <select id="art" name="art" required>
+                {% for schluessel, bezeichnung in arten.items() %}
+                  <option value="{{ schluessel }}"
+                    {{ 'selected' if zugang and zugang.art == schluessel }}>
+                    {{ bezeichnung[0] }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label for="benutzer">Benutzername oder Shop-Domain</label>
+              <input id="benutzer" name="benutzer" type="text" required
+                     autocomplete="off" value="{{ zugang.benutzer if zugang }}">
+            </div>
+            <div>
+              <label for="geheim">Anwendungspasswort, Passwort oder Token</label>
+              <input id="geheim" name="geheim" type="password" required
+                     autocomplete="off">
+            </div>
+            <label class="zustimmung">
+              <input type="checkbox" name="verstanden" value="ja" required>
+              Ich bin berechtigt, diesen Zugang zu hinterlegen, und stimme zu,
+              dass er verschlüsselt gespeichert und für wiederholte Prüfungen
+              dieser Domain verwendet wird.
+            </label>
+            <button type="submit">Zugang speichern</button>
+          </div>
+        </form>
+
+        <h3>Welchen Zugang Sie anlegen sollten</h3>
+        <p><strong>WordPress:</strong> Bitte ein <em>Anwendungspasswort</em>,
+          nicht Ihr Admin-Passwort. Sie finden es unter
+          <code>Benutzer → Profil → Anwendungspasswörter</code>. Es lässt sich
+          einzeln widerrufen, öffnet nur die REST-Schnittstelle und nicht das
+          wp-admin, und es funktioniert neben Ihrer Zwei-Faktor-Anmeldung.
+          Läuft etwas schief, widerrufen Sie genau diesen einen Schlüssel –
+          Ihr eigenes Passwort bleibt davon unberührt.</p>
+        <p class="klein">Das Admin-Passwort bleibt als Weg für ältere
+          Installationen, die noch keine Anwendungspasswörter kennen
+          (vor WordPress 5.6). Es ist der schlechtere Weg: Es ist voll nutzbar,
+          lässt sich nicht einzeln zurücknehmen und bricht bei
+          Zwei-Faktor-Anmeldung.</p>
+        <p><strong>Shopify:</strong> Legen Sie im Adminbereich unter
+          <code>Einstellungen → Apps → App entwickeln</code> eine eigene App
+          mit <em>Lesezugriff</em> an. Gebraucht wird das Admin-API-Token, das
+          mit <code>shpat_</code> beginnt.</p>
+        <p class="klein">Gespeichert wird verschlüsselt; der Schlüssel dazu
+          liegt getrennt von der Datenbank. Verwendet wird der Zugang
+          ausschließlich für Prüfläufe dieser Domain. Sie können ihn hier
+          jederzeit löschen, und beim Löschen der Domain oder des Kontos
+          verschwindet er mit.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
   <div class="karte gefahr">
     <h2>Domain entfernen</h2>
     <p>Entfernt die Domain aus Ihrem Konto. Die Berichte bleiben gespeichert,

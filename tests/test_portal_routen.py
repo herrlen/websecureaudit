@@ -225,3 +225,87 @@ def test_gesundheit_schlaegt_an_wenn_sie_fehlen(monkeypatch):
         antwort = c.get("/gesundheit")
     assert antwort.status_code == 503
     assert "CSRF_SECRET" in antwort.get_json()["geheimnisse"]
+
+
+# --------------------------------------------------------------------------
+# Backend-Zugänge über den HTTP-Weg
+# --------------------------------------------------------------------------
+
+APP_PW = "abcd efgh ijkl mnop qrst uvwx"
+
+
+@pytest.fixture()
+def angemeldet(klient, postfach, monkeypatch):
+    """Ein angemeldetes Konto mit nachgewiesener Domain und Krypto-Schlüssel."""
+    import datenbank
+    import geheimnis
+    monkeypatch.setenv("ZUGANG_SCHLUESSEL", geheimnis.schluessel_erzeugen())
+    registrieren(klient)
+    klient.get(link_aus(postfach, "/bestaetigen/"))
+    with datenbank.sitzung() as s:
+        domain = s.query(datenbank.Domain).one()
+        domain.nachweis_bestaetigt_am = datenbank._jetzt().replace(tzinfo=None)
+        s.commit()
+        return domain.id
+
+
+def test_zugangsformular_nur_bei_nachweis(klient, postfach, monkeypatch):
+    import datenbank, geheimnis
+    monkeypatch.setenv("ZUGANG_SCHLUESSEL", geheimnis.schluessel_erzeugen())
+    registrieren(klient)
+    klient.get(link_aus(postfach, "/bestaetigen/"))
+    with datenbank.sitzung() as s:
+        domain_id = s.query(datenbank.Domain).one().id
+    seite = klient.get(f"/domains/{domain_id}").get_data(as_text=True)
+    assert "Backend-Zugang" not in seite       # Nachweis fehlt noch
+
+
+def test_zugang_hinterlegen_und_wieder_loeschen(klient, angemeldet):
+    pfad = f"/domains/{angemeldet}"
+    assert "Backend-Zugang" in klient.get(pfad).get_data(as_text=True)
+
+    antwort = klient.post(f"{pfad}/zugang", data={
+        "_token": token(klient, pfad), "art": "wordpress_app",
+        "benutzer": "lena", "geheim": APP_PW, "verstanden": "ja"})
+    assert antwort.status_code == 200
+    seite = antwort.get_data(as_text=True)
+    assert "ist hinterlegt" in seite
+    assert "lena" in seite
+    # Das Geheimnis darf nirgends wieder auftauchen.
+    assert APP_PW not in seite and APP_PW.replace(" ", "") not in seite
+
+    antwort = klient.post(f"{pfad}/zugang/entfernen",
+                          data={"_token": token(klient, pfad)})
+    assert antwort.status_code == 302
+    assert "Zugang hinterlegen" in klient.get(pfad).get_data(as_text=True)
+
+
+def test_ohne_haekchen_kein_zugang(klient, angemeldet):
+    pfad = f"/domains/{angemeldet}"
+    antwort = klient.post(f"{pfad}/zugang", data={
+        "_token": token(klient, pfad), "art": "wordpress_app",
+        "benutzer": "lena", "geheim": APP_PW})
+    assert antwort.status_code == 400
+    assert "berechtigt" in antwort.get_data(as_text=True)
+
+
+def test_fehlerhafte_eingabe_bleibt_auf_der_seite(klient, angemeldet):
+    pfad = f"/domains/{angemeldet}"
+    antwort = klient.post(f"{pfad}/zugang", data={
+        "_token": token(klient, pfad), "art": "wordpress_app",
+        "benutzer": "lena", "geheim": "zu kurz", "verstanden": "ja"})
+    assert antwort.status_code == 400
+    assert "24 Zeichen" in antwort.get_data(as_text=True)
+
+
+def test_zugang_ohne_anmeldung(klient, angemeldet):
+    klient.post("/abmelden", data={"_token": token(klient, "/konto")})
+    antwort = klient.post(f"/domains/{angemeldet}/zugang", data={
+        "_token": token(klient, "/anmelden"), "art": "wordpress_app",
+        "benutzer": "lena", "geheim": APP_PW, "verstanden": "ja"})
+    assert antwort.status_code == 302        # zur Anmeldung
+
+
+def test_gesundheit_nennt_die_zugangsverwaltung(klient):
+    zustand = klient.get("/gesundheit").get_json()
+    assert "zugangsverwaltung" in zustand

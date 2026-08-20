@@ -491,6 +491,10 @@ def export(konto_id: int) -> dict:
                           .filter(datenbank.Domain.konto_id == konto_id).all())
         laeufe = (sitzung.query(datenbank.Lauf)
                   .filter(datenbank.Lauf.konto_id == konto_id).all())
+        zugaenge_je_domain = (
+            sitzung.query(datenbank.Zugang)
+            .filter(datenbank.Zugang.domain_id.in_(
+                [d.id for d in eigene_domains] or [0])).all())
         return {
             "konto": {"email": konto.email,
                       "benutzername": konto.benutzername,
@@ -499,9 +503,15 @@ def export(konto_id: int) -> dict:
                           timespec="seconds") if konto.bestaetigt_am else None),
                       "letzte_anmeldung": (konto.letzte_anmeldung.isoformat(
                           timespec="seconds") if konto.letzte_anmeldung else None)},
+            # Der hinterlegte Zugang wird genannt, das Geheimnis nicht: Es
+            # ist kein Datum ueber die Person, sondern ein Zugangsmittel –
+            # und ein Export ist eine Datei, die per Mail weiterwandert.
             "domains": [{"name": d.name, "nachweis": d.nachweis_verfahren,
                          "bestaetigt_am": (d.nachweis_bestaetigt_am.isoformat(
-                             timespec="seconds") if d.nachweis_bestaetigt_am else None)}
+                             timespec="seconds") if d.nachweis_bestaetigt_am else None),
+                         "backend_zugang": next(
+                             (z.art for z in zugaenge_je_domain
+                              if z.domain_id == d.id), None)}
                         for d in eigene_domains],
             "laeufe": [{"id": l.lauf_id, "domain": l.domain_name,
                         "zeitpunkt": l.zeitpunkt.isoformat(timespec="seconds"),

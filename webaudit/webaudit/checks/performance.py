@@ -182,37 +182,208 @@ def _third_party(ctx: Context) -> list[Finding]:
     return []
 
 
-def _psi(ctx: Context) -> list[Finding]:
+# Schwellen der Core Web Vitals, wie Google sie ansetzt.
+# (Metrik, guter Wert, gerade noch, Einheit, Teiler fuer die Anzeige)
+VITALS = {
+    "LARGEST_CONTENTFUL_PAINT_MS": ("LCP – größter Inhalt sichtbar", 2500, 4000,
+                                    "s", 1000),
+    "INTERACTION_TO_NEXT_PAINT": ("INP – Reaktion auf Eingaben", 200, 500,
+                                  "ms", 1),
+    "CUMULATIVE_LAYOUT_SHIFT_SCORE": ("CLS – Layoutsprünge", 10, 25, "", 100),
+    "EXPERIMENTAL_TIME_TO_FIRST_BYTE": ("TTFB – erste Antwort des Servers",
+                                        800, 1800, "s", 1000),
+}
+
+
+def _psi_abrufen(ctx: Context) -> dict | None:
     key = ctx.config.psi_api_key
     if not key:
-        return []
+        return None
+    # Nur mobil: Google bewertet seit dem Mobile-First-Index nach der
+    # mobilen Fassung, und ein zweiter Abruf verdoppelt die Wartezeit.
     url = ("https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
            f"?url={ctx.base}&strategy=mobile&category=performance&key={key}")
-    data = ctx.client.json(url)
-    if not data:
-        return []
+    return ctx.client.json(url) or None
+
+
+def _lab(data: dict) -> list[Finding]:
+    """Der Laborwert: eine Messung unter genormten Bedingungen."""
     try:
-        audits = data["lighthouseResult"]["audits"]
-        score = data["lighthouseResult"]["categories"]["performance"]["score"] * 100
-        lcp = audits["largest-contentful-paint"]["displayValue"]
-        cls = audits["cumulative-layout-shift"]["displayValue"]
-        tbt = audits["total-blocking-time"]["displayValue"]
-    except Exception:
+        lh = data["lighthouseResult"]
+        audits = lh["audits"]
+        score = lh["categories"]["performance"]["score"] * 100
+    except (KeyError, TypeError):
         return []
+
+    def zeige(name: str) -> str:
+        return (audits.get(name) or {}).get("displayValue", "–")
+
+    lcp, cls, tbt = (zeige("largest-contentful-paint"),
+                     zeige("cumulative-layout-shift"),
+                     zeige("total-blocking-time"))
     sev = (Severity.OK if score >= 90 else Severity.LOW if score >= 75
            else Severity.MEDIUM if score >= 50 else Severity.HIGH)
     return [Finding(
         id="perf.lighthouse", category=C, severity=sev,
         title=f"Lighthouse-Performance (mobil): {score:.0f}/100",
-        summary=f"LCP {lcp}, CLS {cls}, TBT {tbt}",
-        evidence=[f"LCP: {lcp}", f"CLS: {cls}", f"Total Blocking Time: {tbt}"],
-        recommendation="Die konkreten Lighthouse-Opportunities abarbeiten "
-                       "(Bilder, JS-Bundles, kritisches CSS).",
+        summary=f"Labormessung unter genormten Bedingungen – gedrosseltes "
+                f"Mobilfunknetz, Mittelklassegerät. LCP {lcp}, CLS {cls}, "
+                f"Total Blocking Time {tbt}.",
+        evidence=[f"LCP: {lcp}", f"CLS: {cls}", f"Total Blocking Time: {tbt}",
+                  f"Speed Index: {zeige('speed-index')}"],
+        recommendation="" if sev is Severity.OK else
+                       "Die aufgeführten Einzelmaßnahmen abarbeiten – sie sind "
+                       "nach eingespartem Ladezeitanteil sortiert.",
         effort_hours=(8.0, 40.0) if sev in (Severity.HIGH, Severity.MEDIUM) else (0, 0),
-        tags=["frontend"], claude_fixable=True,
+        tags=["frontend"], claude_fixable=sev is not Severity.OK,
         fix_prompt="Werte den Lighthouse-Report aus und setze die Top-5-"
                    "Optimierungen um (Bildformate, Bundle-Splitting, "
                    "kritisches CSS, Preload des LCP-Elements).")]
+
+
+def _feld(data: dict) -> list[Finding]:
+    """Die Felddaten: was echte Besucher in den letzten 28 Tagen erlebt haben.
+
+    Der wichtigere der beiden Werte. Lighthouse misst einmal im Labor,
+    CrUX misst die tatsächlichen Nutzer – und danach richtet sich das
+    Ranking. Fehlen die Daten, hatte die Seite zu wenig Verkehr; das ist
+    keine Note, sondern eine Auskunft über die Datenlage.
+    """
+    feld = data.get("loadingExperience") or {}
+    herkunft = "dieser Seite"
+    if not feld.get("metrics"):
+        feld = data.get("originLoadingExperience") or {}
+        herkunft = "der gesamten Domain"
+    metriken = feld.get("metrics") or {}
+
+    if not metriken:
+        return [Finding(
+            id="perf.crux.keine_daten", category=C, severity=Severity.INFO,
+            title="Keine Felddaten echter Nutzer verfügbar",
+            summary="Google veröffentlicht Core Web Vitals aus echtem "
+                    "Nutzerverkehr erst ab einer Mindestzahl von Aufrufen. "
+                    "Für diese Domain reicht der Verkehr nicht – es bleibt "
+                    "der Laborwert von Lighthouse.",
+            effort_hours=(0, 0), tags=["frontend"], automated=False)]
+
+    zeilen: list[str] = []
+    schlechteste = Severity.OK
+    for schluessel, (label, gut, mittel, einheit, teiler) in VITALS.items():
+        eintrag = metriken.get(schluessel)
+        if not eintrag or "percentile" not in eintrag:
+            continue
+        roh = eintrag["percentile"]
+        wert = roh / teiler
+        anzeige = (f"{wert:.2f}" if einheit == "" else
+                   f"{wert:.2f} {einheit}" if einheit == "s" else
+                   f"{wert:.0f} {einheit}")
+        if roh <= gut:
+            note, sev = "gut", Severity.OK
+        elif roh <= mittel:
+            note, sev = "verbesserungswürdig", Severity.MEDIUM
+        else:
+            note, sev = "schlecht", Severity.HIGH
+        # TTFB ist kein Core Web Vital, sondern eine Diagnose dazu.
+        if schluessel == "EXPERIMENTAL_TIME_TO_FIRST_BYTE" and sev is Severity.HIGH:
+            sev = Severity.MEDIUM
+        if sev.weight > schlechteste.weight:
+            schlechteste = sev
+        zeilen.append(f"{label}: {anzeige} – {note} "
+                      f"(75. Perzentil, also drei von vier Aufrufen)")
+
+    if not zeilen:
+        return []
+
+    gesamt = (feld.get("overall_category") or "").upper()
+    urteil = {"FAST": "besteht", "AVERAGE": "besteht nicht",
+              "SLOW": "besteht nicht"}.get(gesamt, "unklar")
+    return [Finding(
+        id="perf.crux", category=C, severity=schlechteste,
+        title=f"Core Web Vitals aus echtem Nutzerverkehr: {urteil}",
+        summary=f"Gemessen an echten Besuchern {herkunft} über die letzten "
+                f"28 Tage. Das ist der Wert, nach dem Google rankt – der "
+                f"Laborwert von Lighthouse ist nur die Simulation dazu.",
+        evidence=zeilen,
+        recommendation="" if schlechteste is Severity.OK else
+                       "Zuerst die Metrik angehen, die als schlecht bewertet "
+                       "ist; die Einzelmaßnahmen aus Lighthouse zeigen, wo "
+                       "die Zeit verloren geht.",
+        effort_hours=(0, 0) if schlechteste is Severity.OK else (8.0, 40.0),
+        tags=["frontend"], status="evidenced",
+        references=["https://web.dev/articles/vitals"])]
+
+
+def _massnahmen(data: dict) -> list[Finding]:
+    """Die Einzelmaßnahmen aus Lighthouse, nach Zeitgewinn sortiert."""
+    try:
+        audits = data["lighthouseResult"]["audits"]
+    except (KeyError, TypeError):
+        return []
+
+    chancen = []
+    for kennung, audit in audits.items():
+        details = audit.get("details") or {}
+        if details.get("type") != "opportunity":
+            continue
+        gewinn = details.get("overallSavingsMs") or 0
+        if gewinn < 150:      # unter einer Sechstelsekunde lohnt der Aufwand nicht
+            continue
+        chancen.append((gewinn, kennung, audit))
+
+    if not chancen:
+        return []
+    chancen.sort(reverse=True, key=lambda c: c[0])
+
+    zeilen = []
+    for gewinn, kennung, audit in chancen[:8]:
+        bytes_ = (audit.get("details") or {}).get("overallSavingsBytes") or 0
+        zusatz = f", {bytes_ / 1024:.0f} KB" if bytes_ else ""
+        zeilen.append(f"{audit.get('title', kennung)}: "
+                      f"rund {gewinn / 1000:.1f} s{zusatz}")
+
+    gesamt = sum(c[0] for c in chancen) / 1000
+    sev = (Severity.HIGH if gesamt >= 4 else Severity.MEDIUM if gesamt >= 1.5
+           else Severity.LOW)
+    return [Finding(
+        id="perf.massnahmen", category=C, severity=sev,
+        title=f"{len(chancen)} Einzelmaßnahmen mit rund {gesamt:.1f} s Zeitgewinn",
+        summary="Lighthouse beziffert, was jede Maßnahme einspart. Die Summe "
+                "ist eine Obergrenze – die Posten überschneiden sich teilweise.",
+        evidence=zeilen,
+        recommendation="Von oben nach unten abarbeiten. Die ersten zwei bis "
+                       "drei Posten machen erfahrungsgemäß den Großteil aus.",
+        effort_hours=(4.0, 32.0), tags=["frontend"], claude_fixable=True,
+        fix_prompt="Setze die aufgeführten Lighthouse-Maßnahmen um, beginnend "
+                   "mit der mit dem größten Zeitgewinn.")]
+
+
+def _psi(ctx: Context) -> list[Finding]:
+    if not ctx.config.psi_api_key:
+        # Kein Schluessel heisst: Es gibt keine Lighthouse- und keine
+        # Felddaten. Das gehoert in den Bericht, sonst sieht es aus, als
+        # waere gemessen und nichts gefunden worden.
+        return [Finding(
+            id="perf.psi.kein_schluessel", category=C, severity=Severity.INFO,
+            title="Lighthouse und Core Web Vitals nicht abgerufen",
+            summary="Für die Messung mit Google Lighthouse und die Felddaten "
+                    "echter Nutzer wird ein PageSpeed-Insights-Schlüssel "
+                    "benötigt. Ohne ihn beruhen die Performance-Angaben nur "
+                    "auf dem, was sich am Server und am Markup ablesen lässt.",
+            effort_hours=(0, 0), tags=["devops"], automated=False,
+            manual_check="PSI_API_KEY in der Umgebung hinterlegen "
+                         "(Google Cloud Console, PageSpeed Insights API).")]
+
+    data = _psi_abrufen(ctx)
+    if not data:
+        return [Finding(
+            id="perf.psi.fehler", category=C, severity=Severity.INFO,
+            title="PageSpeed Insights nicht erreichbar",
+            summary="Die Abfrage bei Google lieferte kein verwertbares "
+                    "Ergebnis. Die übrigen Performance-Befunde sind davon "
+                    "unberührt.",
+            effort_hours=(0, 0), tags=["devops"], automated=False)]
+
+    return _feld(data) + _lab(data) + _massnahmen(data)
 
 
 def run(ctx: Context) -> list[Finding]:

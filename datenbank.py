@@ -150,10 +150,56 @@ class Domain(Basis):
     naechste_pruefung: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     konto: Mapped["Konto"] = relationship(back_populates="domains")
+    # Ausdruecklich als Beziehung, nicht nur als ON DELETE CASCADE in der
+    # Datenbank: Hier haengt ein lebender Zugangsschluessel zu einer fremden
+    # Installation dran. Ob er beim Loeschen des Kontos verschwindet, darf
+    # nicht davon abhaengen, ob der Datenbanktreiber Fremdschluessel
+    # durchsetzt – SQLite tut das standardmaessig nicht.
+    zugaenge: Mapped[list["Zugang"]] = relationship(
+        back_populates="domain", cascade="all, delete-orphan",
+        passive_deletes=False)
 
     @property
     def nachgewiesen(self) -> bool:
         return self.nachweis_bestaetigt_am is not None
+
+
+class Zugang(Basis):
+    """Ein hinterlegter Backend-Zugang zu einer Domain.
+
+    Nur fuer nachgewiesene Domains: Wer keinen Nachweis erbracht hat, darf
+    hier auch keinen Zugang ablegen – sonst waere das Formular ein Weg,
+    fremde Zugangsdaten unter der eigenen Kennung zu parken.
+
+    Das Geheimnis steht ausschliesslich verschluesselt in `geheim_chiffre`;
+    der Schluessel dazu liegt in der Umgebung. `benutzer` bleibt im Klartext
+    – ein Benutzername oder eine Shopdomain ist kein Geheimnis, und im
+    Fehlerfall muss man sehen koennen, mit welchem Konto es versucht wurde.
+
+    Ein Zugang je Domain. Mehrere Systeme an einer Domain kommen in der
+    Praxis nicht vor, und die Eindeutigkeit erspart die Frage, welcher
+    genommen wird.
+    """
+    __tablename__ = "zugang"
+    __table_args__ = (UniqueConstraint("domain_id", name="uq_zugang_domain"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    domain_id: Mapped[int] = mapped_column(
+        ForeignKey("domain.id", ondelete="CASCADE"))
+    # wordpress_app | wordpress_passwort | shopify
+    art: Mapped[str] = mapped_column(String(30))
+    benutzer: Mapped[str] = mapped_column(String(255))
+    geheim_chiffre: Mapped[str] = mapped_column(Text)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    # Ergebnis des letzten Anmeldeversuchs beim Scan – damit der Kunde sieht,
+    # dass sein Zugang nicht mehr funktioniert, bevor der Bericht leer bleibt.
+    zuletzt_geprueft_am: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True)
+    letzter_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    letzte_meldung: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+    domain: Mapped["Domain"] = relationship(back_populates="zugaenge")
 
 
 class Auftrag(Basis):

@@ -21,9 +21,16 @@ DEFAULT_UA = (
 class AuthConfig:
     """Zugangsdaten für authentifizierte Backend-Scans."""
 
-    mode: str = "none"          # none | wordpress | shopify | cookie | basic
+    # none | wordpress_app | wordpress | shopify | cookie | basic
+    #
+    # wordpress_app ist der empfohlene Weg: ein Anwendungspasswort laesst
+    # sich einzeln widerrufen, oeffnet nur die REST-Schnittstelle und nicht
+    # das wp-admin, und es funktioniert neben Zwei-Faktor-Anmeldung.
+    # `wordpress` mit echtem Passwort bleibt fuer aeltere Installationen.
+    mode: str = "none"
     username: str | None = None
     password: str | None = None
+    app_password: str | None = None      # WordPress-Anwendungspasswort
     login_url: str | None = None
     cookie: str | None = None            # roher Cookie-Header
     headers: dict[str, str] = field(default_factory=dict)
@@ -34,6 +41,7 @@ class AuthConfig:
     @classmethod
     def from_env(cls, base: "AuthConfig | None" = None) -> "AuthConfig":
         cfg = base or cls()
+        cfg.app_password = os.getenv("WEBAUDIT_APP_PASS", cfg.app_password)
         cfg.username = os.getenv("WEBAUDIT_USER", cfg.username)
         cfg.password = os.getenv("WEBAUDIT_PASS", cfg.password)
         cfg.cookie = os.getenv("WEBAUDIT_COOKIE", cfg.cookie)
@@ -42,6 +50,8 @@ class AuthConfig:
         if cfg.mode == "none":
             if cfg.shopify_token:
                 cfg.mode = "shopify"
+            elif cfg.username and cfg.app_password:
+                cfg.mode = "wordpress_app"
             elif cfg.username and cfg.password:
                 cfg.mode = "wordpress"
             elif cfg.cookie:

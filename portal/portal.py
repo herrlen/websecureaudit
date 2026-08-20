@@ -37,6 +37,7 @@ import berichte  # noqa: E402
 import domains  # noqa: E402
 import datenbank  # noqa: E402
 import speicher  # noqa: E402
+import zugaenge  # noqa: E402
 
 _LOG = logging.getLogger("portal")
 
@@ -392,14 +393,56 @@ def domain_hinzufuegen():
     return redirect(url_for("domain_zeigen", domain_id=neu["id"]))
 
 
-@app.route("/domains/<int:domain_id>")
-def domain_zeigen(domain_id: int):
-    _anmeldung_noetig()
+def _domain_seite(domain_id: int, **zusatz):
+    """Die Domainseite. Der Zugangsteil gibt sie mit eigener Meldung erneut aus."""
     try:
         domain = domains.holen(g.konto.id, domain_id)
     except domains.DomainFehler:
         abort(404)
-    return render_template("domain.html", domain=domain)
+    return render_template(
+        "domain.html", domain=domain,
+        zugang=zugaenge.holen(g.konto.id, domain_id),
+        zugang_moeglich=zugaenge.verfuegbar(),
+        arten=zugaenge.ARTEN, **zusatz)
+
+
+@app.route("/domains/<int:domain_id>")
+def domain_zeigen(domain_id: int):
+    _anmeldung_noetig()
+    return _domain_seite(domain_id)
+
+
+@app.route("/domains/<int:domain_id>/zugang", methods=["POST"])
+def zugang_speichern(domain_id: int):
+    _anmeldung_noetig()
+    if request.form.get("verstanden") != "ja":
+        return _domain_seite(domain_id, zugang_fehler=(
+            "Bitte bestätigen Sie, dass Sie zur Hinterlegung berechtigt "
+            "sind.")), 400
+    try:
+        zugaenge.speichern(g.konto.id, domain_id, request.form.get("art", ""),
+                           request.form.get("benutzer", ""),
+                           request.form.get("geheim", ""))
+    except zugaenge.ZugangFehler as fehler:
+        return _domain_seite(domain_id, zugang_fehler=str(fehler)), 400
+    except Exception:  # noqa: BLE001
+        # Bewusst ohne Einzelheiten: Eine Fehlermeldung, die den Chiffretext
+        # oder den Schluesselzustand beschreibt, ist selbst eine Auskunft.
+        _LOG.exception("Zugang konnte nicht gespeichert werden")
+        return _domain_seite(domain_id, zugang_fehler=(
+            "Der Zugang konnte nicht gespeichert werden. Bitte versuchen Sie "
+            "es später erneut.")), 500
+    return _domain_seite(domain_id, zugang_gespeichert=True)
+
+
+@app.route("/domains/<int:domain_id>/zugang/entfernen", methods=["POST"])
+def zugang_entfernen(domain_id: int):
+    _anmeldung_noetig()
+    try:
+        zugaenge.entfernen(g.konto.id, domain_id)
+    except zugaenge.ZugangFehler as fehler:
+        return _domain_seite(domain_id, zugang_fehler=str(fehler)), 400
+    return redirect(url_for("domain_zeigen", domain_id=domain_id))
 
 
 @app.route("/domains/<int:domain_id>/pruefen", methods=["POST"])
@@ -596,7 +639,12 @@ def gesundheit():
                          else "fehlt")
     zustand["geheimnisse"] = ("ok" if not GEHEIMNISSE_FEHLEN
                               else "fehlen: " + ", ".join(GEHEIMNISSE_FEHLEN))
-    fehler = [k for k, v in zustand.items() if v != "ok"]
+    # Kein Fehlerzustand: Ohne Schluessel laeuft das Portal weiter, nur die
+    # Zugangsverwaltung bleibt zu. Das soll man aber sehen koennen.
+    zustand["zugangsverwaltung"] = ("ok" if zugaenge.verfuegbar()
+                                    else "aus (ZUGANG_SCHLUESSEL fehlt)")
+    fehler = [k for k, v in zustand.items()
+              if v != "ok" and k != "zugangsverwaltung"]
     return zustand, (200 if not fehler else 503)
 
 

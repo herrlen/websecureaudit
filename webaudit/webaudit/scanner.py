@@ -8,8 +8,9 @@ from typing import Callable, Iterable
 from . import crawl, fingerprint, golive, infer as infer_mod
 from .auth import login
 from .checks import (accessibility, ai_systems, authn, backend, consent,
-                     currency, evidence, exposure, geo, legal, performance,
-                     privacy, scope_gates, security_headers, seo, tls)
+                     currency, evidence, exposure, geo, legal, mail, mobile,
+                     performance, privacy, scope_gates, security_headers,
+                     seo, tls)
 from .config import Config
 from .context import Context
 from .http import Client, normalize_url
@@ -33,6 +34,8 @@ BEOBACHTUNG: list[tuple[str, object]] = [
     ("SEO", seo),
     ("GEO (KI-Sichtbarkeit & Geo-Targeting)", geo),
     ("Performance", performance),
+    ("Mobile Nutzbarkeit", mobile),
+    ("E-Mail-Zustellbarkeit (SPF, DKIM, DMARC)", mail),
     ("Barrierefreiheit", accessibility),
     ("Consent und § 25 TDDDG", consent),
     ("Pflichtangaben und Informationspflichten", legal),

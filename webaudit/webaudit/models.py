@@ -48,6 +48,7 @@ class Category(enum.Enum):
     GEO_AI = ("geo_ai", "GEO – KI-Sichtbarkeit", "visibility")
     GEO_LOCAL = ("geo_local", "GEO – Geo-Targeting / i18n", "visibility")
     PERFORMANCE = ("performance", "Performance & Core Web Vitals", "visibility")
+    MOBILE = ("mobile", "Mobile Nutzbarkeit", "visibility")
     ACCESSIBILITY = ("accessibility", "Barrierefreiheit / BFSG", "legal")
     BACKEND = ("backend", "Backend / Betrieb", "currency")
     PRIVACY = ("privacy", "Datenschutz / DSGVO", "legal")

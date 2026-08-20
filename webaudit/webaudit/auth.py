@@ -1,6 +1,7 @@
 """Anmeldung an Backends für den authentifizierten Scan.
 
 Unterstützt:
+  * wordpress_app – Anwendungspasswort über die REST-Schnittstelle
   * wordpress – Login über wp-login.php (Benutzer/Passwort)
   * shopify   – Admin-API mit Access-Token
   * cookie    – vorhandenen Session-Cookie mitgeben
@@ -43,6 +44,9 @@ def login(client: Client, base: str, config: Config) -> AuthState:
         return AuthState(True, "cookie", "Session-Cookie gesetzt "
                                          "(Gültigkeit wird beim Zugriff geprüft)")
 
+    if auth.mode == "wordpress_app":
+        return _wordpress_app(client, base, config)
+
     if auth.mode == "wordpress":
         return _wordpress_login(client, base, config)
 
@@ -50,6 +54,64 @@ def login(client: Client, base: str, config: Config) -> AuthState:
         return _shopify_check(client, config)
 
     return AuthState(False, auth.mode, "Unbekannter Auth-Modus")
+
+
+def _wordpress_app(client: Client, base: str, config: Config) -> AuthState:
+    """Anwendungspasswort gegen die REST-Schnittstelle.
+
+    WordPress nimmt Anwendungspasswoerter als HTTP-Basic-Auth entgegen –
+    aber nur an /wp-json, nicht am wp-admin. Genau das ist der Vorzug: Der
+    Schluessel taugt zum Lesen des Bestands und nicht zum Anmelden.
+
+    Die Leerzeichen, die WordPress beim Anzeigen einfuegt, gehoeren nicht
+    zum Passwort.
+    """
+    auth = config.auth
+    if not (auth.username and auth.app_password):
+        return AuthState(False, "wordpress_app",
+                         "Benutzername oder Anwendungspasswort fehlt")
+
+    client.session.auth = (auth.username, auth.app_password.replace(" ", ""))
+    ziel = f"{base.rstrip('/')}/wp-json/wp/v2/users/me?context=edit"
+    page = client.get(ziel, use_cache=False)
+
+    if page.status == 401:
+        client.session.auth = None
+        return AuthState(False, "wordpress_app",
+                         "Anwendungspasswort abgelehnt (401). Ist es noch "
+                         "gültig, und passt der Benutzername?")
+    if page.status == 404:
+        client.session.auth = None
+        return AuthState(False, "wordpress_app",
+                         "Keine REST-Schnittstelle unter /wp-json erreichbar. "
+                         "Manche Sicherheits-Plugins sperren sie ab.")
+    if not page.ok:
+        client.session.auth = None
+        return AuthState(False, "wordpress_app",
+                         f"REST-Schnittstelle antwortete mit "
+                         f"{page.status or page.error}")
+
+    import json
+    try:
+        me = json.loads(page.html)
+        name = me.get("name") or auth.username
+        rollen = me.get("roles") or []
+    except Exception:  # noqa: BLE001
+        client.session.auth = None
+        return AuthState(False, "wordpress_app",
+                         "Antwort der REST-Schnittstelle nicht lesbar")
+
+    if "administrator" not in rollen:
+        # Kein Abbruch: Mit weniger Rechten sind weniger Pruefungen moeglich,
+        # aber die, die gehen, sind es wert.
+        return AuthState(True, "wordpress_app",
+                         f"Angemeldet als {name} (Rollen: {', '.join(rollen) or 'keine'}). "
+                         f"Ohne Administratorrolle bleiben Plugin- und "
+                         f"Benutzerübersicht verschlossen.",
+                         user_display=name)
+    return AuthState(True, "wordpress_app",
+                     f"Angemeldet als {name} über Anwendungspasswort",
+                     user_display=name)
 
 
 def _wordpress_login(client: Client, base: str, config: Config) -> AuthState:

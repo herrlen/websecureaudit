@@ -215,6 +215,17 @@ sie startet das Portal nicht.
 Nach einer Modelländerung erst die Migration fahren, dann neu starten – sonst
 sucht der frische Prozess Spalten, die es noch nicht gibt.
 
+**`ZUGANG_SCHLUESSEL` gehört in die `.env` beider Apps.** Er verschlüsselt die
+hinterlegten Backend-Zugänge der Kunden. Das Portal speichert damit, die
+Verkaufsseite entschlüsselt beim Prüflauf – stehen dort verschiedene Werte,
+lässt sich der gespeicherte Zugang nicht mehr lesen. Erzeugen mit
+`python geheimnis.py`. Ohne den Schlüssel bleibt die Zugangsverwaltung zu;
+`/gesundheit` zeigt das als `zugangsverwaltung: aus`.
+
+**`PSI_API_KEY` gehört in die `.env` der Verkaufsseite** – dort laufen die
+Scans. Ohne ihn fehlen Lighthouse-Wert und Core Web Vitals; der Bericht weist
+darauf hin, statt zu schweigen.
+
 Neustart des Portals – gunicorn beenden, der Supervisor startet neu:
 
 ```bash

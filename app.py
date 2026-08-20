@@ -461,6 +461,64 @@ def _build_pdf(result, summary, plan, claude, version) -> bytes:
             return render_pdf(result, summary, plan, claude, version)
 
 
+def _backend_zugang(config, domain: str) -> dict | None:
+    """Setzt einen hinterlegten Backend-Zugang in die Scan-Konfiguration.
+
+    Die CMS-Pruefung laeuft nur, wenn der Kunde in seinem Profil Zugangsdaten
+    fuer eine nachgewiesene Domain abgelegt hat. Ohne Datenbank oder ohne
+    Schluessel passiert hier schlicht nichts – der Scan laeuft dann wie
+    bisher von aussen.
+
+    Das entschluesselte Geheimnis bleibt in der Konfiguration und darf
+    nirgends protokolliert werden.
+    """
+    try:
+        import zugaenge
+    except ImportError:
+        return None
+    try:
+        zugang = zugaenge.fuer_scan(domain)
+    except Exception:  # noqa: BLE001 - ein Zugangsproblem darf den Scan nicht kippen
+        _LOG.exception("Backend-Zugang fuer %s nicht lesbar", domain)
+        return None
+    if not zugang:
+        return None
+
+    art = zugang["art"]
+    if art == "wordpress_app":
+        config.auth.mode = "wordpress_app"
+        config.auth.username = zugang["benutzer"]
+        config.auth.app_password = zugang["geheim"]
+    elif art == "wordpress_passwort":
+        config.auth.mode = "wordpress"
+        config.auth.username = zugang["benutzer"]
+        config.auth.password = zugang["geheim"]
+    elif art == "shopify":
+        config.auth.mode = "shopify"
+        config.auth.shopify_shop = zugang["benutzer"]
+        config.auth.shopify_token = zugang["geheim"]
+    else:
+        return None
+    _LOG.info("Backend-Zugang fuer %s gesetzt (%s)", domain, art)
+    return zugang
+
+
+def _zugang_ergebnis_merken(zugang: dict, result) -> None:
+    """Haelt fest, ob die Anmeldung geklappt hat.
+
+    Damit sieht der Kunde auf seiner Domainseite, dass der Zugang abgelaufen
+    ist – statt sich zu wundern, warum der Bericht keine Backend-Befunde
+    mehr enthaelt.
+    """
+    try:
+        import zugaenge
+        auth = (result.meta or {}).get("auth") or {}
+        zugaenge.status_merken(zugang["domain_id"], bool(auth.get("ok")),
+                               auth.get("detail", ""))
+    except Exception:  # noqa: BLE001
+        _LOG.exception("Zugangsstatus konnte nicht vermerkt werden")
+
+
 def _run_audit(domain: str, empfaenger: str = "") -> tuple[bytes, dict, dict]:
     """Prüft die Domain und liefert (PDF, Kennzahlen, Mailfassungen)."""
     from webaudit import __version__ as webaudit_version
@@ -472,7 +530,10 @@ def _run_audit(domain: str, empfaenger: str = "") -> tuple[bytes, dict, dict]:
 
     config = Config(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT,
                     nur_oeffentliche_ziele=True)
+    zugang = _backend_zugang(config, domain)
     result = scan(f"https://{domain}", config)
+    if zugang:
+        _zugang_ergebnis_merken(zugang, result)
     if result.errors and not result.findings:
         raise ValueError("; ".join(result.errors))
 
