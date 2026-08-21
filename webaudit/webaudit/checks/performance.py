@@ -195,15 +195,58 @@ VITALS = {
 }
 
 
-def _psi_abrufen(ctx: Context) -> dict | None:
+def _psi_abrufen(ctx: Context) -> tuple[dict | None, str]:
+    """Ergebnis, sonst der Grund im Klartext.
+
+    Der Grund steht im Bericht. Ein abgelehnter Schluessel sah bisher aus wie
+    ein Netzwerkproblem, und die haeufigste Ursache – eine IP-Beschraenkung,
+    die den ausgehenden Weg des Servers nicht kennt – blieb unsichtbar.
+    """
     key = ctx.config.psi_api_key
     if not key:
-        return None
+        return None, ""
     # Nur mobil: Google bewertet seit dem Mobile-First-Index nach der
     # mobilen Fassung, und ein zweiter Abruf verdoppelt die Wartezeit.
     url = ("https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
            f"?url={ctx.base}&strategy=mobile&category=performance&key={key}")
-    return ctx.client.json(url) or None
+    seite = ctx.client.get(url)
+    if seite.ok:
+        try:
+            import json as _json
+            daten = _json.loads(seite.html)
+        except Exception:  # noqa: BLE001
+            return None, "Die Antwort war kein verwertbares JSON."
+        return (daten, "") if daten else (None, "Die Antwort war leer.")
+
+    # Googles Fehlertext nennt bei 403 die aufrufende Adresse – genau das,
+    # was in die Beschraenkung eingetragen werden muss. Der Schluessel selbst
+    # darf dabei nicht in den Bericht geraten; er steht in der angefragten
+    # URL, nicht in der Antwort, deshalb wird nur die Antwort ausgewertet.
+    meldung = ""
+    try:
+        import json as _json
+        meldung = ((_json.loads(seite.html) or {}).get("error") or {}).get(
+            "message", "")
+    except Exception:  # noqa: BLE001
+        meldung = ""
+    if key and meldung:
+        meldung = meldung.replace(key, "<Schlüssel>")
+    if seite.status == 403:
+        grund = ("Google hat den Schlüssel abgelehnt (HTTP 403). Meist ist die "
+                 "IP-Beschränkung des Schlüssels enger als der Weg, den der "
+                 "Server tatsächlich nimmt – oft IPv6 statt IPv4.")
+    elif seite.status == 429:
+        grund = "Das Kontingent des Schlüssels ist erschöpft (HTTP 429)."
+    elif seite.status == 400:
+        grund = ("Google konnte die Adresse nicht prüfen (HTTP 400) – sie muss "
+                 "öffentlich erreichbar sein.")
+    elif seite.error:
+        grund = f"Die Abfrage schlug fehl: {seite.error}"
+    else:
+        grund = f"Die Abfrage antwortete mit HTTP {seite.status}."
+    if meldung:
+        grund += f" Googles Meldung: {meldung}"
+    return None, grund
 
 
 def _lab(data: dict) -> list[Finding]:
@@ -373,15 +416,19 @@ def _psi(ctx: Context) -> list[Finding]:
             manual_check="PSI_API_KEY in der Umgebung hinterlegen "
                          "(Google Cloud Console, PageSpeed Insights API).")]
 
-    data = _psi_abrufen(ctx)
+    data, grund = _psi_abrufen(ctx)
     if not data:
         return [Finding(
             id="perf.psi.fehler", category=C, severity=Severity.INFO,
             title="PageSpeed Insights nicht erreichbar",
             summary="Die Abfrage bei Google lieferte kein verwertbares "
-                    "Ergebnis. Die übrigen Performance-Befunde sind davon "
-                    "unberührt.",
-            effort_hours=(0, 0), tags=["devops"], automated=False)]
+                    f"Ergebnis. {grund} Die übrigen Performance-Befunde sind "
+                    "davon unberührt.",
+            effort_hours=(0, 0), tags=["devops"], automated=False,
+            manual_check="Schlüssel in der Google Cloud Console prüfen: "
+                         "API-Beschränkung auf die PageSpeed Insights API und "
+                         "IP-Beschränkung auf die ausgehende Adresse des "
+                         "Servers, IPv4 und IPv6.")]
 
     return _feld(data) + _lab(data) + _massnahmen(data)
 

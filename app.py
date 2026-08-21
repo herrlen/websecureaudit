@@ -528,8 +528,11 @@ def _run_audit(domain: str, empfaenger: str = "") -> tuple[bytes, dict, dict]:
     from webaudit.roadmap import build as build_roadmap
     from webaudit.scanner import scan
 
-    config = Config(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT,
-                    nur_oeffentliche_ziele=True)
+    # Config.load statt Config: Nur load() liest PSI_API_KEY aus der Umgebung.
+    # Mit dem blossen Konstruktor blieb der Schluessel unbenutzt, auch wenn er
+    # in der .env stand – und der Bericht riet dann an, ihn zu hinterlegen.
+    config = Config.load(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT,
+                         nur_oeffentliche_ziele=True)
     zugang = _backend_zugang(config, domain)
     result = scan(f"https://{domain}", config)
     if zugang:

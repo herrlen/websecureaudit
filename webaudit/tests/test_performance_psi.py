@@ -1,24 +1,41 @@
 """PageSpeed Insights: Felddaten, Laborwert und Einzelmaßnahmen."""
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from webaudit.checks import performance as perf
 from webaudit.config import Config
-from webaudit.models import Severity
+from webaudit.models import Page, Severity
 
 
 class _Ctx:
-    def __init__(self, antwort=None, key="schluessel"):
+    """Doppelgaenger fuer Kontext und HTTP-Client.
+
+    Spricht `get` und liefert eine echte `Page`: Der Abruf wertet seit der
+    Unterscheidung der Fehlergruende den Statuscode aus, nicht nur den Rumpf.
+    """
+
+    def __init__(self, antwort=None, key="schluessel", status=200, fehler=None,
+                 rumpf=None):
         self.base = "https://beispiel.de/"
         self.config = Config(psi_api_key=key)
         self.antwort = antwort
+        self.status = status
+        self.fehler = fehler
+        self.rumpf = rumpf
         self.gefragt: list[str] = []
         self.client = self
 
-    def json(self, url, **kw):
+    def get(self, url, **kw):
         self.gefragt.append(url)
-        return self.antwort
+        if self.rumpf is not None:
+            text = self.rumpf
+        else:
+            text = json.dumps(self.antwort) if self.antwort is not None else ""
+        return Page(url=url, status=self.status, headers={}, html=text,
+                    elapsed_ms=1.0, bytes=len(text), error=self.fehler)
 
 
 def ids(befunde):
@@ -72,6 +89,46 @@ def test_mobil_wird_abgefragt():
 
 def test_keine_antwort():
     assert ids(perf._psi(_Ctx(None))) == {"perf.psi.fehler"}
+
+
+def _fehlerrumpf(meldung):
+    return json.dumps({"error": {"code": 403, "message": meldung}})
+
+
+def test_abgelehnter_schluessel_nennt_die_ip_beschraenkung():
+    """Ein 403 ist fast immer die IP-Beschraenkung – das gehoert in den Text.
+
+    Vorher stand dort nur „nicht erreichbar“, und der Betreiber suchte den
+    Fehler im Netz statt in der Cloud Console.
+    """
+    ctx = _Ctx(status=403, rumpf=_fehlerrumpf(
+        "The provided API key has an IP address restriction."))
+    befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
+    assert "403" in befund.summary
+    assert "IP-Beschränkung" in befund.summary
+    assert "IPv6" in befund.summary
+    assert befund.manual_check
+
+
+def test_der_schluessel_steht_nicht_im_bericht():
+    """Googles Meldung wiederholt gern die Anfrage – samt Schluessel."""
+    ctx = _Ctx(status=403, key="geheim123",
+               rumpf=_fehlerrumpf("Key geheim123 is not authorized."))
+    befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
+    assert "geheim123" not in befund.summary
+    assert "<Schlüssel>" in befund.summary
+
+
+def test_erschoepftes_kontingent():
+    ctx = _Ctx(status=429, rumpf=_fehlerrumpf("Quota exceeded."))
+    befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
+    assert "Kontingent" in befund.summary
+
+
+def test_netzfehler_wird_durchgereicht():
+    ctx = _Ctx(status=0, fehler="Zeitüberschreitung")
+    befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
+    assert "Zeitüberschreitung" in befund.summary
 
 
 # ------------------------------------------------------------------ Felddaten
