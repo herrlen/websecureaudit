@@ -189,6 +189,25 @@ details[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px
   white-space: pre-wrap; word-break: break-word; margin: 5px 0;
   border-left: 2px solid var(--border);
 }
+/* ---- PageSpeed: Torten je Core Web Vital ------------------------------- */
+.torten { display: flex; flex-wrap: wrap; gap: 22px; margin: 16px 0 8px; }
+.torte { margin: 0; text-align: center; width: 132px; }
+.torte svg { display: block; margin: 0 auto; }
+.torte figcaption { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+.torte figcaption b { display: block; font-size: 14px; }
+.torte .wert { display: block; font-weight: 680; font-size: 15px; }
+.torte .muted { display: block; font-size: 11.5px; }
+.stufe { display: inline-block; font-size: 12px; font-weight: 600;
+         padding: 1px 7px; border-radius: 999px; }
+.stufe-gut       { background: var(--good-bg);     color: var(--good-text); }
+.stufe-mittel    { background: var(--warning-bg);  color: #7a5300; }
+.stufe-schlecht  { background: var(--critical-bg); color: var(--critical); }
+.stufe-unbekannt { background: var(--surface-2);   color: var(--ink-3); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .stufe-mittel { color: #f5c95a; }
+}
+:root[data-theme="dark"] .stufe-mittel { color: #f5c95a; }
+
 .callout {
   border-left: 3px solid var(--open); background: var(--open-bg);
   padding: 10px 13px; border-radius: 0 7px 7px 0; margin: 10px 0;

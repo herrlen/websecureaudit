@@ -36,6 +36,98 @@ def _money(v: float) -> str:
     return f"{v:,.0f}".replace(",", ".")
 
 
+STUFEN_FARBE = {"gut": "#0ca30c", "mittel": "#fab219", "schlecht": "#d03b3b",
+                "unbekannt": "#898781"}
+
+
+def _ladezeit_block(result: ScanResult) -> str:
+    """Der PageSpeed-Teil der Mail.
+
+    Bewusst keine Torte: SVG zeigt kein verbreiteter Mailclient an, und ein
+    eingebettetes Bild waere ein Anhang mehr und in der Vorschau oft
+    blockiert. Ein gestapelter Balken aus Tabellenzellen mit Hintergrund-
+    farbe traegt dieselbe Information und funktioniert von Outlook bis
+    Apple Mail. Die Torte steht im Bericht und im PDF.
+    """
+    psi = result.meta.get("psi")
+    if not psi:
+        return ""
+
+    if not psi.get("abgerufen"):
+        if not psi.get("schluessel_da"):
+            text = ("Für Lighthouse und die Core Web Vitals aus echtem "
+                    "Nutzerverkehr war kein Zugang zur PageSpeed-Schnittstelle "
+                    "hinterlegt. Die Performance-Angaben im Bericht beruhen "
+                    "auf Server- und Markup-Messungen.")
+        else:
+            text = psi.get("grund") or "Die Abfrage lieferte kein Ergebnis."
+        return f'''
+    <tr><td style="padding:20px 28px 0;">
+      <div style="font-size:13px;font-weight:700;color:#0b0b0b;
+                  text-transform:uppercase;letter-spacing:.05em;">Ladezeit</div>
+      <div style="font-size:13px;color:#898781;line-height:1.55;margin-top:6px;">
+        {_e(text)}</div>
+    </td></tr>'''
+
+    punkte = psi.get("punkte") or 0
+    farbe = STUFEN_FARBE.get(psi.get("stufe"), "#898781")
+    feld = psi.get("feld") or {}
+
+    balken = ""
+    if feld.get("vorhanden"):
+        for m in feld.get("metriken") or []:
+            teile = ""
+            for s in m.get("verteilung") or []:
+                if not s.get("anteil"):
+                    continue
+                teile += (f'<td width="{s["anteil"]}%" '
+                          f'style="background:{STUFEN_FARBE.get(s["stufe"], "#898781")};'
+                          f'height:9px;font-size:0;line-height:0;">&nbsp;</td>')
+            balken += f'''
+        <tr><td style="padding:8px 0 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="font-size:13px;color:#52514e;width:150px;">{_e(m.get("label", ""))}</td>
+              <td style="font-size:13.5px;font-weight:600;color:#0b0b0b;
+                         text-align:right;width:70px;white-space:nowrap;">{_e(m.get("anzeige", ""))}</td>
+            </tr>
+          </table>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+                 style="border-radius:5px;overflow:hidden;margin-top:3px;">
+            <tr>{teile}</tr>
+          </table>
+        </td></tr>'''
+        einleitung = (f"Core Web Vitals aus echtem Nutzerverkehr: "
+                      f"<b>{_e(feld.get('urteil', ''))}</b>. Die Balken zeigen, "
+                      f"wie sich die Besucher auf die Bewertungsklassen "
+                      f"verteilen – grün gut, gelb verbesserungswürdig, rot "
+                      f"schlecht.")
+    else:
+        einleitung = ("Für Core Web Vitals aus echtem Nutzerverkehr hat die "
+                      "Domain zu wenig Aufrufe – Google veröffentlicht sie erst "
+                      "ab einer Mindestzahl. Es bleibt der Laborwert.")
+
+    return f'''
+    <tr><td style="padding:22px 28px 0;">
+      <div style="font-size:13px;font-weight:700;color:#0b0b0b;
+                  text-transform:uppercase;letter-spacing:.05em;">
+        Ladezeit · Google PageSpeed Insights</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+             style="margin-top:10px;">
+        <tr>
+          <td style="font-size:13px;color:#52514e;">Lighthouse-Performance (mobil)</td>
+          <td style="font-size:20px;font-weight:700;color:{farbe};
+                     text-align:right;white-space:nowrap;">{punkte} / 100</td>
+        </tr>
+      </table>
+      <div style="font-size:12.5px;color:#898781;line-height:1.55;margin-top:6px;">
+        {einleitung}</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        {balken}
+      </table>
+    </td></tr>'''
+
+
 def render_email_html(result: ScanResult, summary: dict, plan: dict,
                       claude: dict, report_url: str = "",
                       absender: str = "") -> str:
@@ -141,6 +233,7 @@ Priorität. Gesamtnote {summary['overall']} von 100.
       </table>
     </td></tr>
 
+{_ladezeit_block(result)}
     <tr><td style="padding:24px 28px 6px;">
       <div style="font-size:13px;font-weight:700;color:#0b0b0b;
                   text-transform:uppercase;letter-spacing:.05em;">
@@ -171,6 +264,46 @@ Priorität. Gesamtnote {summary['overall']} von 100.
 </td></tr>
 </table>
 </body></html>"""
+
+
+def _ladezeit_zeilen(result: ScanResult) -> list[str]:
+    """Der PageSpeed-Teil der Nur-Text-Fassung.
+
+    Die Verteilung als Zahlentripel statt als Balken: In einer Textmail ist
+    „92/5/3 %" praeziser als jede ASCII-Grafik und ueberlebt jeden Client,
+    der die Zeilenlaenge umbricht.
+    """
+    psi = result.meta.get("psi")
+    if not psi:
+        return []
+    if not psi.get("abgerufen"):
+        grund = (psi.get("grund") if psi.get("schluessel_da") else
+                 "Kein Zugang zur PageSpeed-Schnittstelle hinterlegt.")
+        return ["LADEZEIT", "-" * 62, grund or "Nicht gemessen.", ""]
+
+    zeilen = ["LADEZEIT · GOOGLE PAGESPEED INSIGHTS", "-" * 62,
+              f"Lighthouse (mobil)  {psi.get('punkte', 0)}/100 "
+              f"({psi.get('note', '')})"]
+    feld = psi.get("feld") or {}
+    if feld.get("vorhanden"):
+        zeilen.append(f"Core Web Vitals aus echtem Verkehr: "
+                      f"{feld.get('urteil', '')}")
+        zeilen.append("Verteilung der Besucher – gut/mittel/schlecht:")
+        for m in feld.get("metriken") or []:
+            anteile = {v["stufe"]: v["anteil"] for v in (m.get("verteilung") or [])}
+            zeilen.append(
+                f"  {m.get('label', ''):<38} {m.get('anzeige', ''):>9}   "
+                f"{anteile.get('gut', 0)}/{anteile.get('mittel', 0)}/"
+                f"{anteile.get('schlecht', 0)} %")
+    else:
+        zeilen.append("Keine Felddaten: zu wenig Verkehr für den Chrome UX "
+                      "Report. Es bleibt der Laborwert.")
+    massnahmen = psi.get("massnahmen") or {}
+    if massnahmen.get("posten"):
+        zeilen.append(f"{len(massnahmen['posten'])} Einzelmaßnahmen, zusammen "
+                      f"rund {massnahmen.get('summe_s', 0)} s Zeitgewinn")
+    zeilen.append("")
+    return zeilen
 
 
 def render_email_text(result: ScanResult, summary: dict, plan: dict,
@@ -205,6 +338,9 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
         f"Automatisierbar     {plan['automation']['share']} % "
         f"({claude['task_count']} Aufgaben)",
         "",
+    ]
+    zeilen += _ladezeit_zeilen(result)
+    zeilen += [
         "DIE FÜNF DRINGENDSTEN PUNKTE",
         "-" * 62,
     ]

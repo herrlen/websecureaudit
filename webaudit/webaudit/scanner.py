@@ -165,6 +165,11 @@ def scan(target: str, config: Config | None = None,
         "ai_detected": {k: v for k, v in (ctx.extra.get("ai_detected") or {}).items()
                         if k != "html"},
         "login_urls": ctx.extra.get("login_urls", []),
+        # Die PageSpeed-Zahlen selbst, nicht nur als Befundtext: Der Bericht
+        # zeichnet daraus Diagramme, und die Ergebnisdatei behaelt sie, damit
+        # ein spaeter neu gerendertes PDF dieselben Werte zeigt.
+        "psi": ctx.extra.get("psi") or {"abgerufen": False,
+                                        "schluessel_da": False, "grund": ""},
         "counts": golive.summary_counts(result),
     })
     result.finished_at = dt.datetime.now().isoformat(timespec="seconds")

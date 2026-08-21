@@ -1,7 +1,9 @@
 """HTML-Report (eine einzige, in sich geschlossene Datei)."""
 from __future__ import annotations
 
+import copy
 import html as html_mod
+import math
 import re
 from pathlib import Path
 
@@ -118,6 +120,91 @@ def donut_segments(counts: dict, legend) -> list[dict]:
     return segmente
 
 
+# Ampelfarben der PageSpeed-Stufen. Dieselben drei, die Google in der
+# eigenen Oberflaeche zeigt – ein vierter Farbton waere nur Verwirrung.
+STUFEN_FARBE = {"gut": "#0ca30c", "mittel": "#fab219", "schlecht": "#d03b3b",
+                "unbekannt": "#898781"}
+STUFEN_LABEL = {"gut": "gut", "mittel": "verbesserungswürdig",
+                "schlecht": "schlecht", "unbekannt": "nicht bewertet"}
+
+
+def torten_stuecke(anteile: list[dict], radius: float = 54.0,
+                   cx: float = 60.0, cy: float = 60.0) -> list[dict]:
+    """Echte Tortenstuecke als SVG-Pfade.
+
+    Bewusst eine Torte und kein Ring: Der Ring in der Gesamtauswertung zeigt
+    die Verteilung der Befunde. Wenn hier daneben ein zweiter Ring staende,
+    laesen sich beide als dasselbe – die Torte ist auf einen Blick etwas
+    anderes.
+    """
+    gesamt = sum(a.get("anteil", 0) for a in anteile)
+    if gesamt <= 0:
+        return []
+    stuecke, winkel = [], -90.0        # bei 12 Uhr beginnen
+    for a in anteile:
+        anteil = a.get("anteil", 0)
+        if not anteil:
+            continue
+        bruch = anteil / gesamt
+        bogen = bruch * 360.0
+        if bruch >= 0.999:
+            # Ein einziges Stueck deckt den Kreis. Als Bogen liessen sich
+            # Anfang und Ende nicht unterscheiden, deshalb zwei Halbboegen.
+            d = (f"M {cx} {cy - radius} "
+                 f"A {radius} {radius} 0 1 1 {cx} {cy + radius} "
+                 f"A {radius} {radius} 0 1 1 {cx} {cy - radius} Z")
+        else:
+            x1 = cx + radius * math.cos(math.radians(winkel))
+            y1 = cy + radius * math.sin(math.radians(winkel))
+            ende = winkel + bogen
+            x2 = cx + radius * math.cos(math.radians(ende))
+            y2 = cy + radius * math.sin(math.radians(ende))
+            gross = 1 if bogen > 180 else 0
+            d = (f"M {cx} {cy} L {x1:.2f} {y1:.2f} "
+                 f"A {radius} {radius} 0 {gross} 1 {x2:.2f} {y2:.2f} Z")
+        stuecke.append({
+            "d": d,
+            "anteil": anteil,
+            "stufe": a.get("stufe", "unbekannt"),
+            "label": a.get("label", STUFEN_LABEL.get(a.get("stufe"), "")),
+            "farbe": STUFEN_FARBE.get(a.get("stufe"), "#898781"),
+        })
+        winkel += bogen
+    return stuecke
+
+
+def psi_aufbereiten(psi: dict | None) -> dict | None:
+    """Ergaenzt die Rohdaten um alles, was nur die Darstellung braucht.
+
+    Die Rechnerei gehoert nicht in die Vorlage: Ein Jinja-Template, das
+    Bogenwinkel ausrechnet, laesst sich weder testen noch lesen.
+    """
+    if not psi:
+        return None
+    # Tiefe Kopie: Die Darstellungsfelder unten wuerden sonst in
+    # result.meta["psi"] landen und von dort in die abgelegte
+    # Ergebnisdatei – Farbwerte haben in den Messdaten nichts zu suchen.
+    psi = copy.deepcopy(psi)
+    if not psi.get("abgerufen"):
+        return psi
+
+    # Der Punktestand als Ringabschnitt – hier passt der Ring, weil es ein
+    # Anteil an einem Ganzen ist und kein Vergleich mehrerer Gruppen.
+    punkte = psi.get("punkte") or 0
+    laenge = RING * punkte / 100
+    psi["ring"] = {"dash": f"{laenge:.2f} {RING - laenge:.2f}",
+                   "farbe": STUFEN_FARBE.get(psi.get("stufe"), "#898781")}
+
+    for m in psi.get("labor") or []:
+        m["farbe"] = STUFEN_FARBE.get(m.get("stufe"), "#898781")
+
+    feld = psi.get("feld") or {}
+    for m in feld.get("metriken") or []:
+        m["farbe"] = STUFEN_FARBE.get(m.get("stufe"), "#898781")
+        m["torte"] = torten_stuecke(m.get("verteilung") or [])
+    return psi
+
+
 def _verdict_text(result: ScanResult, summary: dict) -> str:
     c = summary["counts"]
     stack = result.stack
@@ -179,6 +266,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
                         Severity.MEDIUM, Severity.LOW, Severity.CONDITIONAL,
                         Severity.OK)]
     donut = donut_segments(summary["counts"], legend)
+    psi = psi_aufbereiten(result.meta.get("psi"))
 
     template = env.get_template("report.html.j2")
     return template.render(
@@ -188,7 +276,8 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         verdict_color=v_color, verdict_bg=v_bg, verdict_mark=v_mark,
         severity_glyph=SEVERITY_GLYPH, status_label=STATUS_LABEL,
         severity_label={s.key: s.label_de for s in Severity},
-        severity_legend=legend, donut=donut,
+        severity_legend=legend, donut=donut, psi=psi,
+        stufen_farbe=STUFEN_FARBE, stufen_label=STUFEN_LABEL,
         scope=scope_data, scope_questions=QUESTIONS,
         scope_confirmed=[k for k in scope_data
                          if k not in ("evidence", "accepted_risks", "inferred")

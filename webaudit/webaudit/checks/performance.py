@@ -195,6 +195,15 @@ VITALS = {
 }
 
 
+def _zahl(wert: float, nachkomma: int) -> str:
+    """Deutsche Schreibweise: Komma als Dezimaltrenner.
+
+    Betrifft nur die Werte, die wir selbst aus dem Perzentil rechnen. Was
+    Google fertig liefert, kommt ueber locale=de bereits richtig an.
+    """
+    return f"{wert:.{nachkomma}f}".replace(".", ",")
+
+
 def _psi_abrufen(ctx: Context) -> tuple[dict | None, str]:
     """Ergebnis, sonst der Grund im Klartext.
 
@@ -207,8 +216,11 @@ def _psi_abrufen(ctx: Context) -> tuple[dict | None, str]:
         return None, ""
     # Nur mobil: Google bewertet seit dem Mobile-First-Index nach der
     # mobilen Fassung, und ein zweiter Abruf verdoppelt die Wartezeit.
+    # locale=de: Google liefert Anzeigewerte und Beschreibungen sonst auf
+    # Englisch – "4.8 s" mit Dezimalpunkt mitten in einem deutschen Bericht.
     url = ("https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
-           f"?url={ctx.base}&strategy=mobile&category=performance&key={key}")
+           f"?url={ctx.base}&strategy=mobile&category=performance"
+           f"&locale=de&key={key}")
     seite = ctx.client.get(url)
     if seite.ok:
         try:
@@ -317,9 +329,9 @@ def _feld(data: dict) -> list[Finding]:
             continue
         roh = eintrag["percentile"]
         wert = roh / teiler
-        anzeige = (f"{wert:.2f}" if einheit == "" else
-                   f"{wert:.2f} {einheit}" if einheit == "s" else
-                   f"{wert:.0f} {einheit}")
+        anzeige = (_zahl(wert, 2) if einheit == "" else
+                   f"{_zahl(wert, 2)} {einheit}" if einheit == "s" else
+                   f"{_zahl(wert, 0)} {einheit}")
         if roh <= gut:
             note, sev = "gut", Severity.OK
         elif roh <= mittel:
@@ -400,8 +412,220 @@ def _massnahmen(data: dict) -> list[Finding]:
                    "mit der mit dem größten Zeitgewinn.")]
 
 
+# --------------------------------------------------------------------------
+# Strukturierte Daten fuer den Bericht
+# --------------------------------------------------------------------------
+# Die Befunde oben sind Fliesstext. Fuer Diagramme und Tabellen braucht der
+# Bericht die Zahlen selbst – deshalb wird die Antwort zusaetzlich in eine
+# schmale, stabile Form gebracht und ueber ctx.extra["psi"] weitergereicht.
+# Bewusst keine Rohantwort: Die ist je nach Seite 300 KB bis 2 MB gross und
+# stuende sonst in jeder abgelegten Ergebnisdatei.
+
+# Laborwerte, die wir zeigen. Reihenfolge ist Anzeigereihenfolge.
+LABOR = [
+    ("largest-contentful-paint", "LCP", "Größter Inhalt sichtbar",
+     "Wann der größte sichtbare Inhaltsblock fertig gezeichnet ist – meist "
+     "das Titelbild oder die Überschrift. Der Wert, den ein Besucher als "
+     "„die Seite ist da“ empfindet. Google nennt bis 2,5 s gut."),
+    ("first-contentful-paint", "FCP", "Erster Inhalt sichtbar",
+     "Wann überhaupt zum ersten Mal etwas erscheint. Bis 1,8 s gut. Ein "
+     "guter FCP bei schlechtem LCP heißt: Es geht schnell los, dauert aber "
+     "lange bis zum Wesentlichen."),
+    ("speed-index", "SI", "Aufbaugeschwindigkeit",
+     "Wie schnell sich der sichtbare Bereich füllt, gemittelt über den "
+     "ganzen Aufbau. Bestraft Seiten, die ruckweise erscheinen."),
+    ("total-blocking-time", "TBT", "Blockierte Zeit",
+     "Wie lange der Hauptthread so beschäftigt war, dass er auf Klicks "
+     "nicht reagiert hätte. Fast immer JavaScript. Bis 200 ms gut."),
+    ("cumulative-layout-shift", "CLS", "Layoutsprünge",
+     "Wie stark Inhalte während des Ladens verrutschen – der Grund, warum "
+     "man auf den falschen Knopf tippt. Bis 0,1 gut."),
+]
+
+# Note aus dem Lighthouse-Teilwert (0..1). Dieselben Schwellen, die Google
+# in der eigenen Oberflaeche als gruen/orange/rot zeigt.
+def _stufe_aus_score(score: float | None) -> tuple[str, str]:
+    if score is None:
+        return "unbekannt", "nicht bewertet"
+    if score >= 0.9:
+        return "gut", "gut"
+    if score >= 0.5:
+        return "mittel", "verbesserungswürdig"
+    return "schlecht", "schlecht"
+
+
+def _labor_daten(data: dict) -> list[dict]:
+    try:
+        audits = data["lighthouseResult"]["audits"]
+    except (KeyError, TypeError):
+        return []
+    raus = []
+    for kennung, kuerzel, label, erklaerung in LABOR:
+        audit = audits.get(kennung) or {}
+        if not audit:
+            continue
+        stufe, note = _stufe_aus_score(audit.get("score"))
+        raus.append({
+            "kennung": kennung,
+            "kuerzel": kuerzel,
+            "label": label,
+            "erklaerung": erklaerung,
+            "anzeige": audit.get("displayValue", "–"),
+            "wert": audit.get("numericValue"),
+            "einheit": audit.get("numericUnit", ""),
+            "stufe": stufe,
+            "note": note,
+        })
+    return raus
+
+
+def _feld_daten(data: dict) -> dict:
+    """Die Verteilung echter Nutzer je Metrik – die Grundlage der Torte.
+
+    CrUX liefert zu jeder Metrik drei Klassen mit ihrem Anteil. Genau das
+    ist die Information, die eine einzelne Zahl unterschlaegt: Ein LCP von
+    2,4 s im 75. Perzentil kann heissen, dass drei Viertel schnell laden –
+    oder dass die Haelfte sehr schnell und ein Viertel sehr langsam ist.
+    """
+    feld = data.get("loadingExperience") or {}
+    herkunft = "dieser Seite"
+    if not (feld.get("metrics") or {}):
+        feld = data.get("originLoadingExperience") or {}
+        herkunft = "der gesamten Domain"
+    metriken = feld.get("metrics") or {}
+    if not metriken:
+        return {"vorhanden": False, "herkunft": "", "metriken": [],
+                "urteil": "", "gesamt": ""}
+
+    KLASSEN = [("gut", "gut"), ("mittel", "verbesserungswürdig"),
+               ("schlecht", "schlecht")]
+    raus = []
+    for schluessel, (label, gut, mittel, einheit, teiler) in VITALS.items():
+        eintrag = metriken.get(schluessel)
+        if not eintrag or "percentile" not in eintrag:
+            continue
+        roh = eintrag["percentile"]
+        wert = roh / teiler
+        anzeige = (_zahl(wert, 2) if einheit == "" else
+                   f"{_zahl(wert, 2)} {einheit}" if einheit == "s" else
+                   f"{_zahl(wert, 0)} {einheit}")
+        if roh <= gut:
+            stufe, note = "gut", "gut"
+        elif roh <= mittel:
+            stufe, note = "mittel", "verbesserungswürdig"
+        else:
+            stufe, note = "schlecht", "schlecht"
+
+        # Anteile in Prozent. Google liefert Bruchteile; sie summieren sich
+        # nicht immer exakt auf 1, deshalb wird der groesste Posten am Ende
+        # auf 100 aufgefuellt statt drei Werte einzeln zu runden.
+        verteilung = []
+        roh_anteile = eintrag.get("distributions") or []
+        for (stufen_key, stufen_label), anteil in zip(KLASSEN, roh_anteile):
+            verteilung.append({
+                "stufe": stufen_key,
+                "label": stufen_label,
+                "anteil": round((anteil.get("proportion") or 0) * 100),
+            })
+        if verteilung:
+            differenz = 100 - sum(v["anteil"] for v in verteilung)
+            groesster = max(verteilung, key=lambda v: v["anteil"])
+            groesster["anteil"] += differenz
+
+        raus.append({
+            "schluessel": schluessel,
+            "label": label,
+            "kuerzel": label.split(" – ")[0],
+            "anzeige": anzeige,
+            "perzentil": roh,
+            "stufe": stufe,
+            "note": note,
+            "schwelle_gut": gut,
+            "verteilung": verteilung,
+            "ist_vital": schluessel != "EXPERIMENTAL_TIME_TO_FIRST_BYTE",
+        })
+
+    gesamt = (feld.get("overall_category") or "").upper()
+    urteil = {"FAST": "besteht", "AVERAGE": "besteht nicht",
+              "SLOW": "besteht nicht"}.get(gesamt, "unklar")
+    return {"vorhanden": True, "herkunft": herkunft, "metriken": raus,
+            "urteil": urteil, "gesamt": gesamt}
+
+
+def _massnahmen_daten(data: dict) -> dict:
+    try:
+        audits = data["lighthouseResult"]["audits"]
+    except (KeyError, TypeError):
+        return {"posten": [], "summe_s": 0.0}
+    chancen = []
+    for kennung, audit in audits.items():
+        details = audit.get("details") or {}
+        if details.get("type") != "opportunity":
+            continue
+        gewinn = details.get("overallSavingsMs") or 0
+        if gewinn < 150:
+            continue
+        chancen.append({
+            "kennung": kennung,
+            "titel": audit.get("title", kennung),
+            "beschreibung": _ohne_markdown(audit.get("description", "")),
+            "sekunden": round(gewinn / 1000, 1),
+            "kb": round((details.get("overallSavingsBytes") or 0) / 1024),
+        })
+    chancen.sort(reverse=True, key=lambda c: c["sekunden"])
+    return {"posten": chancen,
+            "summe_s": round(sum(c["sekunden"] for c in chancen), 1)}
+
+
+_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)]+)\)")
+
+
+def _ohne_markdown(text: str) -> str:
+    """Googles Beschreibungen enthalten Markdown-Links auf web.dev.
+
+    Im Bericht stoert die Klammerform. Der Linktext bleibt, die Adresse
+    faellt weg – sie steht ohnehin bei jedem Posten in der Quelle.
+    """
+    return _LINK.sub(r"\1", text or "").strip()
+
+
+def psi_daten(data: dict | None, grund: str, schluessel_da: bool) -> dict:
+    """Alles, was der Bericht ueber PageSpeed Insights zeigen kann."""
+    if data is None:
+        return {"abgerufen": False,
+                "schluessel_da": schluessel_da,
+                "grund": grund,
+                "strategie": "mobile"}
+    try:
+        lh = data["lighthouseResult"]
+        punkte = round((lh["categories"]["performance"]["score"] or 0) * 100)
+    except (KeyError, TypeError):
+        return {"abgerufen": False, "schluessel_da": schluessel_da,
+                "grund": "Die Antwort enthielt kein Lighthouse-Ergebnis.",
+                "strategie": "mobile"}
+    stufe, note = _stufe_aus_score(punkte / 100)
+    return {
+        "abgerufen": True,
+        "schluessel_da": True,
+        "grund": "",
+        "strategie": "mobile",
+        "geprueft_url": data.get("id", ""),
+        "lighthouse_version": lh.get("lighthouseVersion", ""),
+        "punkte": punkte,
+        "stufe": stufe,
+        "note": note,
+        "labor": _labor_daten(data),
+        "feld": _feld_daten(data),
+        "massnahmen": _massnahmen_daten(data),
+    }
+
+
 def _psi(ctx: Context) -> list[Finding]:
+    # Der Bericht zeigt die Zahlen selbst, nicht nur die Befundtexte. Die
+    # Ablage passiert in jedem Fall – auch beim Fehlschlag, damit der
+    # Bericht den Grund nennen kann, statt den Abschnitt wegzulassen.
     if not ctx.config.psi_api_key:
+        ctx.extra["psi"] = psi_daten(None, "", schluessel_da=False)
         # Kein Schluessel heisst: Es gibt keine Lighthouse- und keine
         # Felddaten. Das gehoert in den Bericht, sonst sieht es aus, als
         # waere gemessen und nichts gefunden worden.
@@ -417,6 +641,7 @@ def _psi(ctx: Context) -> list[Finding]:
                          "(Google Cloud Console, PageSpeed Insights API).")]
 
     data, grund = _psi_abrufen(ctx)
+    ctx.extra["psi"] = psi_daten(data, grund, schluessel_da=True)
     if not data:
         return [Finding(
             id="perf.psi.fehler", category=C, severity=Severity.INFO,

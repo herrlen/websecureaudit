@@ -279,6 +279,25 @@ details[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px
   white-space: pre-wrap; word-break: break-word; margin: 5px 0;
   border-left: 2px solid var(--border);
 }
+/* ---- PageSpeed: Torten je Core Web Vital ------------------------------- */
+.torten { display: flex; flex-wrap: wrap; gap: 22px; margin: 16px 0 8px; }
+.torte { margin: 0; text-align: center; width: 132px; }
+.torte svg { display: block; margin: 0 auto; }
+.torte figcaption { margin-top: 8px; font-size: 13px; line-height: 1.45; }
+.torte figcaption b { display: block; font-size: 14px; }
+.torte .wert { display: block; font-weight: 680; font-size: 15px; }
+.torte .muted { display: block; font-size: 11.5px; }
+.stufe { display: inline-block; font-size: 12px; font-weight: 600;
+         padding: 1px 7px; border-radius: 999px; }
+.stufe-gut       { background: var(--good-bg);     color: var(--good-text); }
+.stufe-mittel    { background: var(--warning-bg);  color: #7a5300; }
+.stufe-schlecht  { background: var(--critical-bg); color: var(--critical); }
+.stufe-unbekannt { background: var(--surface-2);   color: var(--ink-3); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .stufe-mittel { color: #f5c95a; }
+}
+:root[data-theme="dark"] .stufe-mittel { color: #f5c95a; }
+
 .callout {
   border-left: 3px solid var(--open); background: var(--open-bg);
   padding: 10px 13px; border-radius: 0 7px 7px 0; margin: 10px 0;
@@ -453,6 +472,7 @@ footer p { max-width: 90ch; }
       <a href="#freigabe">Freigabe</a>
       <a href="#sicherheit">Sicherheit</a>
       <a href="#aktualitaet">Aktualität</a>
+      <a href="#ladezeit">Ladezeit</a>
       <a href="#sichtbarkeit">SEO &amp; GEO</a>
       <a href="#recht">Recht</a>
       <a href="#ki">KI</a>
@@ -473,10 +493,10 @@ footer p { max-width: 90ch; }
   <h1>Mustershop</h1>
   <div class="meta-row">
     <span><b>http://127.0.0.1:8099/</b></span>
-    <span>2026-08-19, 19:49 Uhr</span>
-    <span>4 Seiten · 81 Requests</span>
+    <span>2026-08-21, 21:27 Uhr</span>
+    <span>4 Seiten · 77 Requests</span>
     <span>Rechtsstand 2026-08-16</span>
-    <span>websecureaudit 1.10.0</span>
+    <span>websecureaudit 1.12.0</span>
   </div>
 </header>
 
@@ -485,40 +505,40 @@ footer p { max-width: 90ch; }
 <div class="scoreboard">
   <div class="gauge">
     <svg width="200" height="200" viewBox="0 0 200 200" role="img"
-         aria-label="Gesamtauswertung: 18 von 100 Punkten, Note
-E. Verteilung der Befunde nach Schwere: 15 Blocker, 3 Kritisch, 34 Hoch, 29 Mittel, 19 Niedrig, 4 Klärung nötig, 1 Bestanden.">
+         aria-label="Gesamtauswertung: 16 von 100 Punkten, Note
+E. Verteilung der Befunde nach Schwere: 15 Blocker, 3 Kritisch, 34 Hoch, 30 Mittel, 21 Niedrig, 4 Klärung nötig, 1 Bestanden.">
       <circle cx="100" cy="100" r="84" fill="none" stroke="var(--surface-2)" stroke-width="18"/>
       <circle cx="100" cy="100" r="84" fill="none" stroke="#d03b3b" stroke-width="18"
-              stroke-dasharray="73.80 453.99" stroke-dashoffset="-0.00">
+              stroke-dasharray="71.70 456.09" stroke-dashoffset="-0.00">
         <title>15 Blocker · 14 %</title>
       </circle>
       <circle cx="100" cy="100" r="84" fill="none" stroke="#d03b3b" stroke-width="18"
-              stroke-dasharray="13.48 514.31" stroke-dashoffset="-75.40">
+              stroke-dasharray="13.06 514.73" stroke-dashoffset="-73.30">
         <title>3 Kritisch · 3 %</title>
       </circle>
       <circle cx="100" cy="100" r="84" fill="none" stroke="#ec835a" stroke-width="18"
-              stroke-dasharray="169.30 358.49" stroke-dashoffset="-90.48">
-        <title>34 Hoch · 32 %</title>
+              stroke-dasharray="164.56 363.23" stroke-dashoffset="-87.96">
+        <title>34 Hoch · 31 %</title>
       </circle>
       <circle cx="100" cy="100" r="84" fill="none" stroke="#fab219" stroke-width="18"
-              stroke-dasharray="144.17 383.62" stroke-dashoffset="-261.38">
-        <title>29 Mittel · 28 %</title>
+              stroke-dasharray="145.01 382.78" stroke-dashoffset="-254.12">
+        <title>30 Mittel · 28 %</title>
       </circle>
       <circle cx="100" cy="100" r="84" fill="none" stroke="#2a78d6" stroke-width="18"
-              stroke-dasharray="93.90 433.89" stroke-dashoffset="-407.15">
-        <title>19 Niedrig · 18 %</title>
+              stroke-dasharray="101.03 426.76" stroke-dashoffset="-400.73">
+        <title>21 Niedrig · 19 %</title>
       </circle>
       <circle cx="100" cy="100" r="84" fill="none" stroke="#4a3aa7" stroke-width="18"
-              stroke-dasharray="18.51 509.28" stroke-dashoffset="-502.66">
+              stroke-dasharray="17.95 509.84" stroke-dashoffset="-503.36">
         <title>4 Klärung nötig · 4 %</title>
       </circle>
       <circle cx="100" cy="100" r="84" fill="none" stroke="#0ca30c" stroke-width="18"
-              stroke-dasharray="3.43 524.36" stroke-dashoffset="-522.76">
+              stroke-dasharray="3.29 524.50" stroke-dashoffset="-522.90">
         <title>1 Bestanden · 1 %</title>
       </circle>
     </svg>
     <div class="val">
-      <div class="num">18</div>
+      <div class="num">16</div>
       <div class="of">von 100</div>
       <div class="grade">Note E · Kritisch</div>
     </div>
@@ -572,12 +592,12 @@ E. Verteilung der Befunde nach Schwere: 15 Blocker, 3 Kritisch, 34 Hoch, 29 Mitt
       </div>
       <div class="score-row">
         <span class="label">Sichtbarkeit &amp; Qualität</span>
-        <span class="num">48</span>
+        <span class="num">34</span>
         <span class="track">
           <svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
             <rect class="track-bg" width="100" height="6" rx="3"></rect>
             <rect class="track-fill stufe-schwach"
-                  width="48" height="6" rx="3"></rect>
+                  width="34" height="6" rx="3"></rect>
           </svg>
         </span>
       </div>
@@ -593,15 +613,16 @@ E. Verteilung der Befunde nach Schwere: 15 Blocker, 3 Kritisch, 34 Hoch, 29 Mitt
   <span class="chip"><span class="dot dot-high"></span>
     <b>34</b> Hoch</span>
   <span class="chip"><span class="dot dot-medium"></span>
-    <b>29</b> Mittel</span>
+    <b>30</b> Mittel</span>
   <span class="chip"><span class="dot dot-low"></span>
-    <b>19</b> Niedrig</span>
+    <b>21</b> Niedrig</span>
   <span class="chip"><span class="dot dot-conditional"></span>
     <b>4</b> Klärung nötig</span>
   <span class="chip"><span class="dot dot-ok"></span>
     <b>1</b> Bestanden</span>
 </div>
 
+<div class="callout note">Externe Versionsabfragen deaktiviert (--no-intel) – es wurde die mitgelieferte Offline-Baseline verwendet.</div>
 <div class="callout note">
 <b>Wie dieser Report zu lesen ist.</b> Jeder Befund führt getrennt aus, wie sicher
 die <i>Beobachtung</i> ist und wie schwer er wiegt. <b>OBSERVED</b> heißt technisch
@@ -630,7 +651,7 @@ war, entscheidet ein Mensch.
     <div class="tiles">
       <div class="tile"><div class="k">Blocker</div>
         <div class="v v-kritisch">15</div></div>
-      <div class="tile"><div class="k">Hoch, offen</div><div class="v">26</div></div>
+      <div class="tile"><div class="k">Hoch, offen</div><div class="v">23</div></div>
       <div class="tile"><div class="k">Offene Fragen</div><div class="v">14</div></div>
       <div class="tile"><div class="k">Fehlende Nachweise</div><div class="v">15</div></div>
       <div class="tile"><div class="k">Manuell zu prüfen</div><div class="v">38</div></div>
@@ -1242,6 +1263,23 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <summary>
         <span class="sev sev-info"><span class="glyph">i</span>Info</span>
 
+        <span class="ftitle">E-Mail-Prüfung übersprungen</span>
+      </summary>
+      <div class="fbody">
+        <p>Für SPF, DKIM und DMARC wird DNS-Zugriff benötigt (dnspython ist nicht installiert).</p>
+        <div class="tagrow">
+<span class="tag manual">Prüfung nur manuell</span>        </div>
+        <p class="metaline">
+          <span>Aufwand 0–0 h</span>
+          <span>OBSERVED · technisch beobachtet</span>
+          <span class="mono">mail.dns.fehlt</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="info" >
+      <summary>
+        <span class="sev sev-info"><span class="glyph">i</span>Info</span>
+
         <span class="ftitle">Cross-Origin-Opener-Policy fehlt</span>
       </summary>
       <div class="fbody">
@@ -1428,12 +1466,12 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
       <summary>
         <span class="sev sev-critical"><span class="glyph">!</span>Kritisch</span>
 
-        <span class="ftitle">WordPress veraltet (5.9.3 → 7.0.4)</span>
+        <span class="ftitle">WordPress veraltet (5.9.3 → 6.8.2)</span>
       </summary>
       <div class="fbody">
         <p>Veraltete WordPress-Kernversionen sind das häufigste Einfallstor für automatisierte Massenangriffe.</p>
         <h4>Belege</h4>
-<div class="evidence">Erkannt: 5.9.3</div><div class="evidence">Aktuell: 7.0.4</div><div class="evidence">Abstand: major</div>        <h4>Empfehlung</h4>
+<div class="evidence">Erkannt: 5.9.3</div><div class="evidence">Aktuell: 6.8.2</div><div class="evidence">Abstand: major</div>        <h4>Empfehlung</h4>
         <p>Core-Update auf Staging einspielen, testen, danach produktiv; automatische Minor-Updates aktivieren.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
@@ -1451,66 +1489,20 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
       <summary>
         <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
 
-        <span class="ftitle">jquery 1.12.4 hat bekannte Schwachstellen (4)</span>
+        <span class="ftitle">jquery veraltet (1.12.4 → 3.7.1)</span>
       </summary>
       <div class="fbody">
-        <p>Für die eingesetzte Version sind öffentlich dokumentierte Sicherheitslücken registriert.</p>
+        <p>Keine offene CVE gefunden, die Version liegt aber deutlich hinter dem aktuellen Stand.</p>
         <h4>Belege</h4>
-<div class="evidence">GHSA-6c3j-c64m-qhgq: XSS in jQuery as used in Drupal, Backdrop CMS, and other products</div><div class="evidence">GHSA-gxr4-xjj5-5px2: Potential XSS vulnerability in jQuery</div><div class="evidence">GHSA-jpcq-cgw6-v4j6: Potential XSS vulnerability in jQuery</div><div class="evidence">GHSA-rmxg-73gg-4p98: Cross-Site Scripting (XSS) in jquery</div>        <h4>Empfehlung</h4>
-        <p>Auf 1.19.0 aktualisieren.</p>
+<div class="evidence">Erkannt: 1.12.4</div><div class="evidence">Empfohlen: ≥ 3.7.1</div>        <h4>Empfehlung</h4>
+        <p>Auf 3.7.1 oder neuer aktualisieren.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
         <p class="metaline">
-          <span>Aufwand 1.0–6.0 h</span>
+          <span>Aufwand 0.5–4.0 h</span>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
-          <span class="mono">cur.lib.vuln.jquery</span>
-        </p>
-        <h4>Referenzen</h4>
-        <p class="sub"><a href="https://osv.dev/vulnerability/GHSA-6c3j-c64m-qhgq">https://osv.dev/vulnerability/GHSA-6c3j-c64m-qhgq</a> · <a href="https://osv.dev/vulnerability/GHSA-gxr4-xjj5-5px2">https://osv.dev/vulnerability/GHSA-gxr4-xjj5-5px2</a> · <a href="https://osv.dev/vulnerability/GHSA-jpcq-cgw6-v4j6">https://osv.dev/vulnerability/GHSA-jpcq-cgw6-v4j6</a> · <a href="https://osv.dev/vulnerability/GHSA-rmxg-73gg-4p98">https://osv.dev/vulnerability/GHSA-rmxg-73gg-4p98</a></p>
-      </div>
-    </details>
-    <details class="finding" data-sev="high" open>
-      <summary>
-        <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
-
-        <span class="ftitle">jquery-migrate 3.0.1 hat bekannte Schwachstellen (4)</span>
-      </summary>
-      <div class="fbody">
-        <p>Für die eingesetzte Version sind öffentlich dokumentierte Sicherheitslücken registriert.</p>
-        <h4>Belege</h4>
-<div class="evidence">GHSA-6c3j-c64m-qhgq: XSS in jQuery as used in Drupal, Backdrop CMS, and other products</div><div class="evidence">GHSA-gxr4-xjj5-5px2: Potential XSS vulnerability in jQuery</div><div class="evidence">GHSA-jpcq-cgw6-v4j6: Potential XSS vulnerability in jQuery</div><div class="evidence">GHSA-rmxg-73gg-4p98: Cross-Site Scripting (XSS) in jquery</div>        <h4>Empfehlung</h4>
-        <p>Auf 1.19.0 aktualisieren.</p>
-        <div class="tagrow">
-<span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
-        <p class="metaline">
-          <span>Aufwand 1.0–6.0 h</span>
-          <span>OBSERVED · technisch beobachtet</span>
-          <span>Beobachtungssicherheit 90 %</span>
-          <span class="mono">cur.lib.vuln.jquery-migrate</span>
-        </p>
-        <h4>Referenzen</h4>
-        <p class="sub"><a href="https://osv.dev/vulnerability/GHSA-6c3j-c64m-qhgq">https://osv.dev/vulnerability/GHSA-6c3j-c64m-qhgq</a> · <a href="https://osv.dev/vulnerability/GHSA-gxr4-xjj5-5px2">https://osv.dev/vulnerability/GHSA-gxr4-xjj5-5px2</a> · <a href="https://osv.dev/vulnerability/GHSA-jpcq-cgw6-v4j6">https://osv.dev/vulnerability/GHSA-jpcq-cgw6-v4j6</a> · <a href="https://osv.dev/vulnerability/GHSA-rmxg-73gg-4p98">https://osv.dev/vulnerability/GHSA-rmxg-73gg-4p98</a></p>
-      </div>
-    </details>
-    <details class="finding" data-sev="high" open>
-      <summary>
-        <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
-
-        <span class="ftitle">Webserver-Version ohne Support (nginx/1.14.0 )</span>
-      </summary>
-      <div class="fbody">
-        <p>nginx 1.14.0 hat das Support-Ende erreicht (2019-04-23).</p>
-        <h4>Belege</h4>
-<div class="evidence">Server-Header: nginx/1.14.0 </div>        <h4>Empfehlung</h4>
-        <p>Webserver auf eine unterstützte Version anheben.</p>
-        <div class="tagrow">
-<span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
-        <p class="metaline">
-          <span>Aufwand 2.0–8.0 h</span>
-          <span>OBSERVED · technisch beobachtet</span>
-          <span>Beobachtungssicherheit 90 %</span>
-          <span class="mono">cur.server.eol</span>
+          <span class="mono">cur.lib.old.jquery</span>
         </p>
       </div>
     </details>
@@ -1518,12 +1510,12 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
       <summary>
         <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
 
-        <span class="ftitle">WooCommerce veraltet (6.1.0 → 11.0.1)</span>
+        <span class="ftitle">WooCommerce veraltet (6.1.0 → 9.9.0)</span>
       </summary>
       <div class="fbody">
         <p>WooCommerce-Lücken betreffen direkt Bestell- und Kundendaten und werden aktiv ausgenutzt.</p>
         <h4>Belege</h4>
-<div class="evidence">Erkannt: 6.1.0</div><div class="evidence">Aktuell: 11.0.1</div>        <h4>Empfehlung</h4>
+<div class="evidence">Erkannt: 6.1.0</div><div class="evidence">Aktuell: 9.9.0</div>        <h4>Empfehlung</h4>
         <p>Update auf Staging testen (Checkout, Zahlungen, Versand, Steuern), dann produktiv ausrollen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
@@ -1532,27 +1524,6 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">cur.woo.outdated</span>
-        </p>
-      </div>
-    </details>
-    <details class="finding" data-sev="high" open>
-      <summary>
-        <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
-
-        <span class="ftitle">2 veraltete WordPress-Plugins</span>
-      </summary>
-      <div class="fbody">
-        <p>Plugin-Schwachstellen sind der mit Abstand häufigste Kompromittierungsweg bei WordPress-Installationen.</p>
-        <h4>Belege</h4>
-<div class="evidence">contact-form-7: 5.4.1 → 6.1.7</div><div class="evidence">woocommerce: 6.1.0 → 11.0.1</div>        <h4>Empfehlung</h4>
-        <p>Updates gebündelt auf Staging einspielen, testen, dann produktiv. Danach automatische Updates für unkritische Plugins aktivieren.</p>
-        <div class="tagrow">
-<span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
-        <p class="metaline">
-          <span>Aufwand 2.0–10.0 h</span>
-          <span>OBSERVED · technisch beobachtet</span>
-          <span>Beobachtungssicherheit 90 %</span>
-          <span class="mono">cur.wp.plugins.outdated</span>
         </p>
       </div>
     </details>
@@ -1573,6 +1544,27 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">cur.analytics.ua_eol</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="medium" >
+      <summary>
+        <span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span>
+
+        <span class="ftitle">2 Plugins nicht im offiziellen Verzeichnis</span>
+      </summary>
+      <div class="fbody">
+        <p>Premium-/Custom-Plugins lassen sich nicht automatisch gegen einen Release-Feed prüfen. Genau hier fehlen Updates oft am längsten.</p>
+        <h4>Belege</h4>
+<div class="evidence">contact-form-7 5.4.1</div><div class="evidence">woocommerce 6.1.0</div>        <h4>Empfehlung</h4>
+        <p>Lizenzstatus und Update-Kanal je Plugin dokumentieren; für Custom-Code ein Repository mit Review-Prozess einführen.</p>
+        <div class="tagrow">
+<span class="tag">GDPR-Art-32-1-b</span><span class="tag">OWASP-Top10-2025-A03</span><span class="tag">NIS2-§30-BSIG</span>        </div>
+        <p class="metaline">
+          <span>Aufwand 1.0–4.0 h</span>
+          <span>OBSERVED · technisch beobachtet</span>
+          <span>Beobachtungssicherheit 90 %</span>
+          <span class="mono">cur.wp.plugins.premium</span>
         </p>
       </div>
     </details>
@@ -1618,6 +1610,268 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
       </div>
     </details>
 
+</section>
+
+<section id="ladezeit">
+<h2>Ladezeit: Google PageSpeed Insights</h2>
+
+
+<p class="sub">Gemessen am mobileen Abbild der Startseite mit
+Lighthouse 13.4.1. Google bewertet seit dem
+Mobile-First-Index nach der mobilen Fassung – deshalb wird nur diese
+abgefragt.</p>
+
+<div class="scoreboard">
+  <div class="gauge">
+    <svg width="200" height="200" viewBox="0 0 200 200" role="img"
+         aria-label="Lighthouse-Performance: 41 von 100 Punkten, schlecht.">
+      <circle cx="100" cy="100" r="84" fill="none" stroke="var(--surface-2)" stroke-width="18"/>
+      <circle cx="100" cy="100" r="84" fill="none" stroke="#d03b3b"
+              stroke-width="18" stroke-dasharray="216.39 311.40"
+              stroke-linecap="round"/>
+    </svg>
+    <div class="val">
+      <div class="num">41</div>
+      <div class="of">von 100</div>
+      <div class="grade">Lighthouse · schlecht</div>
+    </div>
+  </div>
+  <div>
+    <p><b>Zwei Messungen, die nicht dasselbe sind.</b> Der Punktestand links ist
+    der <i>Laborwert</i>: eine einzelne Messung unter genormten Bedingungen –
+    gedrosseltes Mobilfunknetz, Mittelklassegerät, leerer Cache. Er ist
+    reproduzierbar und eignet sich, um Änderungen zu vergleichen.</p>
+    <p>Wonach Google tatsächlich rankt, sind die <i>Felddaten</i>: was echte
+    Besucher in den letzten 28 Tagen erlebt haben. Sie stehen weiter unten –
+    sofern die Seite genug Verkehr hat, dass Google sie veröffentlicht. Weichen
+    beide auseinander, gilt das Feld.</p>
+    <p>Die Core Web Vitals aus echtem Verkehr <b>besteht nicht</b> für
+    dieser Seite.</p>
+  </div>
+</div>
+
+<h3>Core Web Vitals aus echtem Nutzerverkehr</h3>
+<p>Erhoben im Chrome UX Report über die letzten 28 Tage, gemessen an
+dieser Seite. Jede Torte zeigt, wie sich die Besucher auf die drei
+Bewertungsklassen verteilen – das ist die Information, die eine einzelne Zahl
+unterschlägt: Ein mittelmäßiger Durchschnitt kann bedeuten, dass alle
+mittelmäßig laden, oder dass die meisten sehr schnell laden und eine Minderheit
+sehr langsam. Nur der zweite Fall hat eine klare Ursache.</p>
+
+<div class="torten">
+  <figure class="torte">
+    <svg viewBox="0 0 120 120" width="120" height="120" role="img"
+         aria-label="LCP – größter Inhalt sichtbar: 4,10 s, schlecht. Verteilung: 38 Prozent gut, 27 Prozent verbesserungswürdig, 35 Prozent schlecht.">
+      <path d="M 60.0 60.0 L 60.00 6.00 A 54.0 54.0 0 0 1 96.97 99.36 Z" fill="#0ca30c" stroke="var(--plane)" stroke-width="1.5">
+        <title>gut: 38 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 96.97 99.36 A 54.0 54.0 0 0 1 16.31 91.74 Z" fill="#fab219" stroke="var(--plane)" stroke-width="1.5">
+        <title>verbesserungswürdig: 27 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 16.31 91.74 A 54.0 54.0 0 0 1 60.00 6.00 Z" fill="#d03b3b" stroke="var(--plane)" stroke-width="1.5">
+        <title>schlecht: 35 %</title>
+      </path>
+    </svg>
+    <figcaption>
+      <b>LCP</b>
+      <span class="wert tnum">4,10 s</span>
+      <span class="stufe stufe-schlecht">schlecht</span>
+    </figcaption>
+  </figure>
+  <figure class="torte">
+    <svg viewBox="0 0 120 120" width="120" height="120" role="img"
+         aria-label="INP – Reaktion auf Eingaben: 312 ms, verbesserungswürdig. Verteilung: 54 Prozent gut, 33 Prozent verbesserungswürdig, 13 Prozent schlecht.">
+      <path d="M 60.0 60.0 L 60.00 6.00 A 54.0 54.0 0 1 1 46.57 112.30 Z" fill="#0ca30c" stroke="var(--plane)" stroke-width="1.5">
+        <title>gut: 54 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 46.57 112.30 A 54.0 54.0 0 0 1 20.64 23.03 Z" fill="#fab219" stroke="var(--plane)" stroke-width="1.5">
+        <title>verbesserungswürdig: 33 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 20.64 23.03 A 54.0 54.0 0 0 1 60.00 6.00 Z" fill="#d03b3b" stroke="var(--plane)" stroke-width="1.5">
+        <title>schlecht: 13 %</title>
+      </path>
+    </svg>
+    <figcaption>
+      <b>INP</b>
+      <span class="wert tnum">312 ms</span>
+      <span class="stufe stufe-mittel">verbesserungswürdig</span>
+    </figcaption>
+  </figure>
+  <figure class="torte">
+    <svg viewBox="0 0 120 120" width="120" height="120" role="img"
+         aria-label="CLS – Layoutsprünge: 0,21, verbesserungswürdig. Verteilung: 61 Prozent gut, 26 Prozent verbesserungswürdig, 13 Prozent schlecht.">
+      <path d="M 60.0 60.0 L 60.00 6.00 A 54.0 54.0 0 1 1 25.58 101.61 Z" fill="#0ca30c" stroke="var(--plane)" stroke-width="1.5">
+        <title>gut: 61 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 25.58 101.61 A 54.0 54.0 0 0 1 20.64 23.03 Z" fill="#fab219" stroke="var(--plane)" stroke-width="1.5">
+        <title>verbesserungswürdig: 26 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 20.64 23.03 A 54.0 54.0 0 0 1 60.00 6.00 Z" fill="#d03b3b" stroke="var(--plane)" stroke-width="1.5">
+        <title>schlecht: 13 %</title>
+      </path>
+    </svg>
+    <figcaption>
+      <b>CLS</b>
+      <span class="wert tnum">0,21</span>
+      <span class="stufe stufe-mittel">verbesserungswürdig</span>
+    </figcaption>
+  </figure>
+  <figure class="torte">
+    <svg viewBox="0 0 120 120" width="120" height="120" role="img"
+         aria-label="TTFB – erste Antwort des Servers: 1,45 s, verbesserungswürdig. Verteilung: 42 Prozent gut, 34 Prozent verbesserungswürdig, 24 Prozent schlecht.">
+      <path d="M 60.0 60.0 L 60.00 6.00 A 54.0 54.0 0 0 1 86.01 107.32 Z" fill="#0ca30c" stroke="var(--plane)" stroke-width="1.5">
+        <title>gut: 42 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 86.01 107.32 A 54.0 54.0 0 0 1 6.11 56.61 Z" fill="#fab219" stroke="var(--plane)" stroke-width="1.5">
+        <title>verbesserungswürdig: 34 %</title>
+      </path>
+      <path d="M 60.0 60.0 L 6.11 56.61 A 54.0 54.0 0 0 1 60.00 6.00 Z" fill="#d03b3b" stroke="var(--plane)" stroke-width="1.5">
+        <title>schlecht: 24 %</title>
+      </path>
+    </svg>
+    <figcaption>
+      <b>TTFB</b>
+      <span class="wert tnum">1,45 s</span>
+      <span class="stufe stufe-mittel">verbesserungswürdig</span>
+<span class="muted">Diagnose, kein Vital</span>    </figcaption>
+  </figure>
+</div>
+
+<div class="chips">
+  <span class="chip"><span class="dot dot-ok"></span> gut</span>
+  <span class="chip"><span class="dot dot-medium"></span> verbesserungswürdig</span>
+  <span class="chip"><span class="dot dot-blocker"></span> schlecht</span>
+</div>
+
+<div class="table-card">
+<table>
+  <thead>
+    <tr><th>Metrik</th><th>75. Perzentil</th><th>Bewertung</th>
+        <th>gut</th><th>mittel</th><th>schlecht</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>LCP – größter Inhalt sichtbar</td>
+      <td class="tnum">4,10 s</td>
+      <td><span class="stufe stufe-schlecht">schlecht</span></td>
+<td class="tnum">38 %</td><td class="tnum">27 %</td><td class="tnum">35 %</td>    </tr>
+    <tr>
+      <td>INP – Reaktion auf Eingaben</td>
+      <td class="tnum">312 ms</td>
+      <td><span class="stufe stufe-mittel">verbesserungswürdig</span></td>
+<td class="tnum">54 %</td><td class="tnum">33 %</td><td class="tnum">13 %</td>    </tr>
+    <tr>
+      <td>CLS – Layoutsprünge</td>
+      <td class="tnum">0,21</td>
+      <td><span class="stufe stufe-mittel">verbesserungswürdig</span></td>
+<td class="tnum">61 %</td><td class="tnum">26 %</td><td class="tnum">13 %</td>    </tr>
+    <tr>
+      <td>TTFB – erste Antwort des Servers</td>
+      <td class="tnum">1,45 s</td>
+      <td><span class="stufe stufe-mittel">verbesserungswürdig</span></td>
+<td class="tnum">42 %</td><td class="tnum">34 %</td><td class="tnum">24 %</td>    </tr>
+  </tbody>
+</table>
+</div>
+<p class="sub">Der ausgewiesene Wert ist das 75. Perzentil: drei von vier
+Aufrufen waren mindestens so schnell. Google nimmt bewusst nicht den
+Durchschnitt – der verdeckt genau die langsamen Aufrufe, um die es geht.</p>
+
+
+<h3>Laborwerte im Einzelnen</h3>
+<p>Eine Messung unter genormten Bedingungen. Sie sagt nicht, wie schnell Ihre
+Seite für einen bestimmten Besucher ist, sondern wie schnell sie unter immer
+gleichen Bedingungen ist – und genau deshalb lässt sich damit vergleichen, ob
+eine Änderung etwas gebracht hat.</p>
+<div class="table-card">
+<table>
+  <thead><tr><th>Metrik</th><th>Wert</th><th>Bewertung</th><th>Was sie misst</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><b>LCP</b> – Größter Inhalt sichtbar</td>
+      <td class="tnum">4,8 s</td>
+      <td><span class="stufe stufe-schlecht">schlecht</span></td>
+      <td class="sub">Wann der größte sichtbare Inhaltsblock fertig gezeichnet ist – meist das Titelbild oder die Überschrift. Der Wert, den ein Besucher als „die Seite ist da“ empfindet. Google nennt bis 2,5 s gut.</td>
+    </tr>
+    <tr>
+      <td><b>FCP</b> – Erster Inhalt sichtbar</td>
+      <td class="tnum">2,1 s</td>
+      <td><span class="stufe stufe-mittel">verbesserungswürdig</span></td>
+      <td class="sub">Wann überhaupt zum ersten Mal etwas erscheint. Bis 1,8 s gut. Ein guter FCP bei schlechtem LCP heißt: Es geht schnell los, dauert aber lange bis zum Wesentlichen.</td>
+    </tr>
+    <tr>
+      <td><b>SI</b> – Aufbaugeschwindigkeit</td>
+      <td class="tnum">5,4 s</td>
+      <td><span class="stufe stufe-schlecht">schlecht</span></td>
+      <td class="sub">Wie schnell sich der sichtbare Bereich füllt, gemittelt über den ganzen Aufbau. Bestraft Seiten, die ruckweise erscheinen.</td>
+    </tr>
+    <tr>
+      <td><b>TBT</b> – Blockierte Zeit</td>
+      <td class="tnum">890 ms</td>
+      <td><span class="stufe stufe-schlecht">schlecht</span></td>
+      <td class="sub">Wie lange der Hauptthread so beschäftigt war, dass er auf Klicks nicht reagiert hätte. Fast immer JavaScript. Bis 200 ms gut.</td>
+    </tr>
+    <tr>
+      <td><b>CLS</b> – Layoutsprünge</td>
+      <td class="tnum">0,18</td>
+      <td><span class="stufe stufe-mittel">verbesserungswürdig</span></td>
+      <td class="sub">Wie stark Inhalte während des Ladens verrutschen – der Grund, warum man auf den falschen Knopf tippt. Bis 0,1 gut.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Einzelmaßnahmen mit beziffertem Zeitgewinn</h3>
+<p>Lighthouse beziffert, was jede Maßnahme einspart. Die Summe von
+<b>rund 6.9 s</b> ist eine <i>Obergrenze</i> – die
+Posten überschneiden sich teilweise, weil dieselbe Datei in mehreren Zeilen
+auftauchen kann. Von oben nach unten abarbeiten; die ersten zwei bis drei
+Posten machen erfahrungsgemäß den Großteil aus.</p>
+<div class="table-card">
+<table>
+  <thead><tr><th>Maßnahme</th><th>Zeitgewinn</th><th>Volumen</th><th>Worum es geht</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Ungenutztes JavaScript entfernen</td>
+      <td class="tnum">2.4 s</td>
+      <td class="tnum">612 KB</td>
+      <td class="sub">Reduziert die Übertragung und die Zeit, die der Hauptthread mit Auswerten verbringt. Mehr dazu</td>
+    </tr>
+    <tr>
+      <td>Bilder in modernen Formaten ausliefern</td>
+      <td class="tnum">1.9 s</td>
+      <td class="tnum">848 KB</td>
+      <td class="sub">WebP und AVIF sind deutlich kleiner als JPEG und PNG bei gleicher Qualität.</td>
+    </tr>
+    <tr>
+      <td>Rendering-blockierende Ressourcen beseitigen</td>
+      <td class="tnum">1.3 s</td>
+      <td class="tnum">96 KB</td>
+      <td class="sub">Stylesheets und Skripte im Kopf verzögern den ersten Bildaufbau.</td>
+    </tr>
+    <tr>
+      <td>Ungenutztes CSS entfernen</td>
+      <td class="tnum">0.7 s</td>
+      <td class="tnum">174 KB</td>
+      <td class="sub">Ungenutzte Regeln müssen trotzdem übertragen und ausgewertet werden.</td>
+    </tr>
+    <tr>
+      <td>Antwortzeit des Servers verkürzen</td>
+      <td class="tnum">0.6 s</td>
+      <td class="tnum">–</td>
+      <td class="sub">Die Zeit bis zum ersten Byte geht direkt in jede weitere Messung ein.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="callout note">
+<b>Warum das hier steht.</b> Ladezeit ist keine reine Komfortfrage. Die Core Web
+Vitals sind ein bestätigter Rankingfaktor, und sie schlagen unmittelbar auf die
+Abbruchquote durch. Zugleich ist es der Bereich, in dem eine einzelne
+technische Maßnahme oft mehr bewegt als monatelange inhaltliche Arbeit –
+deshalb die Bezifferung oben statt einer allgemeinen Empfehlung.
+</div>
 </section>
 
 <section id="sichtbarkeit">
@@ -1803,6 +2057,27 @@ Disallow: /
       <summary>
         <span class="sev sev-low"><span class="glyph">•</span>Niedrig</span>
 
+        <span class="ftitle">1 tote Links nach außen</span>
+      </summary>
+      <div class="fbody">
+        <p>Verweise auf fremde Seiten, die nicht mehr erreichbar sind. Kein Fehler der eigenen Website, aber sichtbar für jeden Besucher.</p>
+        <h4>Belege</h4>
+<div class="evidence">https://idp.example/oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://127.0.0.1/cb → HTTPSConnectionPool(host=&#39;idp.example&#39;, port=443): Max retries exceeded with url: /oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://127.0.0.1/cb (Caused by NameResolutionError(&#34;HTTPSConnection(host=&#39;idp.example&#39;, port=443): Failed to resolve &#39;idp.example&#39; ([Errno 8] nodename nor servname provided, or not known)&#34;)) (verlinkt auf http://127.0.0.1:8099/login)</div>        <h4>Empfehlung</h4>
+        <p>Ziel aktualisieren, auf eine Archivfassung verweisen oder den Link entfernen.</p>
+        <div class="tagrow">
+<span class="tag auto">Behebung automatisierbar</span>        </div>
+        <p class="metaline">
+          <span>Aufwand 0.5–3.0 h</span>
+          <span>OBSERVED · technisch beobachtet</span>
+          <span>Beobachtungssicherheit 90 %</span>
+          <span class="mono">seo.broken_links.extern</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev sev-low"><span class="glyph">•</span>Niedrig</span>
+
         <span class="ftitle">Mehrere H1-Überschriften</span>
       </summary>
       <div class="fbody">
@@ -1817,6 +2092,27 @@ Disallow: /
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">seo.h1.multiple</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="low" >
+      <summary>
+        <span class="sev sev-low"><span class="glyph">•</span>Niedrig</span>
+
+        <span class="ftitle">3 interne Links zeigen noch auf http://</span>
+      </summary>
+      <div class="fbody">
+        <p>Jeder Aufruf läuft erst unverschlüsselt und wird dann umgeleitet. Das kostet einen Sprung und öffnet ein Zeitfenster, in dem sich die Anfrage umbiegen lässt.</p>
+        <h4>Belege</h4>
+<div class="evidence">http://127.0.0.1:8099/produkte (verlinkt auf http://127.0.0.1:8099/)</div><div class="evidence">http://127.0.0.1:8099/kontakt (verlinkt auf http://127.0.0.1:8099/)</div><div class="evidence">http://127.0.0.1:8099/login (verlinkt auf http://127.0.0.1:8099/)</div>        <h4>Empfehlung</h4>
+        <p>Interne Verweise auf https:// umstellen oder relativ notieren.</p>
+        <div class="tagrow">
+<span class="tag auto">Behebung automatisierbar</span>        </div>
+        <p class="metaline">
+          <span>Aufwand 0.5–3.0 h</span>
+          <span>OBSERVED · technisch beobachtet</span>
+          <span>Beobachtungssicherheit 90 %</span>
+          <span class="mono">seo.interne_http_links</span>
         </p>
       </div>
     </details>
@@ -2095,6 +2391,71 @@ Disallow: /
     </details>
 
 <h3>Performance und Core Web Vitals</h3>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
+
+        <span class="ftitle">Core Web Vitals aus echtem Nutzerverkehr: besteht nicht</span>
+      </summary>
+      <div class="fbody">
+        <p>Gemessen an echten Besuchern dieser Seite über die letzten 28 Tage. Das ist der Wert, nach dem Google rankt – der Laborwert von Lighthouse ist nur die Simulation dazu.</p>
+        <h4>Belege</h4>
+<div class="evidence">LCP – größter Inhalt sichtbar: 4,10 s – schlecht (75. Perzentil, also drei von vier Aufrufen)</div><div class="evidence">INP – Reaktion auf Eingaben: 312 ms – verbesserungswürdig (75. Perzentil, also drei von vier Aufrufen)</div><div class="evidence">CLS – Layoutsprünge: 0,21 – verbesserungswürdig (75. Perzentil, also drei von vier Aufrufen)</div><div class="evidence">TTFB – erste Antwort des Servers: 1,45 s – verbesserungswürdig (75. Perzentil, also drei von vier Aufrufen)</div>        <h4>Empfehlung</h4>
+        <p>Zuerst die Metrik angehen, die als schlecht bewertet ist; die Einzelmaßnahmen aus Lighthouse zeigen, wo die Zeit verloren geht.</p>
+        <div class="tagrow">
+        </div>
+        <p class="metaline">
+          <span>Aufwand 8.0–40.0 h</span>
+          <span>EVIDENCED · Dokument hinterlegt</span>
+          <span>Beobachtungssicherheit 90 %</span>
+          <span class="mono">perf.crux</span>
+        </p>
+        <h4>Referenzen</h4>
+        <p class="sub"><a href="https://web.dev/articles/vitals">https://web.dev/articles/vitals</a></p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
+
+        <span class="ftitle">Lighthouse-Performance (mobil): 41/100</span>
+      </summary>
+      <div class="fbody">
+        <p>Labormessung unter genormten Bedingungen – gedrosseltes Mobilfunknetz, Mittelklassegerät. LCP 4,8 s, CLS 0,18, Total Blocking Time 890 ms.</p>
+        <h4>Belege</h4>
+<div class="evidence">LCP: 4,8 s</div><div class="evidence">CLS: 0,18</div><div class="evidence">Total Blocking Time: 890 ms</div><div class="evidence">Speed Index: 5,4 s</div>        <h4>Empfehlung</h4>
+        <p>Die aufgeführten Einzelmaßnahmen abarbeiten – sie sind nach eingespartem Ladezeitanteil sortiert.</p>
+        <div class="tagrow">
+<span class="tag auto">Behebung automatisierbar</span>        </div>
+        <p class="metaline">
+          <span>Aufwand 8.0–40.0 h</span>
+          <span>OBSERVED · technisch beobachtet</span>
+          <span>Beobachtungssicherheit 90 %</span>
+          <span class="mono">perf.lighthouse</span>
+        </p>
+      </div>
+    </details>
+    <details class="finding" data-sev="high" open>
+      <summary>
+        <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
+
+        <span class="ftitle">5 Einzelmaßnahmen mit rund 6.9 s Zeitgewinn</span>
+      </summary>
+      <div class="fbody">
+        <p>Lighthouse beziffert, was jede Maßnahme einspart. Die Summe ist eine Obergrenze – die Posten überschneiden sich teilweise.</p>
+        <h4>Belege</h4>
+<div class="evidence">Ungenutztes JavaScript entfernen: rund 2.4 s, 612 KB</div><div class="evidence">Bilder in modernen Formaten ausliefern: rund 1.9 s, 848 KB</div><div class="evidence">Rendering-blockierende Ressourcen beseitigen: rund 1.3 s, 96 KB</div><div class="evidence">Ungenutztes CSS entfernen: rund 0.7 s, 174 KB</div><div class="evidence">Antwortzeit des Servers verkürzen: rund 0.6 s</div>        <h4>Empfehlung</h4>
+        <p>Von oben nach unten abarbeiten. Die ersten zwei bis drei Posten machen erfahrungsgemäß den Großteil aus.</p>
+        <div class="tagrow">
+<span class="tag auto">Behebung automatisierbar</span>        </div>
+        <p class="metaline">
+          <span>Aufwand 4.0–32.0 h</span>
+          <span>OBSERVED · technisch beobachtet</span>
+          <span>Beobachtungssicherheit 90 %</span>
+          <span class="mono">perf.massnahmen</span>
+        </p>
+      </div>
+    </details>
     <details class="finding" data-sev="medium" >
       <summary>
         <span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span>
@@ -2181,12 +2542,12 @@ Disallow: /
       <summary>
         <span class="sev sev-ok"><span class="glyph">✓</span>Bestanden</span>
 
-        <span class="ftitle">Serverantwortzeit: 3 ms</span>
+        <span class="ftitle">Serverantwortzeit: 15 ms</span>
       </summary>
       <div class="fbody">
         <p>Serverantwortzeit im guten Bereich.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: 3 ms, 2 KB HTML</div>        <div class="tagrow">
+<div class="evidence">http://127.0.0.1:8099/: 15 ms, 2 KB HTML</div>        <div class="tagrow">
 <span class="tag">Core-Web-Vitals</span>        </div>
         <p class="metaline">
           <span>Aufwand 0–0 h</span>
@@ -3461,7 +3822,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
         <td class="num">1.000–5.000</td>
       </tr>
       <tr>
-        <td>WordPress veraltet (5.9.3 → 7.0.4)<br><span class="mono muted">cur.wp.outdated</span></td>
+        <td>WordPress veraltet (5.9.3 → 6.8.2)<br><span class="mono muted">cur.wp.outdated</span></td>
         <td><span class="sev sev-critical"><span class="glyph">!</span>Kritisch</span>
 </td>
         <td class="num">2.0–8.0</td>
@@ -3491,10 +3852,10 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
   </div>
   <p class="sub">Technische Basis auf einen wartbaren, aktuellen Stand bringen und die Angriffsfläche dauerhaft verkleinern.</p>
   <div class="kpis">
-    <div><div class="k">Maßnahmen</div><div class="v">41</div></div>
-    <div><div class="k">Aufwand</div><div class="v">115–536 h</div></div>
-    <div><div class="k">Kosten</div><div class="v">12.810–59.962</div></div>
-    <div><div class="k">automatisierbar</div><div class="v">39</div></div>
+    <div><div class="k">Maßnahmen</div><div class="v">39</div></div>
+    <div><div class="k">Aufwand</div><div class="v">111–514 h</div></div>
+    <div><div class="k">Kosten</div><div class="v">12.305–57.522</div></div>
+    <div><div class="k">automatisierbar</div><div class="v">36</div></div>
   </div>
   <table>
     <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
@@ -3634,7 +3995,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
         <td class="num">400–1.600</td>
       </tr>
       <tr>
-        <td>WooCommerce veraltet (6.1.0 → 11.0.1)<br><span class="mono muted">cur.woo.outdated</span></td>
+        <td>WooCommerce veraltet (6.1.0 → 9.9.0)<br><span class="mono muted">cur.woo.outdated</span></td>
         <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
 </td>
         <td class="num">3.0–12.0</td>
@@ -3646,20 +4007,6 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 </td>
         <td class="num">4.0–12.0</td>
         <td class="num">440–1.320</td>
-      </tr>
-      <tr>
-        <td>2 veraltete WordPress-Plugins<br><span class="mono muted">cur.wp.plugins.outdated</span></td>
-        <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
-</td>
-        <td class="num">2.0–10.0</td>
-        <td class="num">220–1.100</td>
-      </tr>
-      <tr>
-        <td>Webserver-Version ohne Support (nginx/1.14.0 )<br><span class="mono muted">cur.server.eol</span></td>
-        <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
-</td>
-        <td class="num">2.0–8.0</td>
-        <td class="num">250–1.000</td>
       </tr>
       <tr>
         <td>AGB / Nutzungsbedingungen nicht verlinkt<br><span class="mono muted">legal.terms.missing</span></td>
@@ -3676,18 +4023,11 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
         <td class="num">230–920</td>
       </tr>
       <tr>
-        <td>jquery 1.12.4 hat bekannte Schwachstellen (4)<br><span class="mono muted">cur.lib.vuln.jquery</span></td>
+        <td>jquery veraltet (1.12.4 → 3.7.1)<br><span class="mono muted">cur.lib.old.jquery</span></td>
         <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
 </td>
-        <td class="num">1.0–6.0</td>
-        <td class="num">100–600</td>
-      </tr>
-      <tr>
-        <td>jquery-migrate 3.0.1 hat bekannte Schwachstellen (4)<br><span class="mono muted">cur.lib.vuln.jquery-migrate</span></td>
-        <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
-</td>
-        <td class="num">1.0–6.0</td>
-        <td class="num">100–600</td>
+        <td class="num">0.5–4.0</td>
+        <td class="num">50–400</td>
       </tr>
       <tr>
         <td>Session-Cookies ohne HttpOnly<br><span class="mono muted">sec.cookie.httponly</span></td>
@@ -3730,6 +4070,13 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 </td>
         <td class="num">2.0–6.0</td>
         <td class="num">220–660</td>
+      </tr>
+      <tr>
+        <td>2 Plugins nicht im offiziellen Verzeichnis<br><span class="mono muted">cur.wp.plugins.premium</span></td>
+        <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span>
+</td>
+        <td class="num">1.0–4.0</td>
+        <td class="num">115–460</td>
       </tr>
       <tr>
         <td>Mixed Content (HTTP-Ressourcen auf HTTPS-Seite)<br><span class="mono muted">sec.mixed_content</span></td>
@@ -3797,15 +4144,36 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
   </div>
   <p class="sub">Auffindbarkeit in klassischer Suche und KI-Systemen herstellen, Ladezeiten und Conversion verbessern.</p>
   <div class="kpis">
-    <div><div class="k">Maßnahmen</div><div class="v">35</div></div>
-    <div><div class="k">Aufwand</div><div class="v">66–278 h</div></div>
-    <div><div class="k">Kosten</div><div class="v">6.611–27.890</div></div>
-    <div><div class="k">automatisierbar</div><div class="v">35</div></div>
+    <div><div class="k">Maßnahmen</div><div class="v">40</div></div>
+    <div><div class="k">Aufwand</div><div class="v">87–396 h</div></div>
+    <div><div class="k">Kosten</div><div class="v">8.706–39.660</div></div>
+    <div><div class="k">automatisierbar</div><div class="v">39</div></div>
   </div>
   <table>
     <thead><tr><th>Maßnahme</th><th>Schwere</th><th class="num">Stunden</th>
       <th class="num">Kosten (EUR)</th></tr></thead>
     <tbody>
+      <tr>
+        <td>Core Web Vitals aus echtem Nutzerverkehr: besteht nicht<br><span class="mono muted">perf.crux</span></td>
+        <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
+</td>
+        <td class="num">8.0–40.0</td>
+        <td class="num">800–4.000</td>
+      </tr>
+      <tr>
+        <td>Lighthouse-Performance (mobil): 41/100<br><span class="mono muted">perf.lighthouse</span></td>
+        <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
+</td>
+        <td class="num">8.0–40.0</td>
+        <td class="num">800–4.000</td>
+      </tr>
+      <tr>
+        <td>5 Einzelmaßnahmen mit rund 6.9 s Zeitgewinn<br><span class="mono muted">perf.massnahmen</span></td>
+        <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
+</td>
+        <td class="num">4.0–32.0</td>
+        <td class="num">400–3.200</td>
+      </tr>
       <tr>
         <td>Keine strukturierten Daten (JSON-LD)<br><span class="mono muted">geo.ai.schema.missing</span></td>
         <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
@@ -3996,6 +4364,20 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
         <td class="num">95–285</td>
       </tr>
       <tr>
+        <td>1 tote Links nach außen<br><span class="mono muted">seo.broken_links.extern</span></td>
+        <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span>
+</td>
+        <td class="num">0.5–3.0</td>
+        <td class="num">48–285</td>
+      </tr>
+      <tr>
+        <td>3 interne Links zeigen noch auf http://<br><span class="mono muted">seo.interne_http_links</span></td>
+        <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span>
+</td>
+        <td class="num">0.5–3.0</td>
+        <td class="num">48–285</td>
+      </tr>
+      <tr>
         <td>WordPress readme.html (verrät Version)<br><span class="mono muted">expo.wp_readme</span></td>
         <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span>
 </td>
@@ -4111,19 +4493,19 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 
 <div class="total">
   <div class="sub">Gesamtinvestition (Indikation)</div>
-  <div class="big">39.039 – 177.089 EUR</div>
+  <div class="big">41.087 – 189.428 EUR</div>
   <table class="abstand-oben">
     <tbody>
-      <tr><td>Umsetzung (280–1227 h)</td>
-          <td class="num">30.310 – 133.905</td></tr>
+      <tr><td>Umsetzung (296–1323 h)</td>
+          <td class="num">31.900 – 143.235</td></tr>
       <tr><td>Projektmanagement und QA (12–15 %)</td>
-          <td class="num">3.637 – 20.086</td></tr>
+          <td class="num">3.828 – 21.485</td></tr>
       <tr><td>Risikozuschlag (15 %)</td>
-          <td class="num">5.092 – 23.099</td></tr>
+          <td class="num">5.359 – 24.708</td></tr>
       <tr><td><b>Summe</b></td>
-          <td class="num"><b>39.039 – 177.089</b></td></tr>
+          <td class="num"><b>41.087 – 189.428</b></td></tr>
       <tr><td>abzüglich Automatisierungseffekt (Abschnitt 8)</td>
-          <td class="num num-gut">− bis 72.066</td></tr>
+          <td class="num num-gut">− bis 74.745</td></tr>
     </tbody>
   </table>
   <p class="sub abstand-oben-klein">
@@ -4141,10 +4523,10 @@ automatisierbare Befund ist ein fertiger Arbeitsauftrag mit Verifikationsschritt
 und – wo nötig – menschlichem Freigabe-Gate.</p>
 
 <div class="tiles abstand-rundum">
-  <div class="tile"><div class="k">Arbeitsaufträge</div><div class="v">100</div></div>
-  <div class="tile"><div class="k">mit Freigabe-Gate</div><div class="v">54</div></div>
-  <div class="tile"><div class="k">manuell</div><div class="v">4</div></div>
-  <div class="tile"><div class="k">Automatisierungsgrad</div><div class="v">96 %</div></div>
+  <div class="tile"><div class="k">Arbeitsaufträge</div><div class="v">101</div></div>
+  <div class="tile"><div class="k">mit Freigabe-Gate</div><div class="v">53</div></div>
+  <div class="tile"><div class="k">manuell</div><div class="v">6</div></div>
+  <div class="tile"><div class="k">Automatisierungsgrad</div><div class="v">94 %</div></div>
 </div>
 
 <h3>Benötigte Konnektoren</h3>
@@ -4332,7 +4714,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
     </tr>
     <tr>
       <td class="num">18</td>
-      <td>WordPress veraltet (5.9.3 → 7.0.4)<br><span class="mono muted">prompts/cur-wp-outdated.md</span></td>
+      <td>WordPress veraltet (5.9.3 → 6.8.2)<br><span class="mono muted">prompts/cur-wp-outdated.md</span></td>
       <td>p0</td>
       <td><span class="sev sev-critical"><span class="glyph">!</span>Kritisch</span></td>
       <td class="num">2.0–8.0</td>
@@ -4404,7 +4786,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
     </tr>
     <tr>
       <td class="num">27</td>
-      <td>WooCommerce veraltet (6.1.0 → 11.0.1)<br><span class="mono muted">prompts/cur-woo-outdated.md</span></td>
+      <td>WooCommerce veraltet (6.1.0 → 9.9.0)<br><span class="mono muted">prompts/cur-woo-outdated.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
       <td class="num">3.0–12.0</td>
@@ -4412,38 +4794,14 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
     </tr>
     <tr>
       <td class="num">28</td>
-      <td>Webserver-Version ohne Support (nginx/1.14.0 )<br><span class="mono muted">prompts/cur-server-eol.md</span></td>
+      <td>jquery veraltet (1.12.4 → 3.7.1)<br><span class="mono muted">prompts/cur-lib-old-jquery.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
-      <td class="num">2.0–8.0</td>
+      <td class="num">0.5–4.0</td>
       <td>–</td>
     </tr>
     <tr>
       <td class="num">29</td>
-      <td>jquery 1.12.4 hat bekannte Schwachstellen (4)<br><span class="mono muted">prompts/cur-lib-vuln-jquery.md</span></td>
-      <td>p1</td>
-      <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
-      <td class="num">1.0–6.0</td>
-      <td>–</td>
-    </tr>
-    <tr>
-      <td class="num">30</td>
-      <td>jquery-migrate 3.0.1 hat bekannte Schwachstellen (4)<br><span class="mono muted">prompts/cur-lib-vuln-jquery-migrate.md</span></td>
-      <td>p1</td>
-      <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
-      <td class="num">1.0–6.0</td>
-      <td>–</td>
-    </tr>
-    <tr>
-      <td class="num">31</td>
-      <td>2 veraltete WordPress-Plugins<br><span class="mono muted">prompts/cur-wp-plugins-outdated.md</span></td>
-      <td>p1</td>
-      <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
-      <td class="num">2.0–10.0</td>
-      <td>Kern-/Shop-Update: Staging-Test und Freigabe zwingend</td>
-    </tr>
-    <tr>
-      <td class="num">32</td>
       <td>Kein Nachweis über erteilte Einwilligungen<br><span class="mono muted">prompts/consent-no-proof.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4451,7 +4809,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Consent-Änderungen betreffen Rechtspflichten – Freigabe durch Datenschutz</td>
     </tr>
     <tr>
-      <td class="num">33</td>
+      <td class="num">30</td>
       <td>Datenminimierung an der Provider-Grenze ungeprüft<br><span class="mono muted">prompts/ai-dlp-unverified.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4459,7 +4817,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>KI-Änderungen: Freigabe durch Datenschutz und Fachbereich</td>
     </tr>
     <tr>
-      <td class="num">34</td>
+      <td class="num">31</td>
       <td>Behandlung der Modellausgabe nicht nachgewiesen<br><span class="mono muted">prompts/ai-output-unvalidated.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4467,7 +4825,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>KI-Änderungen: Freigabe durch Datenschutz und Fachbereich</td>
     </tr>
     <tr>
-      <td class="num">35</td>
+      <td class="num">32</td>
       <td>Menschliche Aufsicht nicht nachgewiesen<br><span class="mono muted">prompts/ai-oversight-missing.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4475,7 +4833,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>KI-Änderungen: Freigabe durch Datenschutz und Fachbereich</td>
     </tr>
     <tr>
-      <td class="num">36</td>
+      <td class="num">33</td>
       <td>KI-Lieferantenrisiko nicht bewertet<br><span class="mono muted">prompts/ai-vendor-unassessed.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4483,7 +4841,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>KI-Änderungen: Freigabe durch Datenschutz und Fachbereich</td>
     </tr>
     <tr>
-      <td class="num">37</td>
+      <td class="num">34</td>
       <td>Tracking-Dienste ohne erkennbares Consent-Management<br><span class="mono muted">prompts/privacy-no-consent.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4491,7 +4849,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Rechtliche Bewertung erforderlich</td>
     </tr>
     <tr>
-      <td class="num">38</td>
+      <td class="num">35</td>
       <td>Mögliche Drittlandtransfers ohne hinterlegten Nachweis (2 Anbieter)<br><span class="mono muted">prompts/privacy-transfer-undocumented.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4499,7 +4857,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Rechtliche Bewertung erforderlich</td>
     </tr>
     <tr>
-      <td class="num">39</td>
+      <td class="num">36</td>
       <td>Nachweis fehlt: Verzeichnis von Verarbeitungstätigkeiten (RoPA)<br><span class="mono muted">prompts/evid-ropa.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4507,7 +4865,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">40</td>
+      <td class="num">37</td>
       <td>Nachweis fehlt: Interessenabwägung (Legitimate Interest Assessment)<br><span class="mono muted">prompts/evid-lia.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4515,7 +4873,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">41</td>
+      <td class="num">38</td>
       <td>Nachweis fehlt: Auftragsverarbeitungsverträge aller Dienstleister<br><span class="mono muted">prompts/evid-dpa.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4523,7 +4881,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">42</td>
+      <td class="num">39</td>
       <td>Nachweis fehlt: Standardvertragsklauseln und Transfer Impact Assessment<br><span class="mono muted">prompts/evid-scc-tia.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4531,7 +4889,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">43</td>
+      <td class="num">40</td>
       <td>Nachweis fehlt: Lösch- und Aufbewahrungskonzept<br><span class="mono muted">prompts/evid-loeschkonzept.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4539,7 +4897,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">44</td>
+      <td class="num">41</td>
       <td>Nachweis fehlt: Prozess für Betroffenenrechte (getestet)<br><span class="mono muted">prompts/evid-dsar-prozess.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4547,7 +4905,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">45</td>
+      <td class="num">42</td>
       <td>Nachweis fehlt: Incident-Response- und Meldeprozess (72 Stunden)<br><span class="mono muted">prompts/evid-incident-runbook.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4555,7 +4913,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">46</td>
+      <td class="num">43</td>
       <td>Nachweis fehlt: AI Impact Assessment<br><span class="mono muted">prompts/evid-ai-impact.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4563,7 +4921,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">47</td>
+      <td class="num">44</td>
       <td>Nachweis fehlt: Lieferanten-/Vendor-Risikobewertung<br><span class="mono muted">prompts/evid-vendor-assessment.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4571,7 +4929,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">48</td>
+      <td class="num">45</td>
       <td>Nachweis fehlt: Erklärung zur Barrierefreiheit<br><span class="mono muted">prompts/evid-bfsg-erklaerung.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4579,7 +4937,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">49</td>
+      <td class="num">46</td>
       <td>Nachweis fehlt: Getestetes Backup- und Wiederherstellungsverfahren<br><span class="mono muted">prompts/evid-backup-restore.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4587,7 +4945,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">50</td>
+      <td class="num">47</td>
       <td>X-Content-Type-Options fehlt<br><span class="mono muted">prompts/sec-xcto.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4595,7 +4953,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">51</td>
+      <td class="num">48</td>
       <td>Kein Clickjacking-Schutz<br><span class="mono muted">prompts/sec-clickjacking.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4603,7 +4961,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">52</td>
+      <td class="num">49</td>
       <td>Cookies ohne Secure-Flag<br><span class="mono muted">prompts/sec-cookie-secure.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4611,7 +4969,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">53</td>
+      <td class="num">50</td>
       <td>Mixed Content (HTTP-Ressourcen auf HTTPS-Seite)<br><span class="mono muted">prompts/sec-mixed-content.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4619,7 +4977,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">54</td>
+      <td class="num">51</td>
       <td>POST-Formulare ohne erkennbaren CSRF-Token<br><span class="mono muted">prompts/sec-form-csrf.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4627,7 +4985,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">55</td>
+      <td class="num">52</td>
       <td>XML-RPC aktiv<br><span class="mono muted">prompts/expo-xmlrpc.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4635,7 +4993,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
     </tr>
     <tr>
-      <td class="num">56</td>
+      <td class="num">53</td>
       <td>Passwortlänge auf 20 Zeichen begrenzt<br><span class="mono muted">prompts/auth-password-maxlength.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4643,7 +5001,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Änderungen an der Authentifizierung können Nutzer aussperren</td>
     </tr>
     <tr>
-      <td class="num">57</td>
+      <td class="num">54</td>
       <td>Session-Rotation und Logout nicht automatisiert prüfbar<br><span class="mono muted">prompts/auth-session-rotation.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4651,7 +5009,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Änderungen an der Authentifizierung können Nutzer aussperren</td>
     </tr>
     <tr>
-      <td class="num">58</td>
+      <td class="num">55</td>
       <td>Universal Analytics (UA) noch eingebunden<br><span class="mono muted">prompts/cur-analytics-ua-eol.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4659,7 +5017,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">59</td>
+      <td class="num">56</td>
       <td>KI-Logging und Nachvollziehbarkeit ungeklärt<br><span class="mono muted">prompts/ai-logging-insufficient.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4667,7 +5025,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>KI-Änderungen: Freigabe durch Datenschutz und Fachbereich</td>
     </tr>
     <tr>
-      <td class="num">60</td>
+      <td class="num">57</td>
       <td>Google Fonts werden extern geladen<br><span class="mono muted">prompts/privacy-google-fonts.md</span></td>
       <td>p1</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4675,7 +5033,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Rechtliche Bewertung erforderlich</td>
     </tr>
     <tr>
-      <td class="num">61</td>
+      <td class="num">58</td>
       <td>Viewport-Meta fehlt<br><span class="mono muted">prompts/seo-viewport-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4683,7 +5041,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">62</td>
+      <td class="num">59</td>
       <td>2 KI-Crawler werden per robots.txt ausgesperrt<br><span class="mono muted">prompts/geo-ai-blocked-crawlers.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4691,7 +5049,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">63</td>
+      <td class="num">60</td>
       <td>Keine strukturierten Daten (JSON-LD)<br><span class="mono muted">prompts/geo-ai-schema-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
@@ -4699,7 +5057,23 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">64</td>
+      <td class="num">61</td>
+      <td>Lighthouse-Performance (mobil): 41/100<br><span class="mono muted">prompts/perf-lighthouse.md</span></td>
+      <td>p2</td>
+      <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
+      <td class="num">8.0–40.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">62</td>
+      <td>5 Einzelmaßnahmen mit rund 6.9 s Zeitgewinn<br><span class="mono muted">prompts/perf-massnahmen.md</span></td>
+      <td>p2</td>
+      <td><span class="sev sev-high"><span class="glyph">▲</span>Hoch</span></td>
+      <td class="num">4.0–32.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">63</td>
       <td>Seiten ohne Meta-Description<br><span class="mono muted">prompts/seo-description-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4707,7 +5081,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">65</td>
+      <td class="num">64</td>
       <td>Canonical-Tag fehlt<br><span class="mono muted">prompts/seo-canonical-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4715,7 +5089,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">66</td>
+      <td class="num">65</td>
       <td>`&lt;html lang&gt;` fehlt<br><span class="mono muted">prompts/seo-lang-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4723,7 +5097,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">67</td>
+      <td class="num">66</td>
       <td>2 von 2 Bildern ohne alt-Attribut<br><span class="mono muted">prompts/seo-img-alt.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4731,7 +5105,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">68</td>
+      <td class="num">67</td>
       <td>Sehr wenig Textinhalt<br><span class="mono muted">prompts/seo-thin-content.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4739,7 +5113,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">69</td>
+      <td class="num">68</td>
       <td>Keine XML-Sitemap gefunden<br><span class="mono muted">prompts/seo-sitemap-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4747,7 +5121,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">70</td>
+      <td class="num">69</td>
       <td>llms.txt fehlt<br><span class="mono muted">prompts/geo-ai-llms-txt.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4755,7 +5129,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">71</td>
+      <td class="num">70</td>
       <td>Inhalte sind schlecht zitierfähig aufbereitet<br><span class="mono muted">prompts/geo-ai-citability.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4763,7 +5137,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">72</td>
+      <td class="num">71</td>
       <td>Sprachattribut im &lt;html&gt;-Tag fehlt<br><span class="mono muted">prompts/geo-local-html-lang.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4771,7 +5145,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">73</td>
+      <td class="num">72</td>
       <td>Standortdaten nicht maschinenlesbar ausgezeichnet<br><span class="mono muted">prompts/geo-local-nap.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4779,7 +5153,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">74</td>
+      <td class="num">73</td>
       <td>Keine Kompression aktiv<br><span class="mono muted">prompts/perf-compression.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4787,7 +5161,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">75</td>
+      <td class="num">74</td>
       <td>Statische Assets ohne Browser-Caching<br><span class="mono muted">prompts/perf-static-cache.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4795,7 +5169,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">76</td>
+      <td class="num">75</td>
       <td>2 Bilder ohne width/height<br><span class="mono muted">prompts/perf-img-dimensions.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4803,7 +5177,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">77</td>
+      <td class="num">76</td>
       <td>Keine modernen Bildformate (WebP/AVIF)<br><span class="mono muted">prompts/perf-img-format.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4811,7 +5185,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">78</td>
+      <td class="num">77</td>
       <td>2 Formularfelder ohne Beschriftung<br><span class="mono muted">prompts/a11y-labels.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4819,7 +5193,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">79</td>
+      <td class="num">78</td>
       <td>Keine Barrierefreiheitserklärung gefunden<br><span class="mono muted">prompts/a11y-statement.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4827,7 +5201,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">80</td>
+      <td class="num">79</td>
       <td>Kein Freigabe-Gate für Modellwechsel<br><span class="mono muted">prompts/ai-change-management-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4835,7 +5209,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>KI-Änderungen: Freigabe durch Datenschutz und Fachbereich</td>
     </tr>
     <tr>
-      <td class="num">81</td>
+      <td class="num">80</td>
       <td>Nachweis fehlt: Penetrationstest oder Sicherheitsprüfung<br><span class="mono muted">prompts/evid-pentest.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span></td>
@@ -4843,7 +5217,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Nachweise sind Dokumente der Organisation – Entwurf ja, Freigabe durch die Fachfunktion</td>
     </tr>
     <tr>
-      <td class="num">82</td>
+      <td class="num">81</td>
       <td>Referrer-Policy fehlt<br><span class="mono muted">prompts/sec-referrer.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4851,7 +5225,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">83</td>
+      <td class="num">82</td>
       <td>Permissions-Policy fehlt<br><span class="mono muted">prompts/sec-permissions.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4859,7 +5233,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">84</td>
+      <td class="num">83</td>
       <td>Software-Versionen werden preisgegeben<br><span class="mono muted">prompts/sec-info-leak.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4867,7 +5241,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">85</td>
+      <td class="num">84</td>
       <td>Cookies ohne SameSite-Attribut<br><span class="mono muted">prompts/sec-cookie-samesite.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4875,7 +5249,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">86</td>
+      <td class="num">85</td>
       <td>WordPress readme.html (verrät Version)<br><span class="mono muted">prompts/expo-wp-readme.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4883,7 +5257,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
     </tr>
     <tr>
-      <td class="num">87</td>
+      <td class="num">86</td>
       <td>security.txt fehlt<br><span class="mono muted">prompts/expo-securitytxt-missing.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4891,7 +5265,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Zugangsdaten-Rotation und Löschungen nur nach Rücksprache</td>
     </tr>
     <tr>
-      <td class="num">88</td>
+      <td class="num">87</td>
       <td>Passwortfeld unterbindet Passwortmanager<br><span class="mono muted">prompts/auth-password-autocomplete-off.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4899,7 +5273,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>Änderungen an der Authentifizierung können Nutzer aussperren</td>
     </tr>
     <tr>
-      <td class="num">89</td>
+      <td class="num">88</td>
       <td>jquery-migrate wird nicht mehr weiterentwickelt<br><span class="mono muted">prompts/cur-lib-deprecated-jquery-migrate.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4907,7 +5281,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">90</td>
+      <td class="num">89</td>
       <td>jQuery Migrate im Produktivbetrieb aktiv<br><span class="mono muted">prompts/cur-jquery-migrate.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4915,7 +5289,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">91</td>
+      <td class="num">90</td>
       <td>Title-Länge außerhalb des Optimums<br><span class="mono muted">prompts/seo-title-length.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4923,7 +5297,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">92</td>
+      <td class="num">91</td>
       <td>Mehrere H1-Überschriften<br><span class="mono muted">prompts/seo-h1-multiple.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4931,7 +5305,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">93</td>
+      <td class="num">92</td>
       <td>Kein Sitemap-Verweis in der robots.txt<br><span class="mono muted">prompts/seo-robots-no-sitemap.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4939,7 +5313,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">94</td>
+      <td class="num">93</td>
       <td>Open-Graph-Daten unvollständig<br><span class="mono muted">prompts/seo-opengraph.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4947,7 +5321,23 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
+      <td class="num">94</td>
+      <td>1 tote Links nach außen<br><span class="mono muted">prompts/seo-broken-links-extern.md</span></td>
+      <td>p2</td>
+      <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
+      <td class="num">0.5–3.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
       <td class="num">95</td>
+      <td>3 interne Links zeigen noch auf http://<br><span class="mono muted">prompts/seo-interne-http-links.md</span></td>
+      <td>p2</td>
+      <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
+      <td class="num">0.5–3.0</td>
+      <td>–</td>
+    </tr>
+    <tr>
+      <td class="num">96</td>
       <td>Keine erkennbare Über-uns-/Entitätsseite<br><span class="mono muted">prompts/geo-ai-entity.md</span></td>
       <td>p2</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4955,7 +5345,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">96</td>
+      <td class="num">97</td>
       <td>Kein Content-Language-Signal<br><span class="mono muted">prompts/geo-local-content-language.md</span></td>
       <td>p3</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4963,7 +5353,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">97</td>
+      <td class="num">98</td>
       <td>Währung nicht maschinenlesbar ausgezeichnet<br><span class="mono muted">prompts/geo-local-currency.md</span></td>
       <td>p3</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4971,7 +5361,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">98</td>
+      <td class="num">99</td>
       <td>Keine semantischen Landmarks<br><span class="mono muted">prompts/a11y-landmarks.md</span></td>
       <td>p3</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4979,7 +5369,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">99</td>
+      <td class="num">100</td>
       <td>Kein Skip-Link zum Hauptinhalt<br><span class="mono muted">prompts/a11y-skiplink.md</span></td>
       <td>p3</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4987,7 +5377,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
       <td>–</td>
     </tr>
     <tr>
-      <td class="num">100</td>
+      <td class="num">101</td>
       <td>Überschriftenhierarchie mit Sprüngen<br><span class="mono muted">prompts/a11y-heading-order.md</span></td>
       <td>p3</td>
       <td><span class="sev sev-low"><span class="glyph">•</span>Niedrig</span></td>
@@ -4999,10 +5389,10 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
 </div>
 
 <h3>Nicht automatisierbar – manuell einplanen</h3>
-<div class="pillrow"><span class="pill">AGB / Nutzungsbedingungen nicht verlinkt</span><span class="pill">Widerrufsbelehrung nicht verlinkt</span><span class="pill">NIS2-/BSIG-Einstufung nicht geklärt</span><span class="pill">BFSG-Anwendbarkeit nicht geklärt</span></div>
+<div class="pillrow"><span class="pill">2 Plugins nicht im offiziellen Verzeichnis</span><span class="pill">AGB / Nutzungsbedingungen nicht verlinkt</span><span class="pill">Widerrufsbelehrung nicht verlinkt</span><span class="pill">NIS2-/BSIG-Einstufung nicht geklärt</span><span class="pill">BFSG-Anwendbarkeit nicht geklärt</span><span class="pill">Core Web Vitals aus echtem Nutzerverkehr: besteht nicht</span></div>
 
 <div class="callout note">
-Die erzeugten Dateien liegen unter <span class="mono">/tmp/tmpk_nv249_/claude-fixes</span>:
+Die erzeugten Dateien liegen unter <span class="mono">/var/folders/z5/91lq4dd1649g5j5kp7w1fg6m0000gn/T/tmp4m0wtnnp/claude-fixes</span>:
 PROJEKTPLAN.md, CLAUDE.md, tasks.json, prompts/, .mcp.json, run.sh.
 Erster Lauf immer mit <span class="mono">DRY_RUN=1 ./run.sh</span>.
 </div>
@@ -5126,7 +5516,7 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 </section>
 
 <footer>
-  <p><b>websecureaudit 1.10.0</b> · Bericht erstellt 2026-08-19 19:49:31</p>
+  <p><b>websecureaudit 1.12.0</b> · Bericht erstellt 2026-08-21 21:27:32</p>
   <p>Alle technischen Prüfungen erfolgten passiv (lesende HTTP-Requests, ein
   TLS-Handshake). Es wurden keine Schwachstellen ausgenutzt und keine
   Zugangsdaten geraten.</p>

@@ -176,3 +176,14 @@ select { width:100%; border:1px solid var(--line-strong); background:var(--plane
   font-size:0.9rem; }
 .hinweis { background:var(--surface-2); border:1px solid var(--line);
   border-radius:11px; padding:11px 14px; font-size:0.9rem; margin:0 0 14px; }
+
+/* ---- Ladezeit: Torten je Core Web Vital -------------------------------- */
+/* Dieselbe Darstellung wie im Bericht des Werkzeugs. Die Pfade kommen aus
+   webaudit.report.html.torten_stuecke – eine zweite Implementierung waere
+   eine zweite Wahrheit. */
+.torten { display: flex; flex-wrap: wrap; gap: 20px; margin: 14px 0 18px; }
+.torte { margin: 0; text-align: center; width: 116px; }
+.torte svg { display: block; margin: 0 auto; }
+.torte figcaption { margin-top: 6px; font-size: 13px; line-height: 1.4; }
+.torte figcaption b { display: block; }
+.torte .wert { display: block; font-weight: 600; }

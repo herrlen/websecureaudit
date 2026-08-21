@@ -339,6 +339,274 @@ def _freigabe(result: ScanResult, story: list) -> None:
     story.append(_karte(inhalt, links=farbe))
 
 
+# Ampelfarben der PageSpeed-Stufen, gespiegelt aus report/html.py.
+STUFEN_FARBE = {"gut": "#0ca30c", "mittel": "#fab219", "schlecht": "#d03b3b",
+                "unbekannt": "#898781"}
+STUFEN_STIL = {"gut": ("#e7f6e7", "#006300"), "mittel": ("#fdf3dd", "#7a5300"),
+               "schlecht": ("#fbeceb", "#a02020"),
+               "unbekannt": ("#f2f1ed", "#52514e")}
+
+
+class Punktering(Flowable):
+    """Der Lighthouse-Punktestand als Ringabschnitt.
+
+    Nicht `Ring` wiederverwendet: Der zeigt die Verteilung von sieben
+    Schweregraden. Hier ist es ein einzelner Anteil an hundert, und der
+    Bogen soll die Ampelfarbe des Ergebnisses tragen.
+    """
+
+    def __init__(self, punkte: int, note: str, stufe: str, groesse: float = 34 * mm):
+        super().__init__()
+        self.punkte = max(0, min(100, int(punkte or 0)))
+        self.note = note
+        self.stufe = stufe
+        self.width = self.height = groesse
+
+    def draw(self):
+        canv = self.canv
+        mitte = self.width / 2
+        staerke = self.width * 0.15
+        radius = mitte - staerke / 2
+
+        canv.saveState()
+        canv.setLineWidth(staerke)
+        canv.setLineCap(1)
+        canv.setStrokeColor(SURFACE_2)
+        canv.circle(mitte, mitte, radius, stroke=1, fill=0)
+        if self.punkte:
+            canv.setStrokeColor(
+                colors.HexColor(STUFEN_FARBE.get(self.stufe, "#898781")))
+            pfad = canv.beginPath()
+            pfad.arc(mitte - radius, mitte - radius, mitte + radius,
+                     mitte + radius, 90.0, -self.punkte / 100 * 360.0)
+            canv.drawPath(pfad, stroke=1, fill=0)
+        canv.restoreState()
+
+        canv.setFillColor(INK)
+        canv.setFont("Helvetica-Bold", self.width * 0.30)
+        canv.drawCentredString(mitte, mitte + self.width * 0.02, str(self.punkte))
+        canv.setFillColor(INK_3)
+        canv.setFont("Helvetica", self.width * 0.09)
+        canv.drawCentredString(mitte, mitte - self.width * 0.14, "von 100")
+        canv.setFillColor(INK)
+        canv.setFont("Helvetica-Bold", self.width * 0.095)
+        canv.drawCentredString(mitte, mitte - self.width * 0.29, self.note or "")
+
+
+class Torte(Flowable):
+    """Ein Tortendiagramm für die Verteilung einer Core-Web-Vital-Metrik.
+
+    Gefüllte Stücke statt eines Rings: Der Ring im Überblick zeigt die
+    Befundverteilung, und zwei Ringe nebeneinander läsen sich als dasselbe.
+
+    ReportLab bringt `wedge` mit – ein Zusatzpaket für Diagramme wäre für
+    drei Kreisausschnitte nicht zu rechtfertigen.
+    """
+
+    def __init__(self, verteilung: list, kuerzel: str, wert: str,
+                 groesse: float = 24 * mm):
+        super().__init__()
+        self.verteilung = [v for v in (verteilung or []) if v.get("anteil")]
+        self.kuerzel = kuerzel
+        self.wert = wert
+        self.width = groesse
+        self.height = groesse + 9 * mm      # Platz für Kürzel und Wert darunter
+
+    def draw(self):
+        canv = self.canv
+        radius = self.width / 2
+        mitte_x = radius
+        mitte_y = self.height - radius
+        gesamt = sum(v["anteil"] for v in self.verteilung)
+
+        canv.saveState()
+        if not gesamt:
+            canv.setFillColor(SURFACE_2)
+            canv.circle(mitte_x, mitte_y, radius, stroke=0, fill=1)
+        else:
+            start = 90.0                    # oben beginnen
+            for v in self.verteilung:
+                bogen = v["anteil"] / gesamt * 360.0
+                if bogen >= 359.5:
+                    # Ein Stueck deckt den ganzen Kreis. Als wedge bliebe die
+                    # Radiuslinie von Anfang zu Ende sichtbar – ein Strich,
+                    # der eine Trennung vortaeuscht, wo keine ist.
+                    canv.setFillColor(
+                        colors.HexColor(STUFEN_FARBE.get(v["stufe"], "#898781")))
+                    canv.circle(mitte_x, mitte_y, radius, stroke=0, fill=1)
+                    break
+                canv.setFillColor(
+                    colors.HexColor(STUFEN_FARBE.get(v["stufe"], "#898781")))
+                canv.setStrokeColor(PLANE)
+                canv.setLineWidth(0.7)
+                # Negatives Ausmass: im Uhrzeigersinn, wie im HTML-Report.
+                canv.wedge(mitte_x - radius, mitte_y - radius,
+                           mitte_x + radius, mitte_y + radius,
+                           start, -bogen, stroke=1, fill=1)
+                start -= bogen
+        canv.restoreState()
+
+        canv.setFillColor(INK)
+        canv.setFont("Helvetica-Bold", 8.5)
+        canv.drawCentredString(mitte_x, mitte_y - radius - 5.0 * mm, self.kuerzel)
+        canv.setFillColor(INK_2)
+        canv.setFont("Helvetica", 8)
+        canv.drawCentredString(mitte_x, mitte_y - radius - 8.2 * mm, self.wert)
+
+
+def _stufe_chip(stufe: str, text: str) -> str:
+    """Farbige Plakette wie `_chip`, nur für die drei PageSpeed-Stufen."""
+    hintergrund, schrift = STUFEN_STIL.get(stufe, STUFEN_STIL["unbekannt"])
+    return (f'<font backColor="{hintergrund}" color="{schrift}" size="7.5"> '
+            f'{escape((text or "").upper())} </font>')
+
+
+def _ladezeit(result: ScanResult, story: list) -> None:
+    """Der PageSpeed-Abschnitt. Faellt weg, wenn nie gemessen wurde –
+    alte Ergebnisdateien haben kein psi-Feld und muessen weiter rendern."""
+    psi = result.meta.get("psi")
+    if not psi:
+        return
+
+    story.append(PageBreak())
+    story.append(_p("Ladezeit: Google PageSpeed Insights", "h2"))
+
+    if not psi.get("abgerufen"):
+        if not psi.get("schluessel_da"):
+            grund = ("Für diese Auswertung wird ein Zugang zur "
+                     "PageSpeed-Insights-Schnittstelle von Google benötigt. Er "
+                     "war für diesen Lauf nicht hinterlegt – die "
+                     "Performance-Angaben in diesem Bericht beruhen deshalb "
+                     "allein auf dem, was sich am Server und am Markup ablesen "
+                     "lässt: Antwortzeit, Kompression, Dokumentgröße, "
+                     "Bildformate.")
+        else:
+            grund = psi.get("grund") or "Die Abfrage lieferte kein Ergebnis."
+        story.append(_karte([_p("Nicht gemessen", "cell_bold"),
+                             _p(grund, "sub")]))
+        return
+
+    story.append(_p(
+        f"Gemessen am mobilen Abbild der Startseite mit Lighthouse "
+        f"{psi.get('lighthouse_version') or '–'}. Google bewertet seit dem "
+        f"Mobile-First-Index nach der mobilen Fassung – deshalb wird nur diese "
+        f"abgefragt.", "sub"))
+
+    erklaerung = (
+        "<b>Zwei Messungen, die nicht dasselbe sind.</b> Der Punktestand links "
+        "ist der Laborwert: eine einzelne Messung unter genormten Bedingungen – "
+        "gedrosseltes Mobilfunknetz, Mittelklassegerät, leerer Cache. Er ist "
+        "reproduzierbar und eignet sich, um Änderungen zu vergleichen.<br/><br/>"
+        "Wonach Google tatsächlich rankt, sind die Felddaten: was echte "
+        "Besucher in den letzten 28 Tagen erlebt haben. Weichen beide "
+        "auseinander, gilt das Feld.")
+    kopf = Table([[Punktering(psi.get("punkte") or 0, psi.get("note") or "",
+                              psi.get("stufe") or "unbekannt"),
+                   Paragraph(erklaerung, STYLES["body"])]],
+                 colWidths=[40 * mm, CONTENT_WIDTH - 40 * mm])
+    kopf.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (0, 0), 8),
+        ("RIGHTPADDING", (1, 0), (1, 0), 0),
+    ]))
+    story.append(kopf)
+
+    feld = psi.get("feld") or {}
+    if feld.get("vorhanden") and feld.get("metriken"):
+        story.append(_p("Core Web Vitals aus echtem Nutzerverkehr", "h3"))
+        story.append(_p(
+            f"Erhoben im Chrome UX Report über die letzten 28 Tage, gemessen an "
+            f"{feld.get('herkunft') or 'der Domain'}. Jede Torte zeigt, wie sich "
+            f"die Besucher auf die drei Bewertungsklassen verteilen – grün gut, "
+            f"gelb verbesserungswürdig, rot schlecht. Das ist die Information, "
+            f"die eine einzelne Zahl unterschlägt: Ein mittelmäßiger "
+            f"Durchschnitt kann heißen, dass alle mittelmäßig laden, oder dass "
+            f"die meisten sehr schnell laden und eine Minderheit sehr langsam. "
+            f"Nur der zweite Fall hat eine klare Ursache."))
+
+        torten = [Torte(m.get("verteilung"), m.get("kuerzel") or "",
+                        m.get("anzeige") or "–") for m in feld["metriken"]]
+        spalte = CONTENT_WIDTH / max(len(torten), 1)
+        reihe = Table([torten], colWidths=[spalte] * len(torten))
+        reihe.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("ALIGN", (0, 0), (-1, -1), "CENTRE"),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ]))
+        story.append(KeepTogether(reihe))
+
+        zeilen = [["Metrik", "75. Perzentil", "Bewertung", "gut", "mittel", "schlecht"]]
+        for m in feld["metriken"]:
+            anteile = {v["stufe"]: v["anteil"] for v in (m.get("verteilung") or [])}
+            zeilen.append([
+                _p(m.get("label") or "", "cell"),
+                _p(m.get("anzeige") or "–", "cell"),
+                Paragraph(_stufe_chip(m.get("stufe", "unbekannt"), m.get("note")),
+                          STYLES["cell"]),
+                _p(f"{anteile.get('gut', 0)} %", "cell"),
+                _p(f"{anteile.get('mittel', 0)} %", "cell"),
+                _p(f"{anteile.get('schlecht', 0)} %", "cell"),
+            ])
+        story.append(_tabelle(
+            zeilen, [CONTENT_WIDTH * a for a in (0.32, 0.15, 0.23, 0.10, 0.10, 0.10)]))
+        story.append(_p(
+            "Der ausgewiesene Wert ist das 75. Perzentil: drei von vier Aufrufen "
+            "waren mindestens so schnell. Google nimmt bewusst nicht den "
+            "Durchschnitt – der verdeckt genau die langsamen Aufrufe, um die es "
+            "geht.", "sub"))
+    else:
+        story.append(_p("Core Web Vitals aus echtem Nutzerverkehr", "h3"))
+        story.append(_karte([_p(
+            "<b>Keine Felddaten verfügbar.</b> Google veröffentlicht die Core "
+            "Web Vitals aus echtem Verkehr erst ab einer Mindestzahl von "
+            "Aufrufen, damit sich daraus keine einzelnen Personen ableiten "
+            "lassen. Für diese Domain reicht der Verkehr nicht. Das ist keine "
+            "schlechte Note, sondern eine Auskunft über die Datenlage – es "
+            "bleibt der Laborwert unten.")]))
+
+    if psi.get("labor"):
+        story.append(_p("Laborwerte im Einzelnen", "h3"))
+        zeilen = [["Metrik", "Wert", "Bewertung", "Was sie misst"]]
+        for m in psi["labor"]:
+            zeilen.append([
+                Paragraph(f'<b>{escape(m.get("kuerzel") or "")}</b> – '
+                          f'{escape(m.get("label") or "")}', STYLES["cell"]),
+                _p(m.get("anzeige") or "–", "cell"),
+                Paragraph(_stufe_chip(m.get("stufe", "unbekannt"), m.get("note")),
+                          STYLES["cell"]),
+                _p(m.get("erklaerung") or "", "cell"),
+            ])
+        story.append(_tabelle(
+            zeilen, [CONTENT_WIDTH * a for a in (0.27, 0.11, 0.20, 0.42)]))
+
+    massnahmen = psi.get("massnahmen") or {}
+    if massnahmen.get("posten"):
+        story.append(_p("Einzelmaßnahmen mit beziffertem Zeitgewinn", "h3"))
+        story.append(_p(
+            f"Lighthouse beziffert, was jede Maßnahme einspart. Die Summe von "
+            f"rund {massnahmen.get('summe_s', 0)} s ist eine Obergrenze – die "
+            f"Posten überschneiden sich teilweise, weil dieselbe Datei in "
+            f"mehreren Zeilen auftauchen kann. Von oben nach unten abarbeiten; "
+            f"die ersten zwei bis drei machen erfahrungsgemäß den Großteil aus."))
+        zeilen = [["Maßnahme", "Zeitgewinn", "Volumen", "Worum es geht"]]
+        for posten in massnahmen["posten"]:
+            zeilen.append([
+                _p(posten.get("titel") or "", "cell"),
+                _p(f"{posten.get('sekunden', 0)} s", "cell"),
+                _p(f"{posten['kb']} KB" if posten.get("kb") else "–", "cell"),
+                _p(posten.get("beschreibung") or "", "cell"),
+            ])
+        story.append(_tabelle(
+            zeilen, [CONTENT_WIDTH * a for a in (0.29, 0.13, 0.12, 0.46)]))
+    else:
+        story.append(_p("Einzelmaßnahmen", "h3"))
+        story.append(_p(
+            "Lighthouse hat keine Einzelmaßnahme gefunden, die mehr als eine "
+            "Sechstelsekunde einspart. Unterhalb dieser Schwelle lohnt der "
+            "Aufwand in aller Regel nicht."))
+
+
 def _befunde(result: ScanResult, story: list) -> None:
     story.append(PageBreak())
     story.append(_p("Befunde im Einzelnen", "h2"))
@@ -512,6 +780,7 @@ def render_pdf(result: ScanResult, summary: dict, plan: dict, claude: dict,
     _kopf(result, story)
     _ueberblick(result, summary, story)
     _freigabe(result, story)
+    _ladezeit(result, story)
     _befunde(result, story)
     _plan(plan, story)
     _anhang(result, story)

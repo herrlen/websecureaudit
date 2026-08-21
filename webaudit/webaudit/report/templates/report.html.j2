@@ -21,6 +21,7 @@
       <a href="#freigabe">Freigabe</a>
       <a href="#sicherheit">Sicherheit</a>
       <a href="#aktualitaet">Aktualität</a>
+      <a href="#ladezeit">Ladezeit</a>
       <a href="#sichtbarkeit">SEO &amp; GEO</a>
       <a href="#recht">Recht</a>
       <a href="#ki">KI</a>
@@ -265,6 +266,191 @@ ausgeführt und keine Zugangsdaten geraten.</p>
 Schwachstellendatenbanken und Support-Ende-Termine.</p>
 {{ findings_block(by_category.currency) }}
 </section>
+
+{% if psi %}
+<section id="ladezeit">
+<h2>Ladezeit: Google PageSpeed Insights</h2>
+
+{% if not psi.abgerufen %}
+<div class="callout note">
+  <b>Nicht gemessen.</b>
+  {% if not psi.schluessel_da %}
+  Für diese Auswertung wird ein Zugang zur PageSpeed-Insights-Schnittstelle von
+  Google benötigt. Er war für diesen Lauf nicht hinterlegt, deshalb beruhen die
+  Performance-Angaben in diesem Bericht allein auf dem, was sich am Server und
+  am Markup ablesen lässt – Antwortzeit, Kompression, Dokumentgröße,
+  Bildformate.
+  {% else %}
+  {{ psi.grund }}
+  {% endif %}
+</div>
+{% else %}
+
+<p class="sub">Gemessen am {{ psi.strategie }}en Abbild der Startseite mit
+Lighthouse {{ psi.lighthouse_version }}. Google bewertet seit dem
+Mobile-First-Index nach der mobilen Fassung – deshalb wird nur diese
+abgefragt.</p>
+
+<div class="scoreboard">
+  <div class="gauge">
+    <svg width="200" height="200" viewBox="0 0 200 200" role="img"
+         aria-label="Lighthouse-Performance: {{ psi.punkte }} von 100 Punkten, {{ psi.note }}.">
+      <circle cx="100" cy="100" r="84" fill="none" stroke="var(--surface-2)" stroke-width="18"/>
+      <circle cx="100" cy="100" r="84" fill="none" stroke="{{ psi.ring.farbe }}"
+              stroke-width="18" stroke-dasharray="{{ psi.ring.dash }}"
+              stroke-linecap="round"/>
+    </svg>
+    <div class="val">
+      <div class="num">{{ psi.punkte }}</div>
+      <div class="of">von 100</div>
+      <div class="grade">Lighthouse · {{ psi.note }}</div>
+    </div>
+  </div>
+  <div>
+    <p><b>Zwei Messungen, die nicht dasselbe sind.</b> Der Punktestand links ist
+    der <i>Laborwert</i>: eine einzelne Messung unter genormten Bedingungen –
+    gedrosseltes Mobilfunknetz, Mittelklassegerät, leerer Cache. Er ist
+    reproduzierbar und eignet sich, um Änderungen zu vergleichen.</p>
+    <p>Wonach Google tatsächlich rankt, sind die <i>Felddaten</i>: was echte
+    Besucher in den letzten 28 Tagen erlebt haben. Sie stehen weiter unten –
+    sofern die Seite genug Verkehr hat, dass Google sie veröffentlicht. Weichen
+    beide auseinander, gilt das Feld.</p>
+    {% if psi.feld.vorhanden %}
+    <p>Die Core Web Vitals aus echtem Verkehr <b>{{ psi.feld.urteil }}</b> für
+    {{ psi.feld.herkunft }}.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% if psi.feld.vorhanden %}
+<h3>Core Web Vitals aus echtem Nutzerverkehr</h3>
+<p>Erhoben im Chrome UX Report über die letzten 28 Tage, gemessen an
+{{ psi.feld.herkunft }}. Jede Torte zeigt, wie sich die Besucher auf die drei
+Bewertungsklassen verteilen – das ist die Information, die eine einzelne Zahl
+unterschlägt: Ein mittelmäßiger Durchschnitt kann bedeuten, dass alle
+mittelmäßig laden, oder dass die meisten sehr schnell laden und eine Minderheit
+sehr langsam. Nur der zweite Fall hat eine klare Ursache.</p>
+
+<div class="torten">
+  {% for m in psi.feld.metriken %}
+  <figure class="torte">
+    <svg viewBox="0 0 120 120" width="120" height="120" role="img"
+         aria-label="{{ m.label }}: {{ m.anzeige }}, {{ m.note }}. Verteilung: {% for s in m.torte %}{{ s.anteil }} Prozent {{ s.label }}{% if not loop.last %}, {% endif %}{% endfor %}.">
+      {% for s in m.torte %}
+      <path d="{{ s.d }}" fill="{{ s.farbe }}" stroke="var(--plane)" stroke-width="1.5">
+        <title>{{ s.label }}: {{ s.anteil }} %</title>
+      </path>
+      {% endfor %}
+    </svg>
+    <figcaption>
+      <b>{{ m.kuerzel }}</b>
+      <span class="wert tnum">{{ m.anzeige }}</span>
+      <span class="stufe stufe-{{ m.stufe }}">{{ m.note }}</span>
+      {% if not m.ist_vital %}<span class="muted">Diagnose, kein Vital</span>{% endif %}
+    </figcaption>
+  </figure>
+  {% endfor %}
+</div>
+
+<div class="chips">
+  <span class="chip"><span class="dot dot-ok"></span> gut</span>
+  <span class="chip"><span class="dot dot-medium"></span> verbesserungswürdig</span>
+  <span class="chip"><span class="dot dot-blocker"></span> schlecht</span>
+</div>
+
+<div class="table-card">
+<table>
+  <thead>
+    <tr><th>Metrik</th><th>75. Perzentil</th><th>Bewertung</th>
+        <th>gut</th><th>mittel</th><th>schlecht</th></tr>
+  </thead>
+  <tbody>
+  {% for m in psi.feld.metriken %}
+    <tr>
+      <td>{{ m.label }}</td>
+      <td class="tnum">{{ m.anzeige }}</td>
+      <td><span class="stufe stufe-{{ m.stufe }}">{{ m.note }}</span></td>
+      {% for s in m.verteilung %}<td class="tnum">{{ s.anteil }} %</td>{% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p class="sub">Der ausgewiesene Wert ist das 75. Perzentil: drei von vier
+Aufrufen waren mindestens so schnell. Google nimmt bewusst nicht den
+Durchschnitt – der verdeckt genau die langsamen Aufrufe, um die es geht.</p>
+
+{% else %}
+<h3>Core Web Vitals aus echtem Nutzerverkehr</h3>
+<div class="callout note">
+  <b>Keine Felddaten verfügbar.</b> Google veröffentlicht die Core Web Vitals
+  aus echtem Verkehr erst ab einer Mindestzahl von Aufrufen, damit sich aus den
+  Daten keine einzelnen Personen ableiten lassen. Für diese Domain reicht der
+  Verkehr nicht. Das ist <b>keine schlechte Note</b>, sondern eine Auskunft über
+  die Datenlage – es bleibt der Laborwert unten.
+</div>
+{% endif %}
+
+<h3>Laborwerte im Einzelnen</h3>
+<p>Eine Messung unter genormten Bedingungen. Sie sagt nicht, wie schnell Ihre
+Seite für einen bestimmten Besucher ist, sondern wie schnell sie unter immer
+gleichen Bedingungen ist – und genau deshalb lässt sich damit vergleichen, ob
+eine Änderung etwas gebracht hat.</p>
+<div class="table-card">
+<table>
+  <thead><tr><th>Metrik</th><th>Wert</th><th>Bewertung</th><th>Was sie misst</th></tr></thead>
+  <tbody>
+  {% for m in psi.labor %}
+    <tr>
+      <td><b>{{ m.kuerzel }}</b> – {{ m.label }}</td>
+      <td class="tnum">{{ m.anzeige }}</td>
+      <td><span class="stufe stufe-{{ m.stufe }}">{{ m.note }}</span></td>
+      <td class="sub">{{ m.erklaerung }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if psi.massnahmen.posten %}
+<h3>Einzelmaßnahmen mit beziffertem Zeitgewinn</h3>
+<p>Lighthouse beziffert, was jede Maßnahme einspart. Die Summe von
+<b>rund {{ psi.massnahmen.summe_s }} s</b> ist eine <i>Obergrenze</i> – die
+Posten überschneiden sich teilweise, weil dieselbe Datei in mehreren Zeilen
+auftauchen kann. Von oben nach unten abarbeiten; die ersten zwei bis drei
+Posten machen erfahrungsgemäß den Großteil aus.</p>
+<div class="table-card">
+<table>
+  <thead><tr><th>Maßnahme</th><th>Zeitgewinn</th><th>Volumen</th><th>Worum es geht</th></tr></thead>
+  <tbody>
+  {% for p in psi.massnahmen.posten %}
+    <tr>
+      <td>{{ p.titel }}</td>
+      <td class="tnum">{{ p.sekunden }} s</td>
+      <td class="tnum">{% if p.kb %}{{ p.kb }} KB{% else %}–{% endif %}</td>
+      <td class="sub">{{ p.beschreibung }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<h3>Einzelmaßnahmen</h3>
+<p>Lighthouse hat keine Einzelmaßnahme gefunden, die mehr als eine
+Sechstelsekunde einspart. Unterhalb dieser Schwelle lohnt der Aufwand in aller
+Regel nicht.</p>
+{% endif %}
+
+<div class="callout note">
+<b>Warum das hier steht.</b> Ladezeit ist keine reine Komfortfrage. Die Core Web
+Vitals sind ein bestätigter Rankingfaktor, und sie schlagen unmittelbar auf die
+Abbruchquote durch. Zugleich ist es der Bereich, in dem eine einzelne
+technische Maßnahme oft mehr bewegt als monatelange inhaltliche Arbeit –
+deshalb die Bezifferung oben statt einer allgemeinen Empfehlung.
+</div>
+{% endif %}
+</section>
+{% endif %}
 
 <section id="sichtbarkeit">
 <h2>3 · SEO und GEO</h2>

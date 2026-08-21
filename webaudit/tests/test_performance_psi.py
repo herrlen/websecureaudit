@@ -26,6 +26,7 @@ class _Ctx:
         self.fehler = fehler
         self.rumpf = rumpf
         self.gefragt: list[str] = []
+        self.extra: dict = {}
         self.client = self
 
     def get(self, url, **kw):
@@ -79,6 +80,18 @@ def test_ohne_schluessel_wird_das_gesagt():
     befunde = perf._psi(_Ctx(key=None))
     assert ids(befunde) == {"perf.psi.kein_schluessel"}
     assert befunde[0].automated is False
+
+
+def test_deutsche_schreibweise_und_locale():
+    """Ein deutscher Bericht mit „4.10 s" mitten drin liest sich falsch."""
+    ctx = _Ctx(antwort(feld=messwerte(lcp=4100)))
+    befunde = perf._psi(ctx)
+    assert "locale=de" in ctx.gefragt[0]
+    crux = nach_id(befunde, "perf.crux")
+    assert any("4,10 s" in z for z in crux.evidence), crux.evidence
+    assert not any("4.10" in z for z in crux.evidence)
+    feld = ctx.extra["psi"]["feld"]["metriken"]
+    assert feld[0]["anzeige"] == "4,10 s"
 
 
 def test_mobil_wird_abgefragt():
@@ -152,7 +165,7 @@ def test_mittleres_inp():
 
 def test_cls_wird_durch_hundert_geteilt():
     befund = nach_id(perf._feld(antwort(feld=messwerte(cls=8))), "perf.crux")
-    assert any("0.08" in z for z in befund.evidence)
+    assert any("0,08" in z for z in befund.evidence)   # deutsche Schreibweise
 
 
 def test_schlechtes_ttfb_bleibt_mittel():

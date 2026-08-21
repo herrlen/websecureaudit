@@ -80,7 +80,14 @@ def befunde(domain: str, lauf_id: str) -> dict:
                 "manuell": f.manual_check,
             } for f in treffer],
         })
+    # Die PageSpeed-Zahlen kommen fertig aufbereitet aus dem Werkzeug –
+    # dieselbe Funktion, die den HTML-Report zeichnet. Zwei Implementierungen
+    # derselben Torte wuerden frueher oder spaeter auseinanderlaufen.
+    from webaudit.report.html import psi_aufbereiten
+    psi = psi_aufbereiten(ergebnis.meta.get("psi"))
+
     return {"ergebnis": ergebnis, "summary": summary, "kategorien": kategorien,
+            "psi": psi,
             "urteil": (ergebnis.gate.verdict if ergebnis.gate else None),
             "urteil_label": (ergebnis.gate.label if ergebnis.gate else None),
             "gruende": (ergebnis.gate.reasons if ergebnis.gate else [])}

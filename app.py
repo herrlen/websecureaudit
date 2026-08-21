@@ -1026,7 +1026,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <a href="#backend">Backend-Audit</a>.</p>
           <p class="honest"><strong>Automatisierbar heißt „Claude erstellt den Entwurf",
             nicht „läuft ohne Aufsicht durch".</strong> Rechtliche Einordnungen, Nachweise
-            und Freigaben bleiben beim Menschen. Die 98 % im Beispiel sind der Anteil der
+            und Freigaben bleiben beim Menschen. Die 94 % im Beispiel sind der Anteil der
             Befunde, für die ein Aufgabenpaket erzeugt wird – nicht der Anteil, der sich
             von selbst erledigt.</p>
         </section>
@@ -1090,7 +1090,23 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                 <li>Nachweise für Aufzeichnungen und Rechteeinsicht</li>
               </ul>
             </section>
+            <section>
+              <h3>Ladezeit &amp; Core Web Vitals</h3>
+              <ul>
+                <li>Google Lighthouse: Punktestand und alle Laborwerte</li>
+                <li>Core Web Vitals aus echtem Nutzerverkehr, als Tortendiagramm
+                  je Metrik</li>
+                <li>Einzelmaßnahmen mit beziffertem Zeitgewinn in Sekunden</li>
+              </ul>
+            </section>
           </div>
+          <p class="intro">Die Ladezeit wird nicht geschätzt, sondern bei Google
+            gemessen – über dieselbe Schnittstelle, aus der PageSpeed Insights
+            seine Werte bezieht. Der Bericht zeigt beides getrennt: den
+            <b>Laborwert</b>, der unter genormten Bedingungen entsteht und
+            Vergleiche erlaubt, und die <b>Felddaten</b> echter Besucher der
+            letzten 28 Tage – den Wert, nach dem Google tatsächlich rankt.
+            Weichen beide auseinander, gilt das Feld.</p>
         </div>
 
         <section class="section" id="backend">
@@ -2250,7 +2266,7 @@ def _hilfe_html() -> str:
         "SEO",
         "GEO – Sichtbarkeit in KI-Systemen",
         "GEO – Geo-Targeting und Mehrsprachigkeit",
-        "Performance und Core Web Vitals",
+        "Performance und Core Web Vitals – inklusive Google Lighthouse und den Felddaten echter Nutzer aus dem Chrome UX Report",
         "Barrierefreiheit / BFSG",
         "Backend und Betrieb",
         "Datenschutz / DSGVO",
@@ -2300,6 +2316,51 @@ def _hilfe_html() -> str:
         <ul>{bereiche}</ul>
         <p>Wie das im Ergebnis aussieht, zeigt der
            <a href="/beispiel-report">Beispiel-Report</a>.</p>
+
+        <h2>Ladezeit: was die Zahlen bedeuten</h2>
+        <p>Die Ladezeit schätzen wir nicht, wir holen sie bei Google – über
+           dieselbe Schnittstelle, aus der auch PageSpeed Insights seine Werte
+           bezieht. Im Bericht stehen deshalb <strong>zwei Messungen, die nicht
+           dasselbe sind</strong>. Sie zu verwechseln ist der häufigste Fehler
+           beim Lesen solcher Berichte.</p>
+        <table>
+          <tr><th>Laborwert (Lighthouse)</th>
+              <td>Eine einzelne Messung unter genormten Bedingungen: gedrosseltes
+                  Mobilfunknetz, Mittelklassegerät, leerer Cache. Sie sagt nicht,
+                  wie schnell Ihre Seite für einen bestimmten Besucher ist –
+                  sondern wie schnell sie unter immer gleichen Bedingungen ist.
+                  Genau deshalb lässt sich damit vergleichen, ob eine Änderung
+                  etwas gebracht hat. Enthalten: LCP, FCP, Speed Index, Total
+                  Blocking Time und CLS.</td></tr>
+          <tr><th>Felddaten (Core Web Vitals)</th>
+              <td>Was echte Besucher in den letzten 28 Tagen erlebt haben,
+                  erhoben im Chrome UX Report. <strong>Das ist der Wert, nach dem
+                  Google rankt</strong> – der Laborwert ist nur die Simulation
+                  dazu. Weichen beide auseinander, gilt das Feld.</td></tr>
+        </table>
+        <p>Die Felddaten erscheinen im Bericht als <strong>Tortendiagramm je
+           Metrik</strong>: wie viele Besucher gut, verbesserungswürdig oder
+           schlecht bedient wurden. Das ist die Information, die eine einzelne
+           Zahl unterschlägt. Ein mittelmäßiger Durchschnitt kann bedeuten, dass
+           alle mittelmäßig laden – oder dass die meisten sehr schnell laden und
+           eine Minderheit sehr langsam. Nur der zweite Fall hat eine klare
+           Ursache, und nur dann lohnt es, ihr nachzugehen.</p>
+        <p>Der ausgewiesene Wert ist immer das <strong>75. Perzentil</strong>:
+           drei von vier Aufrufen waren mindestens so schnell. Google nimmt
+           bewusst nicht den Durchschnitt, weil der genau die langsamen Aufrufe
+           verdeckt, um die es geht.</p>
+        <p><strong>Hat Ihre Seite zu wenig Verkehr, gibt es keine Felddaten.</strong>
+           Google veröffentlicht sie erst ab einer Mindestzahl von Aufrufen,
+           damit sich daraus keine einzelnen Personen ableiten lassen. Der
+           Bericht sagt das dann ausdrücklich. Es ist keine schlechte Note,
+           sondern eine Auskunft über die Datenlage – bewertet wird dann allein
+           nach dem Laborwert.</p>
+        <p>Dazu führt der Bericht die <strong>Einzelmaßnahmen</strong> auf, die
+           Lighthouse gefunden hat, jeweils mit dem bezifferten Zeitgewinn in
+           Sekunden und dem eingesparten Volumen. Sie sind danach sortiert. Die
+           Summe ist eine Obergrenze, keine Addition: Die Posten überschneiden
+           sich teilweise, weil dieselbe Datei in mehreren Zeilen auftauchen
+           kann.</p>
 
         <h2>Welche Systeme lassen sich prüfen?</h2>
         <p><strong>Jede Website, die über HTTP oder HTTPS erreichbar ist</strong> – die
@@ -2441,6 +2502,36 @@ def _system_audit_html(form: dict[str, str] | None = None,
             <p>Nach Abschluss löschen Sie das Konto beziehungsweise widerrufen den Token.
                Das ist Teil des Ablaufs, keine Bitte am Rande.</p></li>
         </ol>
+
+        <h2>Ladezeit: gemessen, nicht geschätzt</h2>
+        <p>Beim System-Audit gilt dasselbe wie bei der kostenlosen Prüfung: Die
+           Ladezeit kommt aus <strong>Google PageSpeed Insights</strong> und nicht
+           aus einer eigenen Faustregel. Der Bericht führt dazu getrennt auf:</p>
+        <ul>
+          <li><strong>Den Laborwert.</strong> Google Lighthouse misst unter
+            genormten Bedingungen – gedrosseltes Mobilfunknetz,
+            Mittelklassegerät, leerer Cache. Reproduzierbar, und damit die
+            Grundlage, um vorher und nachher zu vergleichen. Enthalten sind
+            LCP, FCP, Speed Index, Total Blocking Time und CLS mit
+            Einzelbewertung.</li>
+          <li><strong>Die Felddaten.</strong> Was echte Besucher in den letzten
+            28 Tagen erlebt haben, aus dem Chrome UX Report. Das ist der Wert,
+            nach dem Google rankt. Jede Metrik erscheint als
+            <strong>Tortendiagramm</strong>: wie viele Besucher gut,
+            verbesserungswürdig oder schlecht bedient wurden. Eine einzelne Zahl
+            verschweigt genau das – ein mittelmäßiger Schnitt kann heißen, dass
+            alle mittelmäßig laden, oder dass die meisten sehr schnell laden und
+            eine Minderheit sehr langsam. Nur der zweite Fall hat eine klare
+            Ursache.</li>
+          <li><strong>Die Einzelmaßnahmen.</strong> Lighthouse beziffert je
+            Maßnahme den Zeitgewinn in Sekunden und das eingesparte Volumen. Der
+            Bericht sortiert danach, sodass die Reihenfolge der Arbeit
+            feststeht.</li>
+        </ul>
+        <p>Hat eine Domain zu wenig Verkehr, veröffentlicht Google keine
+           Felddaten. Der Bericht sagt das dann ausdrücklich, statt eine Lücke zu
+           lassen – es ist keine schlechte Note, sondern eine Auskunft über die
+           Datenlage.</p>
 
         <h2>Anfrage stellen</h2>
         <div class="card">
