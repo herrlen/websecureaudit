@@ -244,8 +244,24 @@ lässt sich der gespeicherte Zugang nicht mehr lesen. Erzeugen mit
 `/gesundheit` zeigt das als `zugangsverwaltung: aus`.
 
 **`PSI_API_KEY` gehört in die `.env` der Verkaufsseite** – dort laufen die
-Scans. Ohne ihn fehlen Lighthouse-Wert und Core Web Vitals; der Bericht weist
-darauf hin, statt zu schweigen.
+Scans, und dort laufen auch alle drei Cronjobs. Ohne ihn fehlen Lighthouse-Wert
+und Core Web Vitals; der Bericht weist darauf hin, statt zu schweigen.
+
+**Die IP-Beschränkung des Schlüssels muss die IPv6-Adresse enthalten.** Am
+2026-08-21 aufgelaufen: Der Container erreicht `www.googleapis.com` über IPv6,
+nicht über IPv4. Mit nur der v4-Adresse in der Google Cloud Console antwortet
+die API mit HTTP 403, und der Schlüssel sieht aus, als wäre er falsch.
+
+| | |
+|---|---|
+| IPv4 | `45.144.184.45` |
+| IPv6 | `2a03:2a01:30:84::3:7287` |
+
+Beide eintragen. Ausgehenden Weg nachsehen:
+
+```bash
+python -c 'import socket; print(socket.getaddrinfo("www.googleapis.com", 443)[0][0].name)'
+```
 
 Neustart des Portals – gunicorn beenden, der Supervisor startet neu:
 

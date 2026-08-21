@@ -21,10 +21,13 @@ für die Planung, kein Festpreis.
 | Sicherheits-Header, CSRF, SSRF-Schutz, Rate-Limit | live |
 | robots.txt, sitemap.xml, llms.txt, security.txt, Favicon | live |
 | Portal auf app.websecureaudit.de mit Registrierung und Passwort-Anmeldung | steht, noch nicht ausgerollt |
-| Rechtstexte: Datenschutz, Nutzungsbedingungen, Auftragsverarbeitung | im Code, noch nicht ausgerollt |
+| Rechtstexte: Datenschutz, Nutzungsbedingungen, Auftragsverarbeitung | live |
+| Lighthouse und Core Web Vitals über PageSpeed Insights | live |
 
-Selbstmessung zuletzt: **89/100, Note B** – offen sind die Nachweisdokumente
-und die Scope-Angaben, beides keine Codearbeit.
+Selbstmessung zuletzt (2026-08-21, mit aktivem PageSpeed-Schlüssel):
+**90/100, Note B** – offen sind die Nachweisdokumente und die Scope-Angaben,
+beides keine Codearbeit. Felddaten aus echtem Nutzerverkehr liefert Google für
+die eigene Domain nicht: zu wenig Verkehr für den Chrome UX Report.
 
 ---
 
@@ -252,9 +255,14 @@ CMS-Prüfung nur zu hinterlegtem Zugang.
 - [x] `ZUGANG_SCHLUESSEL` steht am 2026-08-21 in beiden `.env`, identisch in
       Portal und Verkaufsseite. Nachgewiesen: im Portal verschlüsselt, auf der
       Verkaufsseite entschlüsselt, gleicher Klartext zurück
-- [ ] `PSI_API_KEY` in der Verkaufsseite fehlt noch – ohne ihn keine Core Web
-      Vitals aus echtem Nutzerverkehr. Die Datenschutzerklärung ist darauf
-      schon vorbereitet (Abschnitt 12)
+- [x] `PSI_API_KEY` am 2026-08-21 in der Verkaufsseite gesetzt und
+      nachgewiesen: Lighthouse 13.4.1, Performance 100/100. Zwei Fehler kamen
+      dabei heraus – `app.py` baute `Config(...)` statt `Config.load(...)` und
+      hätte den Schlüssel nie gelesen, und ein Fehlschlag nannte den Grund
+      nicht. Beides behoben in webaudit 1.12.0
+- [x] Schlüssel auf IP beschränkt. **Der Server geht über IPv6 raus**
+      (`2a03:2a01:30:84::3:7287`), nicht über IPv4 – wer nur die v4-Adresse
+      einträgt, bekommt HTTP 403. Beide Adressen gehören in die Beschränkung
 
 ### AP 8 – Recht und Betrieb · 8–16 h
 
