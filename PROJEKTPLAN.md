@@ -1,6 +1,6 @@
 # Projektplan websecureaudit
 
-Stand: 2026-08-20 (AP 1 bis 7 und 9, bis auf Filter und Risikoakzeptanz) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
+Stand: 2026-08-21 (AP 1 bis 9, bis auf Filter, Risikoakzeptanz und AP 8 Betrieb) · Wird bei jedem abgeschlossenen Arbeitspaket fortgeschrieben.
 
 Die Landingpage und das Prüfwerkzeug laufen. Der nächste große Schritt ist das
 **Kundenportal**: Konten, Anmeldung, wiederholte Prüfungen, gespeicherte
@@ -21,6 +21,7 @@ für die Planung, kein Festpreis.
 | Sicherheits-Header, CSRF, SSRF-Schutz, Rate-Limit | live |
 | robots.txt, sitemap.xml, llms.txt, security.txt, Favicon | live |
 | Portal auf app.websecureaudit.de mit Registrierung und Passwort-Anmeldung | steht, noch nicht ausgerollt |
+| Rechtstexte: Datenschutz, Nutzungsbedingungen, Auftragsverarbeitung | im Code, noch nicht ausgerollt |
 
 Selbstmessung zuletzt: **89/100, Note B** – offen sind die Nachweisdokumente
 und die Scope-Angaben, beides keine Codearbeit.
@@ -248,25 +249,38 @@ CMS-Prüfung nur zu hinterlegtem Zugang.
       ORM-Beziehung, nicht nur als Fremdschlüssel: Ob ein lebender
       Zugangsschlüssel verschwindet, darf nicht davon abhängen, ob der
       Treiber Kaskaden durchsetzt
-- [ ] **Noch nicht ausgerollt** – braucht `ZUGANG_SCHLUESSEL` in beiden
-      `.env` und `PSI_API_KEY` in der Verkaufsseite
+- [x] `ZUGANG_SCHLUESSEL` steht am 2026-08-21 in beiden `.env`, identisch in
+      Portal und Verkaufsseite. Nachgewiesen: im Portal verschlüsselt, auf der
+      Verkaufsseite entschlüsselt, gleicher Klartext zurück
+- [ ] `PSI_API_KEY` in der Verkaufsseite fehlt noch – ohne ihn keine Core Web
+      Vitals aus echtem Nutzerverkehr. Die Datenschutzerklärung ist darauf
+      schon vorbereitet (Abschnitt 12)
 
 ### AP 8 – Recht und Betrieb · 8–16 h
 
 Mit Konten verarbeitest du dauerhaft personenbezogene Daten. Ab dann gilt für
 uns genau die Checkliste, die der Report ausgibt.
 
-- [ ] Datenschutzerklärung um Konto, Speicherdauer, Löschung, Export erweitern
-- [ ] **Dringend seit AP 9b:** Mit hinterlegten Backend-Zugängen verwahren wir
-      Schlüssel zu fremden Systemen. Das gehört in die Datenschutzerklärung,
-      ins Verarbeitungsverzeichnis und in die Nutzungsbedingungen – samt der
-      Frage, wer haftet, wenn ein Zugang missbraucht wird. Technisch ist es
-      abgesichert (verschlüsselt, Schlüssel getrennt, nur nach Domain-
-      Nachweis); rechtlich ist es noch nicht beschrieben
-- [ ] Nutzungsbedingungen
-- [ ] Verzeichnis von Verarbeitungstätigkeiten
-- [ ] Lösch- und Aufbewahrungskonzept (Wie lange bleiben Berichte?)
-- [ ] AV-Vertrag mit mittwald prüfen und ablegen
+- [x] Datenschutzerklärung erweitert: Konto, Speicherdauern, Löschung, Export,
+      hinterlegte Zugänge, Sitzungscookie. Sie behauptete zwei Dinge, die mit
+      dem Portal nicht mehr stimmten – „keine Cookies“ (das Portal setzt
+      `wsa_sitzung`) und die Zwecktabelle ohne Konto
+- [x] **Erledigt (war dringend seit AP 9b):** Die hinterlegten Backend-Zugänge
+      stehen jetzt in Abschnitt 5 der Datenschutzerklärung, in V5 des
+      Verarbeitungsverzeichnisses und in Abschnitt 5 der Nutzungsbedingungen.
+      Die Haftungsfrage ist über den AV-Vertrag geregelt: Bei den Daten aus
+      der fremden Installation ist der Kunde Verantwortlicher und wir sind
+      sein Auftragsverarbeiter
+- [x] Nutzungsbedingungen unter `/nutzungsbedingungen`
+- [x] [Verzeichnis von Verarbeitungstätigkeiten](verarbeitungsverzeichnis.md) –
+      internes Dokument, sechs Verarbeitungen V1 bis V6
+- [x] [Lösch- und Aufbewahrungskonzept](loeschkonzept.md) – Berichte 24 Monate,
+      jede Frist mit der Stelle im Code, die sie durchsetzt
+- [x] AV-Vertrag für Kunden, die einen Zugang hinterlegen, unter
+      `/auftragsverarbeitung`; Zustimmung hängt an der Zugangs-Bestätigung
+- [ ] **AV-Vertrag mit mittwald** im mStudio abschließen und ablegen. Die
+      Datenschutzerklärung behauptet in Abschnitt 11, dass er besteht –
+      solange das nicht stimmt, ist die Aussage falsch
 - [ ] Protokollierung ohne personenbezogene Daten, Überwachung, Alarm bei Fehlern
 
 ### Offene Entscheidungen

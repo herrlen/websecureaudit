@@ -1158,7 +1158,9 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <p><a href="{PORTAL_URL}">Portal</a> ·
             <a href="/system-audit">System Audit</a> · <a href="/hilfe">Hilfe</a> ·
             <a href="/kontakt">Kontakt</a> ·
-            <a href="/datenschutz">Datenschutz</a> · <a href="/impressum">Impressum</a> ·
+            <a href="/datenschutz">Datenschutz</a> ·
+            <a href="/nutzungsbedingungen">Nutzungsbedingungen</a> ·
+            <a href="/impressum">Impressum</a> ·
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a></p>
           <p>{ANBIETER["name"]} · {ANBIETER["strasse"]} · {ANBIETER["ort"]} ·
             <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a></p>
@@ -1247,8 +1249,9 @@ aria-label="websecureaudit">
 # Seiten, die in den Index gehören. Der Beispiel-Report fehlt bewusst: Er
 # trägt noindex und ist ein Beleg, keine Landeseite.
 SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
-                 "/impressum"]
+                 "/nutzungsbedingungen", "/auftragsverarbeitung", "/impressum"]
 SITEMAP_STAND = "2026-08-16"
+DATENSCHUTZ_STAND = "21. August 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
 META_BESCHREIBUNG = ("Automatisiertes Website-Audit: Sicherheit, Datenschutz, SEO, KI-Sichtbarkeit und Pflichtangaben. Domain eingeben, Bericht als PDF per E-Mail.")
 
@@ -1317,7 +1320,12 @@ def _llms_txt() -> str:
 
 ## Rechtliches
 
-- [Datenschutzerklärung]({SITE_URL}/datenschutz): Keine Cookies, kein Tracking.
+- [Datenschutzerklärung]({SITE_URL}/datenschutz): Welche Daten Prüfung und
+  Portal verarbeiten, Speicherdauern, Schutz hinterlegter Zugangsdaten, Rechte.
+- [Nutzungsbedingungen]({SITE_URL}/nutzungsbedingungen): Wer prüfen lassen darf,
+  was der Bericht leistet und was nicht, Haftung.
+- [Auftragsverarbeitung]({SITE_URL}/auftragsverarbeitung): Vertrag nach Art. 28
+  DSGVO für hinterlegte Backend-Zugänge.
 - [Impressum]({SITE_URL}/impressum)
 
 ## Fakten
@@ -1574,7 +1582,18 @@ def _datenschutz_html() -> str:
           E-Mail: <a href="mailto:{a["mail"]}">{a["mail"]}</a>
         </address>
 
-        <h2>2. Welche Daten wir verarbeiten</h2>
+        <h2>2. Diese Erklärung gilt für zwei Angebote</h2>
+        <ul>
+          <li><strong>websecureaudit.de</strong> – die öffentliche Seite mit der
+              kostenlosen Einzelprüfung. Dafür brauchen Sie kein Konto.</li>
+          <li><strong>app.websecureaudit.de</strong> – das Kundenportal mit Konto,
+              wiederholten Prüfungen und gespeichertem Verlauf.</li>
+        </ul>
+        <p>Wer nur die kostenlose Prüfung nutzt, den betreffen die Abschnitte 4
+           bis 6 nicht: Ohne Registrierung entsteht kein Konto und wird nichts
+           dauerhaft gespeichert.</p>
+
+        <h2>3. Daten der kostenlosen Prüfung</h2>
         <table>
           <tr><th>Daten</th><td>Wozu, auf welcher Grundlage, wie lange</td></tr>
           <tr><th>Domain, die Sie eingeben</th>
@@ -1596,61 +1615,251 @@ def _datenschutz_html() -> str:
                   Seite verarbeitet. Grundlage: berechtigtes Interesse am sicheren
                   Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</td></tr>
         </table>
+        <p>Damit ein Bericht nur an Berechtigte geht, muss Ihre E-Mail-Adresse zur
+           geprüften Domain gehören.</p>
 
-        <h2>3. Verarbeitungszwecke im Überblick</h2>
+        <h2>4. Daten im Kundenportal</h2>
+        <p>Mit der Registrierung entsteht ein Konto. Rechtsgrundlage ist hier
+           durchgehend die Erfüllung des Nutzungsvertrags beziehungsweise die
+           Durchführung vorvertraglicher Maßnahmen auf Ihre Anfrage
+           (Art. 6 Abs. 1 lit. b DSGVO), soweit unten nichts anderes steht.</p>
+        <table>
+          <tr><th>Daten</th><td>Wozu und auf welcher Grundlage</td></tr>
+          <tr><th>E-Mail-Adresse</th>
+              <td>Ihr eindeutiges Kennzeichen für die Anmeldung, Empfänger der
+                  Bestätigungs-, Passwort- und Berichtsmails.</td></tr>
+          <tr><th>Benutzername</th>
+              <td>Freiwillige Angabe, nur Anzeigename in der Anrede. Sie können
+                  das Feld leer lassen.</td></tr>
+          <tr><th>Passwort</th>
+              <td>Wir speichern <strong>nicht Ihr Passwort</strong>, sondern nur
+                  einen Prüfwert daraus (PBKDF2 mit Zufallssalz). Aus ihm lässt
+                  sich das Passwort nicht zurückrechnen. Auch wir können es nicht
+                  einsehen.</td></tr>
+          <tr><th>Anmeldezeitpunkt, Registrierungszeitpunkt</th>
+              <td>Nachvollziehbarkeit des Kontos und Ihre eigene Kontrolle über
+                  aktive Sitzungen.</td></tr>
+          <tr><th>Fehlgeschlagene Anmeldeversuche</th>
+              <td>Nach fünf Fehlversuchen wird das Konto 15 Minuten gesperrt.
+                  Das schützt Ihr Konto vor dem systematischen Durchprobieren von
+                  Passwörtern. Grundlage: berechtigtes Interesse
+                  (Art. 6 Abs. 1 lit. f DSGVO). Der Zähler wird bei der nächsten
+                  erfolgreichen Anmeldung zurückgesetzt.</td></tr>
+          <tr><th>Sitzungen</th>
+              <td>Damit Sie angemeldet bleiben. Gespeichert wird nur ein Prüfwert
+                  des Sitzungstokens, nicht das Token selbst. Sie sehen Ihre
+                  aktiven Sitzungen auf der Kontoseite.</td></tr>
+          <tr><th>Ihre Domains und deren Nachweis</th>
+              <td>Domainname, Nachweisverfahren und Zeitpunkt der Bestätigung.
+                  Der Nachweis ist Pflicht, bevor eine Domain wiederholt geprüft
+                  werden darf – er stellt sicher, dass niemand fremde Seiten unter
+                  seiner Kennung überwachen lässt.</td></tr>
+          <tr><th>Prüfaufträge und Prüfläufe</th>
+              <td>Zeitpunkt, Ergebnisnote, Anzahl der Befunde und der Verweis auf
+                  die Ergebnisdatei. Daraus entstehen der Verlauf und der
+                  Vergleich zweier Läufe.</td></tr>
+          <tr><th>Ergebnisdateien</th>
+              <td>Das vollständige Prüfergebnis liegt als Datei auf demselben
+                  Server. Es beschreibt <em>Ihre Website</em>; personenbezogene
+                  Daten enthält es nur, soweit sie auf der geprüften Seite
+                  öffentlich stehen – etwa eine Kontaktadresse im Impressum.</td></tr>
+        </table>
+
+        <h2>5. Hinterlegte Zugangsdaten zu Ihrem eigenen System</h2>
+        <p>Im Portal können Sie zu einer nachgewiesenen Domain einen Zugang zu
+           Ihrem Redaktionssystem oder Shop hinterlegen, etwa ein
+           WordPress-Anwendungspasswort. Erst damit sieht die Prüfung, was von
+           außen unsichtbar bleibt: genaue Erweiterungsversionen, ausstehende
+           Updates, Benutzerrollen.</p>
+        <p><strong>Das ist das Empfindlichste, was wir speichern – und wir
+           behandeln es entsprechend.</strong></p>
+        <table>
+          <tr><th>Freiwillig</th>
+              <td>Ohne hinterlegten Zugang läuft die Prüfung weiter, nur ohne
+                  diese Innenansicht. Sie können den Zugang jederzeit im Portal
+                  entfernen; er wird dann sofort und endgültig gelöscht.</td></tr>
+          <tr><th>Nur für nachgewiesene Domains</th>
+              <td>Ohne bestätigten Domain-Nachweis nimmt das Formular keinen
+                  Zugang an. Sonst wäre es ein Weg, fremde Zugangsdaten unter
+                  einer beliebigen Kennung abzulegen.</td></tr>
+          <tr><th>Verschlüsselt gespeichert</th>
+              <td>Das Geheimnis steht ausschließlich als Chiffretext in der
+                  Datenbank (Fernet: AES-128 im CBC-Modus, abgesichert mit
+                  HMAC-SHA256). Der Schlüssel dazu liegt getrennt davon in der
+                  Serverumgebung und nicht in der Datenbank. Wer die Datenbank
+                  erbeutet, hat damit noch keinen Ihrer Zugänge.</td></tr>
+          <tr><th>Wird nie wieder angezeigt</th>
+              <td>Ein einmal gespeichertes Geheimnis gibt das Portal nicht mehr
+                  aus – auch Ihnen nicht. Wer es vergisst, trägt ein neues ein.
+                  Ein Formular, das gespeicherte Zugangsdaten wieder anzeigt, wäre
+                  ein Auslesekanal für jeden, der eine Sitzung übernimmt.</td></tr>
+          <tr><th>Nicht im Datenexport</th>
+              <td>Der Export nach Art. 20 DSGVO nennt, <em>dass</em> ein Zugang
+                  hinterlegt ist und welcher Art er ist – nicht das Geheimnis
+                  selbst. Ein Export ist eine Datei, die per Mail weiterwandert;
+                  dort hat ein lebender Schlüssel nichts verloren.</td></tr>
+          <tr><th>Wozu verwendet</th>
+              <td>Ausschließlich für den Prüflauf Ihrer eigenen Domain. Die
+                  Prüfung liest: Sie verändert keine Inhalte, installiert nichts
+                  und löscht nichts.</td></tr>
+          <tr><th>Grundlage</th>
+              <td>Erfüllung des Prüfauftrags (Art. 6 Abs. 1 lit. b DSGVO).</td></tr>
+        </table>
+        <p><strong>Unsere Empfehlung:</strong> Hinterlegen Sie ein
+           Anwendungspasswort, nicht Ihr Administratorkennwort. Ein
+           Anwendungspasswort lässt sich einzeln widerrufen, öffnet nur die
+           Programmierschnittstelle und nicht die Verwaltungsoberfläche, und es
+           funktioniert neben einer Zwei-Faktor-Anmeldung. Das
+           Administratorkennwort bleibt möglich, weil ältere Installationen
+           nichts anderes können – der schlechtere Weg ist es trotzdem.</p>
+        <p>Sieht die Prüfung über diesen Zugang personenbezogene Daten aus Ihrer
+           Installation, etwa die Benutzerkonten Ihrer eigenen Redaktion, dann
+           sind <em>Sie</em> dafür der Verantwortliche und wir Ihr
+           Auftragsverarbeiter. Für diesen Fall gilt der
+           <a href="/auftragsverarbeitung">Vertrag zur Auftragsverarbeitung</a>
+           nach Art. 28 DSGVO, den Sie beim Hinterlegen eines Zugangs
+           schließen.</p>
+
+        <h2>6. Wie lange wir speichern</h2>
+        <table>
+          <tr><th>Daten</th><td>Speicherdauer</td></tr>
+          <tr><th>Konto</th>
+              <td>Bis Sie es löschen. Wir löschen nicht von uns aus, solange Sie
+                  es nutzen.</td></tr>
+          <tr><th>Prüfläufe und Berichte</th>
+              <td><strong>24 Monate</strong> ab dem Zeitpunkt des Laufs. Danach
+                  löscht ein täglicher Auftrag die Ergebnisdatei und den
+                  Verlaufseintrag. Das geschieht automatisch, ohne dass Sie etwas
+                  tun müssen.</td></tr>
+          <tr><th>Hinterlegter Zugang</th>
+              <td>Bis Sie ihn entfernen, die Domain entfernen oder das Konto
+                  löschen – je nachdem, was zuerst eintritt.</td></tr>
+          <tr><th>Sitzung</th>
+              <td>30 Tage, oder bis Sie sich abmelden.</td></tr>
+          <tr><th>Bestätigungslink für die Registrierung</th>
+              <td>24 Stunden, danach ungültig. Er gilt genau einmal.</td></tr>
+          <tr><th>Link zum Zurücksetzen des Passworts</th>
+              <td>60 Minuten, danach ungültig. Er gilt genau einmal.</td></tr>
+          <tr><th>Sperre nach Fehlversuchen</th>
+              <td>15 Minuten.</td></tr>
+          <tr><th>IP-Adresse zur Missbrauchsgrenze</th>
+              <td>Eine Stunde, nur im Arbeitsspeicher.</td></tr>
+        </table>
+        <p>Löschen Sie Ihr Konto, bleiben die Prüfläufe als anonyme Zeilen
+           bestehen: Sie hängen dann an keiner Person mehr, weder Konto noch
+           E-Mail-Adresse stehen noch daran. Wollen Sie auch die Berichte selbst
+           entfernen, löschen Sie vorher die jeweilige Domain im Portal – damit
+           gehen die zugehörigen Berichte mit.</p>
+
+        <h2>7. Auskunft, Export und Löschung – direkt im Portal</h2>
+        <p>Sie müssen uns dafür nicht schreiben. Auf der Kontoseite finden Sie:</p>
+        <ul>
+          <li><strong>Datenexport</strong> – alle zu Ihrem Konto gespeicherten
+              Daten als JSON-Datei, in einem gängigen und maschinenlesbaren
+              Format (Art. 15 und Art. 20 DSGVO). Ohne den Passwort-Prüfwert und
+              ohne hinterlegte Geheimnisse: Beides sind Zugangsmittel und keine
+              Auskunft über Ihre Person.</li>
+          <li><strong>Konto löschen</strong> – löscht Konto, Sitzungen, Domains
+              und hinterlegte Zugänge sofort und unwiderruflich (Art. 17 DSGVO).
+              Eine Rückfrage per Mail gibt es nicht; die Bestätigung im Formular
+              ist die letzte Gelegenheit umzukehren.</li>
+          <li><strong>Sitzungen einsehen</strong> – welche Anmeldungen gerade
+              aktiv sind.</li>
+        </ul>
+
+        <h2>8. Cookies</h2>
+        <p><strong>websecureaudit.de setzt keine Cookies</strong> und speichert
+           nichts auf Ihrem Gerät. Es sind keine Analyse-, Werbe- oder
+           Reichweitenmesswerkzeuge eingebunden, und es werden keine Inhalte von
+           fremden Servern nachgeladen – keine externen Schriftarten, keine
+           CDN-Skripte, keine eingebetteten Karten oder Videos.</p>
+        <p><strong>app.websecureaudit.de setzt genau ein Cookie</strong>, sobald
+           Sie sich anmelden: <code>wsa_sitzung</code>. Es enthält Ihr
+           Sitzungstoken, gilt 30 Tage, ist für Skripte im Browser nicht lesbar
+           (HttpOnly), wird nur über HTTPS übertragen (Secure) und nicht an
+           fremde Seiten mitgeschickt (SameSite=Lax). Beim Abmelden wird es
+           gelöscht.</p>
+        <p>Ein Einwilligungsbanner gibt es deshalb auf beiden Seiten nicht. Nach
+           § 25 Abs. 2 Nr. 2 TDDDG ist eine Einwilligung nicht erforderlich, wenn
+           die Speicherung unbedingt erforderlich ist, damit ein vom Nutzer
+           ausdrücklich gewünschter Dienst bereitgestellt werden kann. Genau das
+           trifft auf ein Anmeldecookie zu – ohne es gibt es keine Anmeldung.
+           Etwas anderes speichern wir nicht auf Ihrem Gerät.</p>
+        <p>Der PayPal-Spendenknopf ist ein gewöhnlicher Link. Erst wenn Sie ihn
+           anklicken, gelangen Sie zu PayPal; dort gelten die Datenschutzhinweise
+           von PayPal.</p>
+
+        <h2>9. Verarbeitungszwecke im Überblick</h2>
         <ul>
           <li>Durchführung der angefragten Prüfung einer Domain</li>
           <li>Zustellung des Berichts an die angegebene E-Mail-Adresse</li>
+          <li>Führung eines Kontos mit Verlauf und wiederholten Prüfungen</li>
+          <li>Nachweis, dass eine Domain Ihnen zuzurechnen ist</li>
           <li>Bearbeitung von Anfragen über das Formular für das System-Audit</li>
-          <li>Begrenzung von Missbrauch und sicherer Betrieb der Website</li>
+          <li>Begrenzung von Missbrauch und sicherer Betrieb</li>
         </ul>
         <p>Eine darüber hinausgehende Verarbeitung findet nicht statt. Es erfolgt
-           keine automatisierte Entscheidungsfindung und kein Profiling.</p>
+           keine automatisierte Entscheidungsfindung und kein Profiling. Wir
+           verwenden Ihre Adresse nicht für Werbung und geben sie nicht weiter.</p>
 
-        <h2>4. Datenschutzbeauftragter</h2>
+        <h2>10. Datenschutzbeauftragter</h2>
         <p>Ein Datenschutzbeauftragter ist nicht bestellt: Die Voraussetzungen des
            Art. 37 DSGVO und des § 38 BDSG liegen nicht vor. Für alle Fragen zum
            Datenschutz erreichen Sie den Verantwortlichen direkt unter
            <a href="mailto:{a["mail"]}">{a["mail"]}</a>.</p>
 
-        <h2>5. Drittlandübermittlung</h2>
-        <p>Eine Übermittlung personenbezogener Daten in ein Drittland außerhalb der
-           EU beziehungsweise des EWR findet <strong>nicht</strong> statt. Website,
-           Prüfung und Postfach laufen vollständig in Deutschland.</p>
-        <p>Der Spendenknopf verweist auf PayPal, einen Anbieter mit Sitz außerhalb
-           des EWR. Es handelt sich um einen gewöhnlichen Link: Solange Sie ihn nicht
-           anklicken, werden keine Daten an PayPal übertragen. Nach dem Klick gilt
-           die Datenschutzerklärung von PayPal.</p>
+        <h2>11. Empfänger</h2>
+        <p>Website, Portal, Datenbank und Postfach werden bei der Mittwald CM
+           Service GmbH &amp; Co. KG, Königsberger Straße 4–6, 32339 Espelkamp,
+           betrieben. Das Unternehmen ist als Auftragsverarbeiter nach Art. 28
+           DSGVO tätig; ein entsprechender Vertrag besteht. Die Server stehen in
+           Deutschland.</p>
+        <p>Eine Weitergabe Ihrer Daten an weitere Dritte findet nicht statt. Wir
+           verkaufen keine Daten.</p>
 
-        <h2>6. Keine Cookies, kein Tracking</h2>
-        <p>Diese Website setzt <strong>keine Cookies</strong> und speichert nichts
-           auf Ihrem Gerät. Es sind keine Analyse-, Werbe- oder Reichweitenmess-
-           werkzeuge eingebunden, und es werden keine Inhalte von fremden Servern
-           nachgeladen – keine externen Schriftarten, keine CDN-Skripte, keine
-           eingebetteten Karten oder Videos. Deshalb gibt es hier auch kein
-           Einwilligungsbanner: Nach § 25 TDDDG ist eines nur nötig, wenn
-           Informationen auf dem Endgerät gespeichert oder ausgelesen werden.
-           Genau das passiert hier nicht.</p>
-        <p>Der PayPal-Spendenknopf ist ein gewöhnlicher Link. Erst wenn Sie ihn
-           anklicken, gelangen Sie zu PayPal; dort gelten die
-           Datenschutzhinweise von PayPal.</p>
+        <h2>12. Drittlandübermittlung</h2>
+        <p>Eine Übermittlung personenbezogener Daten in ein Drittland außerhalb
+           der EU beziehungsweise des EWR findet <strong>nicht</strong> statt.
+           Website, Portal, Prüfung und Postfach laufen vollständig in
+           Deutschland.</p>
+        <p>Zwei Berührungspunkte mit Anbietern außerhalb des EWR nennen wir der
+           Vollständigkeit halber:</p>
+        <ul>
+          <li>Der <strong>Spendenknopf</strong> verweist auf PayPal. Es ist ein
+              gewöhnlicher Link: Solange Sie ihn nicht anklicken, werden keine
+              Daten an PayPal übertragen.</li>
+          <li>Für die Messung der Ladezeit kann die Prüfung die
+              <strong>PageSpeed-Insights-Schnittstelle von Google</strong>
+              abrufen. Übermittelt wird dabei ausschließlich die Adresse der zu
+              prüfenden, öffentlich erreichbaren Seite – keine Daten über Sie,
+              keine E-Mail-Adresse, keine IP-Adresse eines Besuchers. Ist die
+              Schnittstelle nicht eingerichtet, unterbleibt der Abruf, und der
+              Bericht weist das aus.</li>
+        </ul>
 
-        <h2>7. Empfänger</h2>
-        <p>Die Website und das Postfach werden bei der Mittwald CM Service GmbH &amp;
-           Co. KG, Königsberger Straße 4–6, 32339 Espelkamp, betrieben. Das
-           Unternehmen ist als Auftragsverarbeiter nach Art. 28 DSGVO tätig. Eine
-           Weitergabe Ihrer Daten an weitere Dritte findet nicht statt.</p>
-
-        <h2>8. Was bei der Prüfung passiert</h2>
+        <h2>13. Was bei der Prüfung passiert</h2>
         <p>Die Prüfung ruft die angegebene Domain so ab, wie es auch ein Besucher
-           oder eine Suchmaschine täte: rein lesend, ohne Anmeldung, ohne Eingriff
-           in das System. Es werden keine Schwachstellen ausgenutzt und keine
-           Daten aus der geprüften Seite dauerhaft gespeichert. Der erzeugte
-           Bericht wird Ihnen zugeschickt und danach verworfen.</p>
-        <p>Damit ein Bericht nur an Berechtigte geht, muss Ihre E-Mail-Adresse zur
-           geprüften Domain gehören.</p>
+           oder eine Suchmaschine täte: rein lesend, ohne Eingriff in das System.
+           Es werden keine Schwachstellen ausgenutzt. Haben Sie einen Zugang nach
+           Abschnitt 5 hinterlegt, meldet sich die Prüfung zusätzlich an Ihrem
+           eigenen System an – ebenfalls ausschließlich lesend.</p>
+        <p>Bei der kostenlosen Einzelprüfung wird der Bericht zugeschickt und
+           danach verworfen. Im Portal bleibt er nach Abschnitt 6 erhalten.</p>
 
-        <h2>9. Ihre Rechte</h2>
+        <h2>14. Datensicherheit</h2>
+        <ul>
+          <li>Alle Verbindungen laufen ausschließlich über HTTPS.</li>
+          <li>Passwörter liegen nur als PBKDF2-Prüfwert mit Zufallssalz vor.</li>
+          <li>Sitzungs- und Einmal-Token stehen nur als Prüfwert in der Datenbank.</li>
+          <li>Hinterlegte Zugänge sind verschlüsselt; der Schlüssel liegt getrennt
+              von der Datenbank.</li>
+          <li>Formulare sind gegen seitenübergreifende Anfragefälschung
+              geschützt (CSRF-Token).</li>
+          <li>Die Prüfung verweigert Ziele im internen Netz, damit sie nicht als
+              Werkzeug gegen fremde Systeme missbraucht werden kann.</li>
+        </ul>
+
+        <h2>15. Ihre Rechte</h2>
         <ul>
           <li>Auskunft über die zu Ihnen verarbeiteten Daten (Art. 15 DSGVO)</li>
           <li>Berichtigung (Art. 16) und Löschung (Art. 17)</li>
@@ -1661,11 +1870,334 @@ def _datenschutz_html() -> str:
           <li>Widerruf einer erteilten Einwilligung mit Wirkung für die Zukunft
               (Art. 7 Abs. 3) – eine formlose E-Mail genügt</li>
         </ul>
+        <p>Für Auskunft, Export und Löschung nutzen Sie am schnellsten die
+           Kontoseite im Portal (Abschnitt 7). Für alles Übrige genügt eine
+           E-Mail an <a href="mailto:{a["mail"]}">{a["mail"]}</a>.</p>
         <p>Beschwerderecht bei einer Aufsichtsbehörde, für uns zuständig:
            Der Hamburgische Beauftragte für Datenschutz und Informationsfreiheit,
            Ludwig-Erhard-Straße 22, 20459 Hamburg.</p>
+
+        <h2>16. Stand</h2>
+        <p>Diese Erklärung hat den Stand {DATENSCHUTZ_STAND}. Ändert sich etwas an
+           der Verarbeitung, ändern wir sie mit.</p>
     """, pfad="/datenschutz", aktiv="/datenschutz",
-        beschreibung="Datenschutzerklärung: welche Daten verarbeitet werden, warum es kein Cookie-Banner gibt und welche Rechte Sie haben.")
+        beschreibung="Datenschutzerklärung: welche Daten die Prüfung und das Kundenportal verarbeiten, wie hinterlegte Zugangsdaten geschützt sind, wie lange gespeichert wird und welche Rechte Sie haben.")
+
+
+def _nutzungsbedingungen_html() -> str:
+    a = ANBIETER
+    return _doc_page("Nutzungsbedingungen", f"""
+        <p>Diese Bedingungen gelten für die kostenlose Prüfung auf
+           websecureaudit.de und für das Kundenportal auf
+           app.websecureaudit.de.</p>
+
+        <h2>1. Anbieter</h2>
+        <address>
+          {html.escape(a["name"])}<br>
+          {html.escape(a["strasse"])}<br>
+          {html.escape(a["ort"])}<br>
+          E-Mail: <a href="mailto:{a["mail"]}">{a["mail"]}</a>
+        </address>
+
+        <h2>2. Was der Dienst leistet</h2>
+        <p>Der Dienst prüft eine Website automatisiert auf technische Merkmale
+           aus den Bereichen Sicherheit, Datenschutz, Auffindbarkeit,
+           Erreichbarkeit und gesetzliche Pflichtangaben und erstellt daraus
+           einen Bericht.</p>
+        <p><strong>Der Bericht ist keine Rechtsberatung.</strong> Er benennt
+           technische Beobachtungen und ordnet sie ein. Ob ein Befund im
+           Einzelfall rechtlich erheblich ist, klärt eine Rechtsberatung – wir
+           erbringen keine.</p>
+        <p><strong>Der Bericht ist auch keine Garantie für Sicherheit.</strong>
+           Eine automatisierte Prüfung von außen findet, wonach sie sucht. Ein
+           Bericht ohne Befund bedeutet nicht, dass eine Seite sicher ist. Die
+           genannten Aufwände und Kosten sind Spannen zur Budgetplanung und kein
+           Angebot.</p>
+
+        <h2>3. Wer eine Prüfung beauftragen darf</h2>
+        <p>Sie dürfen nur Websites prüfen lassen, die Ihnen gehören oder für die
+           Sie eine Berechtigung des Inhabers haben. Das ist keine Formalie: Eine
+           Prüfung erzeugt Last auf einem fremden System.</p>
+        <p>Deshalb gilt technisch:</p>
+        <ul>
+          <li>Bei der kostenlosen Prüfung muss Ihre E-Mail-Adresse zur geprüften
+              Domain gehören – sonst wird kein Bericht versendet.</li>
+          <li>Im Portal ist ein Domain-Nachweis Pflicht, bevor eine Domain
+              wiederholt geprüft werden darf.</li>
+        </ul>
+        <p>Prüfungen fremder Seiten ohne Berechtigung sind untersagt und können
+           strafbar sein.</p>
+
+        <h2>4. Konto</h2>
+        <ul>
+          <li>Ein Konto ist für die kostenlose Einzelprüfung nicht nötig.</li>
+          <li>Die Angaben bei der Registrierung müssen zutreffen; die
+              E-Mail-Adresse muss Ihnen gehören.</li>
+          <li>Sie halten Ihr Passwort geheim und melden uns einen Verdacht auf
+              Missbrauch. Wir empfehlen ein Passwort, das Sie nirgends sonst
+              verwenden.</li>
+          <li>Ein Konto ist persönlich. Die Weitergabe der Anmeldedaten an Dritte
+              ist nicht gestattet.</li>
+          <li>Sie können Ihr Konto jederzeit selbst löschen. Wir können ein Konto
+              sperren, wenn es gegen diese Bedingungen verstößt; bei geringfügigen
+              Verstößen weisen wir vorher darauf hin.</li>
+        </ul>
+
+        <h2>5. Hinterlegte Zugangsdaten</h2>
+        <p>Hinterlegen Sie im Portal einen Zugang zu Ihrem Redaktions- oder
+           Shopsystem, gilt zusätzlich der
+           <a href="/auftragsverarbeitung">Vertrag zur Auftragsverarbeitung</a>.
+           Sie sichern zu, dass Sie zur Erteilung dieses Zugangs berechtigt
+           sind.</p>
+        <p>Wir empfehlen ausdrücklich ein Anwendungspasswort statt des
+           Administratorkennworts: Es lässt sich einzeln widerrufen und öffnet
+           nur die Programmierschnittstelle. Wie wir den Zugang schützen, steht in
+           Abschnitt 5 der <a href="/datenschutz">Datenschutzerklärung</a>.</p>
+
+        <h2>6. Faire Nutzung</h2>
+        <p>Der Dienst ist auf normale Nutzung ausgelegt. Es gelten
+           Mengengrenzen – derzeit höchstens drei Prüfungen je Stunde und
+           Absender. Nicht gestattet sind automatisierte Massenabfragen, Versuche,
+           die Grenzen zu umgehen, sowie jede Nutzung, die den Betrieb oder
+           fremde Systeme beeinträchtigt.</p>
+
+        <h2>7. Verfügbarkeit</h2>
+        <p>Der Dienst wird ohne zugesicherte Verfügbarkeit bereitgestellt. Wartung,
+           Störungen und Weiterentwicklung können zu Unterbrechungen führen. Die
+           kostenlose Prüfung ist eine freiwillige Leistung; ein Anspruch auf sie
+           besteht nicht.</p>
+
+        <h2>8. Preise</h2>
+        <p>Die Prüfung über das Formular ist kostenlos. Kostenpflichtige
+           Leistungen – etwa das System-Audit mit Zugang – kommen nur durch eine
+           gesonderte Vereinbarung in Textform zustande, in der Umfang und Preis
+           vorher genannt sind. Aus der Nutzung des Portals allein entstehen keine
+           Kosten.</p>
+
+        <h2>9. Rechte an den Berichten</h2>
+        <p>Der Bericht zu Ihrer Domain gehört Ihnen. Sie dürfen ihn frei
+           verwenden, weitergeben und Dritten vorlegen, etwa Ihrer Agentur oder
+           Ihrem Dienstleister. Die zugrundeliegende Software und die Prüftexte
+           bleiben beim Anbieter.</p>
+
+        <h2>10. Haftung</h2>
+        <p>Wir haften unbeschränkt bei Vorsatz und grober Fahrlässigkeit sowie
+           für Schäden aus der Verletzung des Lebens, des Körpers oder der
+           Gesundheit. Bei einfacher Fahrlässigkeit haften wir nur bei Verletzung
+           einer Pflicht, deren Erfüllung die ordnungsgemäße Durchführung
+           überhaupt erst ermöglicht und auf deren Einhaltung Sie regelmäßig
+           vertrauen dürfen, und der Höhe nach begrenzt auf den vorhersehbaren,
+           vertragstypischen Schaden. Die Haftung nach dem
+           Produkthaftungsgesetz bleibt unberührt.</p>
+        <p>Für Entscheidungen, die Sie auf Grundlage eines Berichts treffen,
+           haften wir nicht – siehe Abschnitt 2.</p>
+
+        <h2>11. Änderungen</h2>
+        <p>Wir können diese Bedingungen ändern, wenn sich der Dienst oder die
+           Rechtslage ändert. Über wesentliche Änderungen informieren wir
+           Kontoinhaber mindestens 14 Tage vorher per E-Mail. Widersprechen Sie,
+           können Sie Ihr Konto bis zum Wirksamwerden löschen.</p>
+
+        <h2>12. Schlussbestimmungen</h2>
+        <p>Es gilt deutsches Recht. Sind Sie Verbraucher, bleiben die zwingenden
+           Verbraucherschutzvorschriften Ihres Aufenthaltsstaats unberührt. Wir
+           sind weder verpflichtet noch bereit, an einem Streitbeilegungsverfahren
+           vor einer Verbraucherschlichtungsstelle teilzunehmen.</p>
+        <p>Stand: {DATENSCHUTZ_STAND}. Verwandte Seiten:
+           <a href="/datenschutz">Datenschutzerklärung</a> ·
+           <a href="/auftragsverarbeitung">Auftragsverarbeitung</a> ·
+           <a href="/impressum">Impressum</a></p>
+    """, pfad="/nutzungsbedingungen", aktiv="/nutzungsbedingungen",
+        beschreibung="Nutzungsbedingungen für die kostenlose Prüfung und das Kundenportal: wer prüfen lassen darf, was der Bericht leistet und was nicht.")
+
+
+def _auftragsverarbeitung_html() -> str:
+    """Art. 28 DSGVO – gilt, sobald ein Kunde einen Backend-Zugang hinterlegt.
+
+    Ab diesem Moment sehen wir Daten aus seiner Installation, die nicht ihm
+    selbst gehören, sondern seinen Redakteuren und Kunden. Er ist dafür der
+    Verantwortliche, wir sind sein Auftragsverarbeiter – und dann verlangt
+    Art. 28 Abs. 3 diesen Vertrag in Textform.
+    """
+    a = ANBIETER
+    return _doc_page("Vertrag zur Auftragsverarbeitung", f"""
+        <p><strong>Kurz gesagt:</strong> Diesen Vertrag brauchen Sie nur, wenn
+           Sie im Portal einen Zugang zu Ihrem Redaktionssystem oder Shop
+           hinterlegen. Nutzen Sie nur die Prüfung von außen, sehen wir
+           ausschließlich das, was ohnehin öffentlich ist – dann ist hier nichts
+           zu regeln und dieser Vertrag kommt nicht zur Anwendung.</p>
+
+        <h2>1. Parteien</h2>
+        <table>
+          <tr><th>Verantwortlicher</th>
+              <td>Der Inhaber des Portalkontos, im Folgenden
+                  „Auftraggeber“.</td></tr>
+          <tr><th>Auftragsverarbeiter</th>
+              <td>{html.escape(a["name"])}, {html.escape(a["strasse"])},
+                  {html.escape(a["ort"])},
+                  <a href="mailto:{a["mail"]}">{a["mail"]}</a>,
+                  im Folgenden „Auftragnehmer“.</td></tr>
+        </table>
+        <p>Der Vertrag kommt zustande, indem der Auftraggeber im Portal einen
+           Zugang zu seinem System hinterlegt und dabei diesen Vertrag bestätigt.
+           Er gilt in Textform nach Art. 28 Abs. 9 DSGVO.</p>
+
+        <h2>2. Gegenstand und Dauer</h2>
+        <p><strong>Gegenstand</strong> ist die automatisierte technische Prüfung
+           der Website und des dahinterliegenden Redaktions- oder Shopsystems des
+           Auftraggebers, soweit dafür der hinterlegte Zugang verwendet wird.</p>
+        <p><strong>Dauer:</strong> Der Vertrag läuft, solange ein Zugang
+           hinterlegt ist. Er endet automatisch, sobald der Auftraggeber den
+           Zugang entfernt, die Domain entfernt oder sein Konto löscht.</p>
+
+        <h2>3. Art und Zweck der Verarbeitung</h2>
+        <p>Der Auftragnehmer meldet sich mit dem hinterlegten Zugang an der
+           Installation des Auftraggebers an und liest dort technische Angaben
+           aus: installierte Erweiterungen und deren Versionen, ausstehende
+           Aktualisierungen, Konfigurationswerte sowie Benutzerkonten und deren
+           Rollen. Daraus entsteht der Prüfbericht.</p>
+        <p><strong>Die Verarbeitung ist rein lesend.</strong> Der Auftragnehmer
+           verändert keine Inhalte, installiert nichts, löscht nichts und legt
+           keine Benutzer an.</p>
+
+        <h2>4. Art der Daten und Kreis der Betroffenen</h2>
+        <table>
+          <tr><th>Art der personenbezogenen Daten</th>
+              <td>Benutzernamen, Anzeigenamen, E-Mail-Adressen, Rollen und
+                  Berechtigungen sowie Zeitpunkte der letzten Anmeldung aus der
+                  Installation des Auftraggebers.</td></tr>
+          <tr><th>Kreis der betroffenen Personen</th>
+              <td>Beschäftigte, Redakteure und sonstige Nutzer mit einem
+                  Benutzerkonto in der Installation des Auftraggebers.</td></tr>
+        </table>
+        <p>Der Auftragnehmer erhebt aus der Installation <strong>keine
+           Inhaltsdaten</strong>: keine Bestellungen, keine Kundendatensätze,
+           keine Zahlungsdaten, keine Nachrichten. Er ruft ausschließlich die
+           technischen Verwaltungsschnittstellen ab, die für die Prüfung
+           nötig sind.</p>
+
+        <h2>5. Weisungsrecht</h2>
+        <p>Der Auftragnehmer verarbeitet die Daten ausschließlich auf
+           dokumentierte Weisung des Auftraggebers. Die Weisung ergibt sich aus
+           diesem Vertrag und aus den Einstellungen, die der Auftraggeber im
+           Portal vornimmt – insbesondere daraus, welche Domain er hinterlegt und
+           mit welchem Intervall er prüfen lässt. Weitere Weisungen erteilt er in
+           Textform an <a href="mailto:{a["mail"]}">{a["mail"]}</a>.</p>
+        <p>Hält der Auftragnehmer eine Weisung für rechtswidrig, teilt er dies
+           mit und darf ihre Ausführung aussetzen.</p>
+
+        <h2>6. Vertraulichkeit</h2>
+        <p>Der Auftragnehmer arbeitet ohne Beschäftigte; die Verarbeitung erfolgt
+           allein durch den unter Nummer 1 genannten Inhaber, der zur
+           Vertraulichkeit verpflichtet ist. Werden künftig Personen
+           hinzugezogen, verpflichtet der Auftragnehmer sie zuvor
+           schriftlich zur Vertraulichkeit nach Art. 28 Abs. 3 lit. b DSGVO.</p>
+
+        <h2>7. Technische und organisatorische Maßnahmen (Art. 32 DSGVO)</h2>
+        <table>
+          <tr><th>Verschlüsselte Ablage der Zugangsdaten</th>
+              <td>Der hinterlegte Zugang steht ausschließlich als Chiffretext in
+                  der Datenbank (Fernet: AES-128/CBC mit HMAC-SHA256). Der
+                  Schlüssel liegt in der Serverumgebung, nicht in der Datenbank.
+                  Beides müsste getrennt erbeutet werden.</td></tr>
+          <tr><th>Kein Rücklesen</th>
+              <td>Ein gespeichertes Geheimnis wird über die Oberfläche nicht
+                  wieder ausgegeben und erscheint nicht im Datenexport.</td></tr>
+          <tr><th>Zugangskontrolle</th>
+              <td>Anmeldung mit E-Mail und Passwort, Passwörter nur als
+                  PBKDF2-Prüfwert mit Zufallssalz, Sperre nach fünf
+                  Fehlversuchen, Sitzungstoken nur als Prüfwert gespeichert.</td></tr>
+          <tr><th>Berechtigungsprüfung</th>
+              <td>Ein Zugang kann nur zu einer Domain hinterlegt werden, deren
+                  Zugehörigkeit der Auftraggeber zuvor nachgewiesen hat.</td></tr>
+          <tr><th>Übertragungskontrolle</th>
+              <td>Ausschließlich HTTPS, sowohl im Portal als auch beim Abruf der
+                  Installation des Auftraggebers.</td></tr>
+          <tr><th>Eingabekontrolle</th>
+              <td>Formulare sind gegen seitenübergreifende Anfragefälschung
+                  gesichert (CSRF-Token).</td></tr>
+          <tr><th>Trennungskontrolle</th>
+              <td>Jeder Datensatz hängt an genau einem Konto; die Abfragen sind
+                  auf das angemeldete Konto begrenzt.</td></tr>
+          <tr><th>Verfügbarkeit</th>
+              <td>Tägliche Sicherung der Datenbank und der Ergebnisdateien durch
+                  den Hoster.</td></tr>
+          <tr><th>Löschkonzept</th>
+              <td>Prüfergebnisse werden nach 24 Monaten automatisch gelöscht;
+                  hinterlegte Zugänge sofort auf Verlangen.</td></tr>
+        </table>
+        <p>Die Maßnahmen unterliegen dem technischen Fortschritt. Der
+           Auftragnehmer darf sie anpassen, solange das Schutzniveau nicht
+           unterschritten wird.</p>
+
+        <h2>8. Unterauftragsverarbeiter</h2>
+        <p>Der Auftraggeber stimmt der Beauftragung des folgenden
+           Unterauftragsverarbeiters zu:</p>
+        <table>
+          <tr><th>Mittwald CM Service GmbH &amp; Co. KG</th>
+              <td>Königsberger Straße 4–6, 32339 Espelkamp, Deutschland –
+                  Betrieb von Server, Datenbank und Postfach. Serverstandort
+                  Deutschland.</td></tr>
+        </table>
+        <p>Weitere Unterauftragsverarbeiter setzt der Auftragnehmer nur nach
+           vorheriger Information des Auftraggebers ein. Der Auftraggeber kann
+           einer Änderung binnen 14 Tagen aus wichtigem Grund widersprechen; in
+           diesem Fall darf jede Seite den Vertrag kündigen.</p>
+
+        <h2>9. Unterstützung des Auftraggebers</h2>
+        <p>Der Auftragnehmer unterstützt den Auftraggeber im Rahmen des
+           Zumutbaren bei:</p>
+        <ul>
+          <li>Anfragen betroffener Personen nach Art. 12 bis 23 DSGVO,</li>
+          <li>der Sicherheit der Verarbeitung nach Art. 32 DSGVO,</li>
+          <li>der Meldung von Verletzungen des Schutzes personenbezogener Daten
+              nach Art. 33 und 34 DSGVO,</li>
+          <li>einer Datenschutz-Folgenabschätzung nach Art. 35 und 36 DSGVO.</li>
+        </ul>
+        <p>Wendet sich eine betroffene Person unmittelbar an den Auftragnehmer,
+           leitet er die Anfrage unverzüglich an den Auftraggeber weiter und
+           beantwortet sie nicht selbst.</p>
+
+        <h2>10. Meldung von Verletzungen</h2>
+        <p>Der Auftragnehmer meldet dem Auftraggeber jede ihm bekannt gewordene
+           Verletzung des Schutzes personenbezogener Daten
+           <strong>unverzüglich, spätestens innerhalb von 24 Stunden</strong>
+           nach Kenntnis, per E-Mail an die im Konto hinterlegte Adresse. Die
+           Meldung beschreibt Art und Umfang der Verletzung sowie die ergriffenen
+           Maßnahmen.</p>
+
+        <h2>11. Löschung und Rückgabe</h2>
+        <p>Der Auftraggeber kann den hinterlegten Zugang jederzeit selbst im
+           Portal entfernen; er wird damit sofort gelöscht. Mit dem Ende des
+           Vertrags löscht der Auftragnehmer alle hinterlegten Zugangsdaten. Eine
+           Rückgabe kommt nicht in Betracht, weil das Geheimnis
+           konstruktionsbedingt nicht wieder ausgegeben wird und beim
+           Auftraggeber ohnehin vorliegt.</p>
+        <p>Prüfberichte bleiben nach der in der Datenschutzerklärung genannten
+           Frist von 24 Monaten erhalten oder werden auf Verlangen des
+           Auftraggebers vorher gelöscht.</p>
+
+        <h2>12. Nachweise und Kontrollen</h2>
+        <p>Der Auftragnehmer weist die Einhaltung dieses Vertrags auf Anfrage in
+           Textform nach. Der Auftraggeber ist berechtigt, sich von der Einhaltung
+           zu überzeugen; Kontrollen sind mit angemessener Frist anzukündigen und
+           dürfen den Betrieb nicht unangemessen stören. Der öffentlich
+           einsehbare Selbstprüfbericht des Auftragnehmers gilt als erster
+           Nachweis.</p>
+
+        <h2>13. Drittland</h2>
+        <p>Eine Verarbeitung außerhalb der EU beziehungsweise des EWR findet
+           nicht statt.</p>
+
+        <h2>14. Haftung und Schlussbestimmungen</h2>
+        <p>Es gilt Art. 82 DSGVO. Im Übrigen gelten die Nutzungsbedingungen des
+           Portals. Änderungen bedürfen der Textform. Sollte eine Bestimmung
+           unwirksam sein, bleibt der übrige Vertrag wirksam.</p>
+        <p>Stand: {DATENSCHUTZ_STAND}. Verwandte Seiten:
+           <a href="/datenschutz">Datenschutzerklärung</a> ·
+           <a href="/nutzungsbedingungen">Nutzungsbedingungen</a></p>
+    """, pfad="/auftragsverarbeitung", aktiv="/auftragsverarbeitung",
+        beschreibung="Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO – gilt, sobald im Portal ein Zugang zum eigenen Redaktions- oder Shopsystem hinterlegt wird.")
 
 
 def _kontakt_html() -> str:
@@ -2157,6 +2689,14 @@ def create_app() -> WebSecureAuditApp:
     @app.route("/datenschutz", methods=("GET",))
     def datenschutz(form: dict[str, str]) -> Response:
         return Response(_datenschutz_html(), 200)
+
+    @app.route("/nutzungsbedingungen", methods=("GET",))
+    def nutzungsbedingungen(form: dict[str, str]) -> Response:
+        return Response(_nutzungsbedingungen_html(), 200)
+
+    @app.route("/auftragsverarbeitung", methods=("GET",))
+    def auftragsverarbeitung(form: dict[str, str]) -> Response:
+        return Response(_auftragsverarbeitung_html(), 200)
 
     @app.route("/kontakt", methods=("GET",))
     def kontakt(form: dict[str, str]) -> Response:
