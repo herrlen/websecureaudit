@@ -23,6 +23,7 @@ für die Planung, kein Festpreis.
 | Portal auf app.websecureaudit.de mit Registrierung und Passwort-Anmeldung | steht, noch nicht ausgerollt |
 | Rechtstexte: Datenschutz, Nutzungsbedingungen, Auftragsverarbeitung | live |
 | Lighthouse und Core Web Vitals über PageSpeed Insights | live |
+| Ladezeit-Auswertung mit Torten in Bericht, PDF, Mail und Portal | live |
 
 Selbstmessung zuletzt (2026-08-21, mit aktivem PageSpeed-Schlüssel):
 **90/100, Note B** – offen sind die Nachweisdokumente und die Scope-Angaben,
@@ -355,7 +356,7 @@ Nichts davon blockiert AP 5, aber es sammelt sich an:
 | Sicherung | Schließt die tägliche Projektsicherung um 4:24 Uhr die neue Portal-Datenbank ein? |
 | Preise | Was kostet das System-Audit mit Zugang? Steht auf der Seite noch als „nach Absprache" |
 | Kontingent | Wie viele Läufe und Domains pro Konto? Aktuell gilt nur die allgemeine Grenze von drei pro Stunde |
-| Startseite | Die Kennzahlen im Hero stammen noch aus dem alten Beispiel-Report (65 Befunde, 15 Seiten). Der neue zeigt 113 Befunde bei 4 Seiten – die Zahlen sind derzeit nicht belegt |
+| Startseite | ~~Kennzahlen aus dem alten Beispiel-Report~~ – am 2026-08-21 angeglichen. Der Report entsteht jetzt reproduzierbar über `beispielreport_erzeugen.py`: 117 Befunde, 4 Seiten, Note E (16/100), 94 % automatisierbar |
 
 ### Wo was liegt
 

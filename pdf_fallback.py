@@ -558,7 +558,7 @@ def _ladezeit(result: ScanResult, story: list) -> None:
     else:
         story.append(_p("Core Web Vitals aus echtem Nutzerverkehr", "h3"))
         story.append(_karte([_p(
-            "<b>Keine Felddaten verfügbar.</b> Google veröffentlicht die Core "
+            "**Keine Felddaten verfügbar.** Google veröffentlicht die Core "
             "Web Vitals aus echtem Verkehr erst ab einer Mindestzahl von "
             "Aufrufen, damit sich daraus keine einzelnen Personen ableiten "
             "lassen. Für diese Domain reicht der Verkehr nicht. Das ist keine "
