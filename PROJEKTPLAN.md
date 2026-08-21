@@ -278,9 +278,8 @@ uns genau die Checkliste, die der Report ausgibt.
       jede Frist mit der Stelle im Code, die sie durchsetzt
 - [x] AV-Vertrag für Kunden, die einen Zugang hinterlegen, unter
       `/auftragsverarbeitung`; Zustimmung hängt an der Zugangs-Bestätigung
-- [ ] **AV-Vertrag mit mittwald** im mStudio abschließen und ablegen. Die
-      Datenschutzerklärung behauptet in Abschnitt 11, dass er besteht –
-      solange das nicht stimmt, ist die Aussage falsch
+- [x] **AV-Vertrag mit mittwald** abgeschlossen (bestätigt am 2026-08-21).
+      Abschnitt 11 der Datenschutzerklärung stimmt damit
 - [ ] Protokollierung ohne personenbezogene Daten, Überwachung, Alarm bei Fehlern
 
 ### Offene Entscheidungen
@@ -344,7 +343,7 @@ Nichts davon blockiert AP 5, aber es sammelt sich an:
 | Thema | Offen |
 |---|---|
 | Impressum | Umsatzsteuer-ID oder Hinweis auf § 19 UStG, Telefonnummer, gewerblich oder freiberuflich |
-| Datenschutz | Ist der AV-Vertrag mit mittwald im mStudio abgeschlossen? Die Erklärung behauptet es |
+| Datenschutz | ~~AV-Vertrag mit mittwald~~ – abgeschlossen am 2026-08-21 |
 | Sicherung | Schließt die tägliche Projektsicherung um 4:24 Uhr die neue Portal-Datenbank ein? |
 | Preise | Was kostet das System-Audit mit Zugang? Steht auf der Seite noch als „nach Absprache" |
 | Kontingent | Wie viele Läufe und Domains pro Konto? Aktuell gilt nur die allgemeine Grenze von drei pro Stunde |
