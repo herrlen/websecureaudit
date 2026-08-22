@@ -1218,7 +1218,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                   zweier Läufe.</li>
                 <li>Wiederholte Prüfungen nach Plan, wöchentlich oder monatlich.</li>
               </ul>
-              <a class="btn primary" href="{PORTAL_URL}/registrieren">Konto erstellen</a>
+              <a class="btn primary" href="{PORTAL_URL}/registrieren">Konto anlegen</a>
             </div>
           </div>
           <p class="intro">Das Kontingent hängt an der Domain, nicht am Konto –
@@ -1361,7 +1361,7 @@ def _topbar(aktiv: str = "") -> str:
     Anfrageformular, während dieselbe Prüfung inzwischen im Portal
     selbstbedient läuft – wer ein Konto anlegt, kommt direkt daran. Zwei
     Knöpfe statt einem: Anmelden für alle, die schon ein Konto haben, und
-    Konto erstellen als der Weg, der die Backend-Prüfung freischaltet.
+    Konto anlegen als der Weg, der die Backend-Prüfung freischaltet.
     """
 
     punkte = "".join(
@@ -1374,8 +1374,8 @@ def _topbar(aktiv: str = "") -> str:
         <div class="topbar-inner">
           <a class="brand" href="/">websecureaudit</a>
           <nav class="topnav" aria-label="Hauptmenü">{punkte}</nav>
-          <a class="btn small" href="{PORTAL_URL}/anmelden">Anmelden</a>
-          <a class="btn primary small" href="{PORTAL_URL}/registrieren">Konto erstellen</a>
+          <a class="btn primary small" href="{PORTAL_URL}/anmelden">Anmelden</a>
+          <a class="btn primary small" href="{PORTAL_URL}/registrieren">Konto anlegen</a>
           <button class="theme-toggle" id="theme-toggle" type="button"
                   aria-pressed="false">Dunkel</button>
         </div>
