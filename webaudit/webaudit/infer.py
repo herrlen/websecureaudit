@@ -47,13 +47,9 @@ def _text(ctx) -> str:
 
 def _sichtbar(ctx) -> str:
     """Nur Text, den ein Mensch sieht – ohne Skripte und Kommentare."""
-    teile = []
-    for page in ctx.pages:
-        soup = ctx.soup(page)
-        for tag in soup(["script", "style", "noscript"]):
-            tag.decompose()
-        teile.append(soup.get_text(" ", strip=True))
-    return " ".join(teile)
+    # nur_text statt soup(): soup() gibt allen Pruefungen dasselbe Objekt,
+    # und decompose() haette die Skripte auch fuer sie entfernt.
+    return " ".join(ctx.nur_text(page) for page in ctx.pages)
 
 
 # --------------------------------------------------------------- Einzelregeln

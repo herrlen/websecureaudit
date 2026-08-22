@@ -40,16 +40,24 @@ FRAMEWORK_MARKERS: list[tuple[str, str]] = [
     ("Django", r"csrfmiddlewaretoken"),
     ("TYPO3", r"typo3temp|typo3conf"),
     ("Drupal", r"/sites/default/files|Drupal\.settings|drupal\.js"),
-    ("Joomla", r"/media/jui/|joomla"),
-    ("Contao", r"/files/contao|contao"),
-    ("Shopware", r"shopware|/bundles/storefront"),
+    # Bewusst keine blossen Wortvorkommen: "joomla", "contao", "shopware" oder
+    # "prestashop" stehen auf jeder Agenturseite, die ihre Systeme aufzaehlt -
+    # und auf unserer Hilfeseite. Am 2026-08-22 hat sich der eigene Bericht
+    # deshalb selbst als Joomla-Installation ausgewiesen. Erkannt wird jetzt
+    # an Pfaden, Parametern und Generator-Angaben, also an Spuren, die eine
+    # Installation hinterlaesst und ein Fliesstext nicht.
+    ("Joomla", r"/media/jui/|/media/system/js/|option=com_|"
+               r"content=[\"']Joomla"),
+    ("Contao", r"/files/contao|/assets/contao|data-contao"),
+    ("Shopware", r"/bundles/storefront|/bundles/shopware|window\.themeJsPublicPath|"
+                 r"content=[\"']Shopware"),
     ("Magento", r"/static/version|Magento_"),
-    ("PrestaShop", r"prestashop"),
+    ("PrestaShop", r"var\s+prestashop|/modules/ps_|content=[\"']PrestaShop"),
     ("Wix", r"static\.parastorage\.com|wix-code"),
     ("Squarespace", r"static\.squarespace\.com"),
     ("Webflow", r"webflow\.js|data-wf-page"),
-    ("Jimdo", r"jimdo|jimstatic"),
-    ("HubSpot CMS", r"hs-scripts\.com|hubspot"),
+    ("Jimdo", r"jimstatic\.com|/app/module/"),
+    ("HubSpot CMS", r"hs-scripts\.com|js\.hs-analytics\.net|/hs-fs/"),
 ]
 
 ANALYTICS_MARKERS: list[tuple[str, str]] = [
@@ -198,14 +206,29 @@ def detect(pages: list[Page]) -> TechStack:
     return stack
 
 
+# Elemente, die eine fremde Adresse **von sich aus** abrufen. Ein <a href>
+# gehoert ausdruecklich nicht dazu: Ein Link uebertraegt nichts, bis jemand
+# ihn anklickt. Er als Einbindung zu zaehlen hat am 2026-08-22 auf der
+# eigenen Seite einen Drittlandtransfer gemeldet, den es nicht gab - der
+# PayPal-Spendenknopf ist ein Link und sonst nichts.
+EINBINDUNG_RE = re.compile(
+    r"""<(?:script|iframe|img|link|source|video|audio|embed|object|track)\b"""
+    r"""[^>]*?(?:src|href|data-src|poster)\s*=\s*["'](https?://([^/"']+))""",
+    re.I)
+
+
 def third_party_domains(pages: list[Page]) -> dict[str, int]:
-    """Zählt eingebundene Drittanbieter-Domains (Scripts, Iframes, Fonts)."""
+    """Zählt **aktiv eingebundene** Drittanbieter-Domains.
+
+    Skripte, Rahmen, Bilder, Schriften, Medien – alles, was der Browser ohne
+    Zutun der Besucherin nachlädt. Verweise (`<a href>`) zählen nicht.
+    """
     counts: dict[str, int] = {}
     if not pages:
         return counts
     host = urlparse.urlparse(pages[0].final_url or pages[0].url).netloc.lower()
     for page in pages:
-        for m in re.finditer(r'(?:src|href)=["\'](https?://([^/"\']+))', page.html or ""):
+        for m in EINBINDUNG_RE.finditer(page.html or ""):
             domain = m.group(2).lower()
             if domain == host or domain.endswith("." + host.removeprefix("www.")):
                 continue

@@ -830,7 +830,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Website-Audit: Sicherheit, Datenschutz und KI-Sichtbarkeit prüfen</title>
+      <title>Website-Audit: Sicherheit, Datenschutz und KI-Sichtbarkeit</title>
       {FAVICON_LINKS}
       {_head_meta("Website-Audit: Sicherheit, Datenschutz und KI-Sichtbarkeit", META_BESCHREIBUNG, "/")}
       <script type="application/ld+json">{_jsonld()}</script>
@@ -1534,6 +1534,77 @@ def _jsonld() -> str:
     return json.dumps(daten, ensure_ascii=False, indent=2)
 
 
+def _json_ld(titel: str, beschreibung: str, pfad: str) -> str:
+    """Strukturierte Daten für Suchmaschinen und KI-Systeme.
+
+    Ohne sie müssen KI-Systeme Fakten wie Anbieter, Anschrift und Angebot
+    aus dem Fließtext raten – der eigene Bericht führt das als HOCH.
+
+    Aufgenommen wird **nur, was belegt ist**. Keine Gründungsjahre, keine
+    Öffnungszeiten, keine Telefonnummer: Die gibt es nicht, und erfundene
+    strukturierte Daten sind schlimmer als fehlende – sie wandern in
+    Wissensgraphen und lassen sich schwer zurückholen.
+    """
+    a = ANBIETER
+    plz, _, stadt = a["ort"].partition(" ")
+    organisation = {
+        # Mehrere Typen, weil alle drei zutreffen: ProfessionalService ist
+        # die genaueste Angabe, LocalBusiness und Organization sind ihre
+        # Oberbegriffe. Auswertende Systeme prüfen oft nur auf die
+        # Oberbegriffe – wer nur den Untertyp angibt, fällt dort durch.
+        "@type": ["ProfessionalService", "LocalBusiness", "Organization"],
+        "@id": f"{SITE_URL}/#anbieter",
+        "name": "websecureaudit",
+        "legalName": a["name"],
+        "url": SITE_URL,
+        "email": a["mail"],
+        "description": ("Automatisiertes Website-Audit für Sicherheit, "
+                        "Datenschutz, Barrierefreiheit, SEO und die "
+                        "Sichtbarkeit in KI-Systemen."),
+        "address": {
+            "@type": "PostalAddress",
+            "streetAddress": a["strasse"],
+            "postalCode": plz,
+            "addressLocality": stadt,
+            "addressCountry": "DE",
+        },
+        "areaServed": {"@type": "Country", "name": "Deutschland"},
+        "availableLanguage": {"@type": "Language", "name": "Deutsch"},
+    }
+    if bezahlung.aktiv():
+        organisation["makesOffer"] = {
+            "@type": "Offer",
+            "name": f"{bezahlung.PRUEFUNGEN_JE_KAUF} weitere Website-Prüfungen",
+            "price": f"{bezahlung.PREIS_CENT / 100:.2f}",
+            "priceCurrency": "EUR",
+        }
+    knoten = [organisation, {
+        "@type": "WebSite",
+        "@id": f"{SITE_URL}/#website",
+        "url": SITE_URL,
+        "name": "websecureaudit",
+        "inLanguage": "de-DE",
+        "publisher": {"@id": f"{SITE_URL}/#anbieter"},
+    }]
+    # Brotkrumen nur auf Unterseiten – auf der Startseite waeren sie ein
+    # Pfad mit einem einzigen Element.
+    if pfad and pfad != "/":
+        knoten.append({
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+                {"@type": "ListItem", "position": 1, "name": "Start",
+                 "item": SITE_URL},
+                {"@type": "ListItem", "position": 2, "name": titel,
+                 "item": f"{SITE_URL}{pfad}"},
+            ],
+        })
+    daten = {"@context": "https://schema.org", "@graph": knoten}
+    # ensure_ascii: Umlaute bleiben lesbar. </ wird entschaerft, damit ein
+    # Wert das Skript-Element nicht vorzeitig schliessen kann.
+    roh = json.dumps(daten, ensure_ascii=False).replace("</", "<\\/")
+    return f'<script type="application/ld+json">{roh}</script>'
+
+
 def _head_meta(titel: str, beschreibung: str, pfad: str) -> str:
     """Kanonische URL, Beschreibung und Vorschaudaten – für jede Seite eigen."""
     url = f"{SITE_URL}{pfad}"
@@ -1547,12 +1618,32 @@ def _head_meta(titel: str, beschreibung: str, pfad: str) -> str:
             f'<meta property="og:url" content="{html.escape(url)}">'
             f'<meta name="twitter:card" content="summary">'
             f'<meta name="twitter:title" content="{html.escape(titel)}">'
-            f'<meta name="twitter:description" content="{html.escape(beschreibung)}">')
+            f'<meta name="twitter:description" content="{html.escape(beschreibung)}">'
+            + _json_ld(titel, beschreibung, pfad))
 
+
+
+def _titel_tag(title: str) -> str:
+    """Der Seitentitel, wie er in der Trefferliste steht.
+
+    Vorher hing an jedem Titel derselbe 40 Zeichen lange Zusatz
+    „– Website-Audit für Sicherheit und Recht". Das machte sprechende Titel
+    zu lang (73 Zeichen bei der Auftragsverarbeitung, abgeschnitten wird das
+    Ende) und half kurzen nicht: „Datenschutzerklärung" bleibt mit oder ohne
+    Zusatz unter dem, was 50–60 Zeichen an Relevanz hergeben.
+
+    Ein mechanischer Zusatz löst das nicht – deshalb trägt jede Seite ihren
+    eigenen Titel über `seo_titel`. Der Rückfallweg hier gilt nur, wo keiner
+    gesetzt ist.
+    """
+    ZUSATZ = " – websecureaudit"
+    voll = title + ZUSATZ
+    return f"<title>{html.escape(voll if len(voll) <= 60 else title)}</title>"
 
 
 def _doc_page(title: str, body: str, aktiv: str = "",
-              beschreibung: str = "", pfad: str = "") -> str:
+              beschreibung: str = "", pfad: str = "",
+              seo_titel: str = "") -> str:
     """Gemeinsames Gerüst für Impressum, Datenschutz, Hilfe, Kontakt und
     System-Audit – gleiche Farbwerte und derselbe Umschalter wie die
     Startseite."""
@@ -1562,7 +1653,7 @@ def _doc_page(title: str, body: str, aktiv: str = "",
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>{html.escape(title)} – Website-Audit für Sicherheit und Recht</title>
+      {_titel_tag(seo_titel or title)}
       {FAVICON_LINKS}
       {_head_meta(title + " – websecureaudit", beschreibung or META_BESCHREIBUNG, pfad or aktiv or "/")}
       <style>
@@ -1727,7 +1818,8 @@ def _impressum_html() -> str:
            Entscheidungen, die allein auf dem Bericht beruhen, wird keine Haftung
            übernommen.</p>
     """, pfad="/impressum", aktiv="/impressum",
-        beschreibung="Impressum von websecureaudit: Anbieter, Anschrift und Kontakt nach § 5 DDG.")
+        beschreibung="Anbieter, Anschrift und Kontakt nach § 5 DDG, Verantwortlicher nach § 18 MStV sowie Hinweise zur Haftung für Prüfergebnisse.",
+        seo_titel="Impressum und Anbieterkennzeichnung – websecureaudit")
 
 
 def _datenschutz_html() -> str:
@@ -2134,7 +2226,8 @@ def _datenschutz_html() -> str:
         <p>Diese Erklärung hat den Stand {DATENSCHUTZ_STAND}. Ändert sich etwas an
            der Verarbeitung, ändern wir sie mit.</p>
     """, pfad="/datenschutz", aktiv="/datenschutz",
-        beschreibung="Datenschutzerklärung: welche Daten die Prüfung und das Kundenportal verarbeiten, wie hinterlegte Zugangsdaten geschützt sind, wie lange gespeichert wird und welche Rechte Sie haben.")
+        beschreibung="Welche Daten Prüfung und Portal verarbeiten, wie hinterlegte Zugangsdaten geschützt sind, wie lange wir speichern und welche Rechte Sie haben.",
+        seo_titel="Datenschutzerklärung: Daten, Fristen und Ihre Rechte")
 
 
 def _nutzungsbedingungen_html() -> str:
@@ -2277,7 +2370,8 @@ def _nutzungsbedingungen_html() -> str:
            <a href="/auftragsverarbeitung">Auftragsverarbeitung</a> ·
            <a href="/impressum">Impressum</a></p>
     """, pfad="/nutzungsbedingungen", aktiv="/nutzungsbedingungen",
-        beschreibung="Nutzungsbedingungen für die kostenlose Prüfung und das Kundenportal: wer prüfen lassen darf, was der Bericht leistet und was nicht.")
+        beschreibung="Wer eine Prüfung beauftragen darf, was der Bericht leistet und was nicht, das Kontingent je 24 Stunden, Preise und Haftung.",
+        seo_titel="Nutzungsbedingungen: Kontingent, Preise und Haftung")
 
 
 def _auftragsverarbeitung_html() -> str:
@@ -2466,7 +2560,8 @@ def _auftragsverarbeitung_html() -> str:
            <a href="/datenschutz">Datenschutzerklärung</a> ·
            <a href="/nutzungsbedingungen">Nutzungsbedingungen</a></p>
     """, pfad="/auftragsverarbeitung", aktiv="/auftragsverarbeitung",
-        beschreibung="Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO – gilt, sobald im Portal ein Zugang zum eigenen Redaktions- oder Shopsystem hinterlegt wird.")
+        beschreibung="Vertrag zur Auftragsverarbeitung für hinterlegte Backend-Zugänge: Gegenstand, Weisungen, technische Maßnahmen, Unterauftragsverarbeiter und Löschung.",
+        seo_titel="Auftragsverarbeitung nach Art. 28 DSGVO – websecureaudit")
 
 
 def _widerruf_html() -> str:
@@ -2542,7 +2637,8 @@ def _widerruf_html() -> str:
            <a href="/datenschutz">Datenschutzerklärung</a> ·
            <a href="/impressum">Impressum</a></p>
     """, pfad="/widerruf", aktiv="/widerruf",
-        beschreibung="Widerrufsbelehrung für den Kauf weiterer Prüfungen, Muster-Widerrufsformular und wann das Widerrufsrecht erlischt.")
+        beschreibung="Widerrufsrecht beim Kauf weiterer Prüfungen, wann es nach § 356 Abs. 5 BGB erlischt, Folgen des Widerrufs und das Musterformular zum Abschreiben.",
+        seo_titel="Widerrufsrecht und Muster-Widerrufsformular für Käufe")
 
 
 def _kontakt_html() -> str:
@@ -2578,7 +2674,8 @@ def _kontakt_html() -> str:
              veröffentlichen. Wir melden uns zurück.</p>
         </div>
     """, pfad="/kontakt", aktiv="/kontakt",
-        beschreibung="Kontakt zu websecureaudit: E-Mail, Anschrift und Weg zur Prüfungsanfrage.")
+        beschreibung="So erreichen Sie uns: E-Mail und Postanschrift für Fragen zur Prüfung, zum Portal, zu Rechnungen und für Anfragen zum System-Audit mit Zugang.",
+        seo_titel="Kontakt zum Website-Audit: E-Mail und Postanschrift")
 
 
 def _hilfe_html() -> str:
@@ -2777,7 +2874,8 @@ def _hilfe_html() -> str:
            Zugriffe. Unser Abruf weist sich als <code>WebSecureAudit</code> aus und
            kann in der Konfiguration zugelassen werden.</p>
     """, pfad="/hilfe", aktiv="/hilfe",
-        beschreibung="Hilfe zum Website-Audit: Ablauf, Voraussetzungen, alle 17 Prüfbereiche, Freigabeurteil und Grenzen der Prüfung.")
+        beschreibung="Wie die Prüfung abläuft, welche 17 Bereiche geprüft werden, wie das Freigabeurteil zu lesen ist, was die Ladezeitwerte bedeuten und wo die Grenzen liegen.",
+        seo_titel="Hilfe: Ablauf, Prüfbereiche und Grenzen der Prüfung")
 
 
 def _system_audit_html(form: dict[str, str] | None = None,
@@ -2942,8 +3040,8 @@ def _system_audit_html(form: dict[str, str] | None = None,
              unter <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a>.</p>
         </div>
     """, aktiv="/system-audit", pfad="/system-audit",
-        beschreibung=("System-Audit mit Lesezugang für Shopsysteme, CMS, CRM und eigene "
-                      "Webanwendungen: Vorgehensweise in sechs Schritten und Anfrage."))
+        beschreibung=("System-Audit mit Lesezugang für Shopsysteme, CMS, CRM und eigene Webanwendungen: Vorgehensweise in sechs Schritten, Ladezeitmessung und Anfrageformular."),
+        seo_titel="System-Audit mit Lesezugang ins Backend und Anfrage")
 
 
 def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:

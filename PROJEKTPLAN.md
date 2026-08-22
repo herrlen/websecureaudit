@@ -28,8 +28,8 @@ für die Planung, kein Festpreis.
 | Bezahlung über PayPal | im Code, wartet auf Zugangsdaten |
 | Ladezeit-Auswertung mit Torten in Bericht, PDF, Mail und Portal | live |
 
-Selbstmessung zuletzt (2026-08-22, mit PageSpeed-Schlüssel und Matomo):
-**91/100, Note A** – offen sind die Nachweisdokumente und die Scope-Angaben,
+Selbstmessung zuletzt (2026-08-22, nach vier behobenen Fehlalarmen):
+**94/100, Note A** – offen sind die Nachweisdokumente und die Scope-Angaben,
 beides keine Codearbeit. Felddaten aus echtem Nutzerverkehr liefert Google für
 die eigene Domain nicht: zu wenig Verkehr für den Chrome UX Report.
 

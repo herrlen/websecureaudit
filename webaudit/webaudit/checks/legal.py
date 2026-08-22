@@ -70,10 +70,8 @@ def _fetch_text(ctx: Context, url: str) -> tuple[str, int]:
     page = ctx.client.get(url)
     if not page.ok:
         return "", page.status
-    soup = ctx.soup(page)
-    for tag in soup(["script", "style", "nav", "header", "footer"]):
-        tag.decompose()
-    return soup.get_text(" ", strip=True), page.status
+    return ctx.nur_text(
+        page, ("script", "style", "nav", "header", "footer")), page.status
 
 
 def _imprint(ctx: Context) -> list[Finding]:

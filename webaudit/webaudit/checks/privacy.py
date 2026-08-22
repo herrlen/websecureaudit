@@ -110,6 +110,16 @@ US_VENDOR_HINTS = {
 }
 
 
+# Die uebliche deutsche Haftungsformel. Sie enthaelt das Wort "Gesundheit",
+# sagt aber nichts ueber verarbeitete Daten – im Gegenteil, wer sie fuehrt,
+# hat sich um seine Rechtstexte gekuemmert.
+HAFTUNGSFLOSKEL_RE = re.compile(
+    r"(?:Verletzung|Schäden|Schaeden)[^.]{0,80}?"
+    r"Leben[s]?[^.]{0,60}?(?:Körper|Koerper)[^.]{0,60}?Gesundheit"
+    r"|Leben,?\s*(?:Körper|Koerper)\s*und\s*Gesundheit",
+    re.I)
+
+
 def _transfers(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     observed = ctx.extra.get("third_party", {})
@@ -175,7 +185,16 @@ def _dpia_triggers(ctx: Context) -> list[Finding]:
         triggers.append("KI-gestützte Entscheidungen mit Wirkung auf Personen")
     # Wortanfang verlangen: sonst schlaegt "Systemdiagnose" als
     # Gesundheitsbezug an – im eigenen Audit genau so passiert.
-    if re.search(r"\b(gesundheit|diagnose|patient|therapie|krankenkasse)", html, re.I):
+    #
+    # Und vorher die Rechtstexte entschaerfen: "Verletzung des Lebens, des
+    # Koerpers oder der Gesundheit" ist die uebliche Haftungsformel und steht
+    # in fast jedem deutschen AGB-Text. Sie als Hinweis auf
+    # Gesundheitsdatenverarbeitung zu werten, meldet einen HOCH-Befund bei
+    # jedem, der ordentliche Nutzungsbedingungen hat – am 2026-08-22 auf der
+    # eigenen Seite aufgefallen.
+    ohne_floskeln = HAFTUNGSFLOSKEL_RE.sub(" ", html)
+    if re.search(r"\b(gesundheit|diagnose|patient|therapie|krankenkasse)",
+                 ohne_floskeln, re.I):
         triggers.append("Gesundheitsbezogene Begriffe im Seiteninhalt")
     if re.search(r"(bewerbung|lebenslauf|karriere/bewerb)", html, re.I):
         triggers.append("Bewerbungs-/Beschäftigtendaten")

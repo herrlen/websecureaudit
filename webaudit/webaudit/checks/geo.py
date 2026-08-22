@@ -186,10 +186,7 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
 
     # 4) Inhalt ohne JavaScript verfügbar?
     for page in ctx.pages[:5]:
-        soup = ctx.soup(page)
-        for tag in soup(["script", "style", "noscript"]):
-            tag.decompose()
-        text_len = len(soup.get_text(" ", strip=True))
+        text_len = len(ctx.nur_text(page))
         if text_len < 500 and len(page.html) > 20000:
             out.append(Finding(
                 id="geo.ai.js_rendered", category=AI, severity=Severity.HIGH,
