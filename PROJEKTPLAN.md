@@ -24,6 +24,8 @@ für die Planung, kein Festpreis.
 | Rechtstexte: Datenschutz, Nutzungsbedingungen, Auftragsverarbeitung | live |
 | Lighthouse und Core Web Vitals über PageSpeed Insights | live |
 | Cookiefreie Reichweitenmessung mit Matomo über die eigene Domain | live |
+| Kontingent 1/24 h, Guthaben je Domain, Widerrufsbelehrung | live |
+| Bezahlung über PayPal | im Code, wartet auf Zugangsdaten |
 | Ladezeit-Auswertung mit Torten in Bericht, PDF, Mail und Portal | live |
 
 Selbstmessung zuletzt (2026-08-22, mit PageSpeed-Schlüssel und Matomo):
@@ -186,9 +188,12 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 - [x] Drei Cronjobs: abarbeiten (jede Minute), planen (stündlich),
       bereinigen (täglich 3:23 Uhr)
 - [x] Neue Läufe hängen sich selbst ans Konto, wenn die Domain nachgewiesen ist
-- [x] Kontingent: höchstens drei Läufe in 24 Stunden – je Konto, und über das
-      öffentliche Formular je Domain. Wartende Aufträge zählen mit, sonst
-      wäre die Grenze wirkungslos
+- [x] Kontingent: **eine kostenlose Prüfung in 24 Stunden** – je Konto, und
+      über das Formular je Domain. Am 2026-08-22 von drei auf eine gesenkt;
+      wer mehr braucht, kauft fünf weitere für 4,90 €. Das Guthaben hängt
+      ebenfalls an der Domain, verfällt nicht und lässt sich beliebig oft
+      nachkaufen. Adressen in `UNBEGRENZTE_MAILS` sind ausgenommen – und
+      zwar von beiden Regeln, auch von „E-Mail muss zur Domain gehören“
 
 ### AP 7 – Explorer und Verlauf · 20–40 h
 
@@ -359,7 +364,9 @@ Nichts davon blockiert AP 5, aber es sammelt sich an:
 | Datenschutz | ~~AV-Vertrag mit mittwald~~ – abgeschlossen am 2026-08-21 |
 | Sicherung | Schließt die tägliche Projektsicherung um 4:24 Uhr die neue Portal-Datenbank ein? |
 | Preise | Was kostet das System-Audit mit Zugang? Steht auf der Seite noch als „nach Absprache" |
-| Kontingent | Wie viele Läufe und Domains pro Konto? Aktuell gilt nur die allgemeine Grenze von drei pro Stunde |
+| PayPal | Client-ID, Secret und Webhook-ID aus developer.paypal.com – ohne sie bleibt der Kaufknopf weg |
+| Umsatzsteuer | Die Nutzungsbedingungen weisen jetzt § 19 UStG aus. Stimmt das, oder muss die USt erscheinen? |
+| Kontingent | ~~Wie viele Läufe pro Konto?~~ – am 2026-08-22 entschieden: eine kostenlose Prüfung je Domain und 24 Stunden, 5 weitere für 4,90 € |
 | Startseite | ~~Kennzahlen aus dem alten Beispiel-Report~~ – am 2026-08-21 angeglichen. Der Report entsteht jetzt reproduzierbar über `beispielreport_erzeugen.py`: 117 Befunde, 4 Seiten, Note E (16/100), 94 % automatisierbar |
 
 ### Wo was liegt
