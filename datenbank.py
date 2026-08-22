@@ -202,6 +202,56 @@ class Zugang(Basis):
     domain: Mapped["Domain"] = relationship(back_populates="zugaenge")
 
 
+class Guthaben(Basis):
+    """Bezahlte Prüfungen für eine Domain.
+
+    Das Guthaben hängt an der Domain und nicht an einer Person: Geprüft wird
+    eine Website, bezahlt wird für deren Prüfung, und die Adresse des
+    Absenders muss ohnehin zur Domain gehören. Wer zwei Domains prüfen
+    lassen will, zahlt zweimal – das ist die Entscheidung vom 2026-08-22.
+
+    `verbleibend` ist der Zählerstand, `gekauft_gesamt` die Historie. Zwei
+    Felder, weil sich aus dem Zählerstand allein nicht mehr ablesen lässt,
+    ob jemand einmal oder fünfmal gekauft hat.
+    """
+    __tablename__ = "guthaben"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    domain_name: Mapped[str] = mapped_column(String(253), unique=True)
+    verbleibend: Mapped[int] = mapped_column(Integer, default=0)
+    gekauft_gesamt: Mapped[int] = mapped_column(Integer, default=0)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    geaendert_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+
+
+class Zahlung(Basis):
+    """Eine Bestellung bei PayPal – angelegt, bezahlt oder verfallen.
+
+    Die Zeile entsteht **vor** der Weiterleitung zu PayPal, nicht erst bei
+    der Rückkehr: Sonst gäbe es keinen Anker, an dem sich eine Zahlung
+    wiederfinden liesse, deren Käufer den Rücksprung abgebrochen hat. Der
+    Webhook findet sie über `order_id`.
+
+    `status` geht nur vorwärts: angelegt → bezahlt. Die Gutschrift hängt am
+    Übergang und passiert genau einmal – Rücksprung und Webhook treffen
+    beide ein, und zweimal fünf Prüfungen wären ein Geschenk.
+    """
+    __tablename__ = "zahlung"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    domain_name: Mapped[str] = mapped_column(String(253))
+    empfaenger: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    betrag_cent: Mapped[int] = mapped_column(Integer)
+    waehrung: Mapped[str] = mapped_column(String(3), default="EUR")
+    pruefungen: Mapped[int] = mapped_column(Integer, default=0)
+    # angelegt | bezahlt | abgebrochen
+    status: Mapped[str] = mapped_column(String(20), default="angelegt")
+    capture_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    bezahlt_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class Auftrag(Basis):
     """Ein wartender oder laufender Prüfauftrag.
 
@@ -223,6 +273,10 @@ class Auftrag(Basis):
     # duerfen nicht denselben Auftrag zweimal ausfuehren.
     bearbeiter: Mapped[str | None] = mapped_column(String(64), nullable=True)
     versuche: Mapped[int] = mapped_column(Integer, default=0)
+    # Wurde fuer diesen Auftrag eine bezahlte Pruefung verbraucht? Nur dann
+    # gibt es sie bei einem Fehlschlag zurueck. Ohne die Spalte waere beim
+    # Scheitern nicht mehr zu unterscheiden, ob jemand dafuer gezahlt hat.
+    bezahlt: Mapped[bool] = mapped_column(Boolean, default=False)
     fehler: Mapped[str | None] = mapped_column(Text, nullable=True)
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
     gestartet_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

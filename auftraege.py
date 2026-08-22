@@ -38,9 +38,25 @@ _LOG = logging.getLogger("auftraege")
 # sind grosszuegig und fangen einen abgestuerzten Prozess trotzdem auf.
 FRIST_MINUTEN = 20
 MAX_VERSUCHE = 3
-# Entscheidung vom 2026-08-18: hoechstens drei Laeufe pro Tag. Gezaehlt wird
-# je Konto; ohne Konto - also ueber das oeffentliche Formular - je Domain.
-MAX_LAEUFE_PRO_TAG = 3
+# Entscheidung vom 2026-08-22: **eine** kostenlose Pruefung je 24 Stunden.
+# Gezaehlt wird je Konto; ohne Konto - also ueber das oeffentliche Formular -
+# je Domain. Wer mehr braucht, kauft fuenf weitere fuer 4,90 EUR; das
+# Guthaben haengt ebenfalls an der Domain.
+MAX_LAEUFE_PRO_TAG = int(os.getenv("AUDIT_FREI_PRO_TAG", "1"))
+PRUEFUNGEN_JE_KAUF = 5
+
+# Adressen ohne jede Grenze. Der Betreiber muss die eigene Anwendung gegen
+# beliebige Ziele testen koennen, ohne sich selbst auszusperren - und er
+# kommt an dieselben Ergebnisdateien ohnehin auf dem Server heran.
+# Als Umgebungsvariable und nicht fest im Code: So laesst sich die Adresse
+# aendern, ohne den Quelltext anzufassen.
+def _unbegrenzte_adressen() -> set[str]:
+    roh = os.getenv("UNBEGRENZTE_MAILS", "len.messerschmidt@gmail.com")
+    return {a.strip().lower() for a in roh.split(",") if a.strip()}
+
+
+def ohne_grenze(empfaenger: str) -> bool:
+    return (empfaenger or "").strip().lower() in _unbegrenzte_adressen()
 INTERVALLE = {"aus": None, "woechentlich": 7, "monatlich": 30}
 
 
@@ -86,6 +102,73 @@ def _laeufe_heute(sitzung, konto_id: int | None, domain: str) -> int:
     return laeufe + offen
 
 
+# --------------------------------------------------------------------------
+# Guthaben
+# --------------------------------------------------------------------------
+
+def guthaben_stand(domain: str) -> int:
+    """Wie viele bezahlte Prüfungen für diese Domain noch offen sind."""
+    if not datenbank.ist_konfiguriert():
+        return 0
+    with datenbank.sitzung() as sitzung:
+        eintrag = (sitzung.query(datenbank.Guthaben)
+                   .filter(datenbank.Guthaben.domain_name == domain).first())
+        return eintrag.verbleibend if eintrag else 0
+
+
+def guthaben_aufladen(domain: str, anzahl: int = PRUEFUNGEN_JE_KAUF) -> int:
+    """Schreibt bezahlte Prüfungen gut und gibt den neuen Stand zurück."""
+    with datenbank.sitzung() as sitzung:
+        eintrag = (sitzung.query(datenbank.Guthaben)
+                   .filter(datenbank.Guthaben.domain_name == domain)
+                   .with_for_update().first())
+        if eintrag is None:
+            eintrag = datenbank.Guthaben(domain_name=domain, verbleibend=0,
+                                         gekauft_gesamt=0)
+            sitzung.add(eintrag)
+        eintrag.verbleibend += anzahl
+        eintrag.gekauft_gesamt += anzahl
+        eintrag.geaendert_am = _jetzt()
+        sitzung.commit()
+        return eintrag.verbleibend
+
+
+def _guthaben_verbrauchen(sitzung, domain: str) -> bool:
+    """Nimmt eine bezahlte Prüfung ab. False, wenn keine mehr da ist.
+
+    `with_for_update`: Zwei gleichzeitige Absendungen duerfen nicht beide
+    dieselbe letzte Pruefung verbrauchen.
+    """
+    eintrag = (sitzung.query(datenbank.Guthaben)
+               .filter(datenbank.Guthaben.domain_name == domain)
+               .with_for_update().first())
+    if eintrag is None or eintrag.verbleibend <= 0:
+        return False
+    eintrag.verbleibend -= 1
+    eintrag.geaendert_am = _jetzt()
+    return True
+
+
+def guthaben_zurueckgeben(domain: str) -> None:
+    """Gibt eine verbrauchte Prüfung zurück, wenn der Lauf gescheitert ist.
+
+    Wer bezahlt hat, soll nicht dafuer zahlen, dass unsere Seite einen
+    Fehler hatte. Die kostenlose Pruefung wird nicht erstattet – sie kostet
+    nichts, und der naechste Tag kommt bestimmt.
+    """
+    if not datenbank.ist_konfiguriert():
+        return
+    with datenbank.sitzung() as sitzung:
+        eintrag = (sitzung.query(datenbank.Guthaben)
+                   .filter(datenbank.Guthaben.domain_name == domain)
+                   .with_for_update().first())
+        if eintrag is None:
+            return
+        eintrag.verbleibend += 1
+        eintrag.geaendert_am = _jetzt()
+        sitzung.commit()
+
+
 def einreihen(domain: str, empfaenger: str, art: str = "formular",
               konto_id: int | None = None) -> int | None:
     """Nimmt einen Auftrag an. Gibt die ID zurück – oder None ohne Datenbank."""
@@ -100,12 +183,20 @@ def einreihen(domain: str, empfaenger: str, art: str = "formular",
                  .first())
         if offen is not None:
             return offen.id
-        if _laeufe_heute(sitzung, konto_id, domain) >= MAX_LAEUFE_PRO_TAG:
-            raise KontingentErschoepft(
-                f"Mehr als {MAX_LAEUFE_PRO_TAG} Prüfungen in 24 Stunden sind "
-                f"nicht vorgesehen. Bitte versuchen Sie es morgen erneut.")
+        # Reihenfolge: erst die freie Pruefung, dann bezahltes Guthaben.
+        # Andersherum wuerde bezahltes Guthaben verbraucht, obwohl die freie
+        # noch offen war - und das faellt niemandem auf, ausser dem Kunden.
+        bezahlt = False
+        if not ohne_grenze(empfaenger):
+            if _laeufe_heute(sitzung, konto_id, domain) >= MAX_LAEUFE_PRO_TAG:
+                if not _guthaben_verbrauchen(sitzung, domain):
+                    raise KontingentErschoepft(
+                        f"Für {domain} ist die kostenlose Prüfung der letzten "
+                        f"24 Stunden aufgebraucht.")
+                bezahlt = True
         auftrag = datenbank.Auftrag(domain_name=domain, empfaenger=empfaenger,
                                     art=art, konto_id=konto_id)
+        auftrag.bezahlt = bezahlt
         sitzung.add(auftrag)
         sitzung.commit()
         return auftrag.id
@@ -161,6 +252,7 @@ def _beanspruchen(kennung: str) -> dict | None:
 
 
 def _abschliessen(auftrag_id: int, fehler: str = "") -> None:
+    erstatten = None
     with datenbank.sitzung() as sitzung:
         auftrag = sitzung.get(datenbank.Auftrag, auftrag_id)
         if auftrag is None:
@@ -168,7 +260,22 @@ def _abschliessen(auftrag_id: int, fehler: str = "") -> None:
         auftrag.status = "fehlgeschlagen" if fehler else "fertig"
         auftrag.fehler = fehler[:2000] or None
         auftrag.beendet_am = _jetzt()
+        # Ein Fehlschlag ist hier endgueltig: `_beanspruchen` nimmt nur
+        # 'wartend' und haengengebliebene 'laeuft' wieder auf, nie
+        # 'fehlgeschlagen'. Also sofort erstatten.
+        #
+        # `bezahlt` wird dabei zurueckgesetzt. Das macht die Erstattung
+        # idempotent – ein zweiter Aufruf findet nichts mehr vor und
+        # schreibt nicht noch einmal gut.
+        if fehler and auftrag.bezahlt:
+            erstatten = auftrag.domain_name
+            auftrag.bezahlt = False
         sitzung.commit()
+    if erstatten:
+        # Ausserhalb der Sitzung: guthaben_zurueckgeben oeffnet eine eigene
+        # und wuerde sonst auf die noch gehaltene Sperre warten.
+        guthaben_zurueckgeben(erstatten)
+        _LOG.info("Bezahlte Pruefung fuer %s zurueckgegeben", erstatten)
 
 
 def _hat_sich_geaendert(domain: str, punkte: int | None) -> bool:

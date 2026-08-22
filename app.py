@@ -21,6 +21,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Callable
 
+import bezahlung
 import matomo
 import speicher
 from urllib.parse import parse_qs, urlparse
@@ -151,6 +152,12 @@ _rate_lock = threading.Lock()
 # Interner Formularschlüssel, unter dem der HTTP-Handler die Client-IP
 # durchreicht; aus einem echten Formular kann er nicht stammen.
 CLIENT_IP_FIELD = "_client_ip"
+# Der unveraenderte Rumpf und die Kopfzeilen der Anfrage. Nur der Webhook
+# von PayPal braucht sie: Seine Signatur gilt fuer den Text, wie er ankam -
+# einmal durch parse_qs und wieder zurueck ergaebe eine andere Zeichenfolge
+# und damit eine ungueltige Signatur.
+ROHTEXT_FELD = "_rohtext"
+KOPFZEILEN_FELD = "_kopfzeilen"
 
 
 
@@ -361,6 +368,8 @@ class WebSecureAuditApp:
                 form[CLIENT_IP_FIELD] = (forwarded.split(",")[0].strip()
                                          or self.client_address[0])
                 form["_ua"] = self.headers.get("User-Agent", "")
+                form[ROHTEXT_FELD] = raw
+                form[KOPFZEILEN_FELD] = json.dumps(dict(self.headers.items()))
                 parsed = urlparse(self.path)
                 response = self.server.app.dispatch("POST", parsed.path, form)
                 self._antwort(response)
@@ -632,7 +641,9 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
             return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
                     f"Minuten an {recipient} gesendet.")
         except auftraege.KontingentErschoepft as exc:
-            raise ValueError(str(exc))
+            # Eigener Fehlertyp: Die Seite soll darunter das Angebot zeigen
+            # koennen, und dafuer muss sie die Domain kennen.
+            raise KontingentAus(str(exc), domain)
         except Exception:  # noqa: BLE001 - Warteschlange bleibt der Rueckfallweg
             _LOG.exception("Auftrag fuer %s ging nicht in die Datenbank", domain)
 
@@ -644,6 +655,18 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
                          "Bitte versuchen Sie es in einigen Minuten erneut.")
     return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
             f"Minuten an {recipient} gesendet.")
+
+
+class KontingentAus(ValueError):
+    """Das Tageskontingent ist aufgebraucht – mit der betroffenen Domain.
+
+    Getrennt von ValueError, weil die Seite hier etwas anderes zeigt als
+    bei einem Eingabefehler: kein „so nicht", sondern ein Angebot.
+    """
+
+    def __init__(self, meldung: str, domain: str):
+        super().__init__(meldung)
+        self.domain = domain
 
 
 def _kopfzeile(wert: str) -> str:
@@ -770,8 +793,33 @@ def _phase_cards_html() -> str:
     return "".join(cards)
 
 
-def _landing_page_html(form_error: str | None = None, success_msg: str | None = None) -> str:
+def _landing_page_html(form_error: str | None = None, success_msg: str | None = None,
+                       kauf_domain: str | None = None) -> str:
+    """kauf_domain: Das Tageskontingent ist aufgebraucht – dann steht unter
+    der Fehlermeldung das Angebot, weitere Prüfungen zu kaufen. Als eigener
+    Parameter und nicht als HTML in der Fehlermeldung: `form_error` wird
+    escapt, und das soll so bleiben."""
     error_box = "" if not form_error else f'<div class="error" role="alert">{html.escape(form_error)}</div>'
+    if kauf_domain and bezahlung.aktiv():
+        error_box += (
+            '<div class="kaufbox">'
+            f'<p><b>{bezahlung.PRUEFUNGEN_JE_KAUF} weitere Prüfungen für '
+            f'{html.escape(bezahlung.preis_text())}.</b> Einmalig, kein Abo, '
+            f'keine Anmeldung. Sie gelten für '
+            f'<code>{html.escape(kauf_domain)}</code> und verfallen nicht.</p>'
+            f'<form method="post" action="/kaufen">'
+            f'{_csrf_feld()}'
+            f'<input type="hidden" name="domain" value="{html.escape(kauf_domain)}">'
+            f'<label class="zustimmung"><input type="checkbox" name="sofort" '
+            f'value="ja" required> Ich verlange ausdrücklich, dass Sie sofort '
+            f'mit der Leistung beginnen. Mir ist bekannt, dass ich mein '
+            f'Widerrufsrecht mit der vollständigen Erbringung verliere '
+            f'(<a href="/widerruf">Widerrufsbelehrung</a>).</label>'
+            f'<button type="submit" class="btn primary">Mit PayPal bezahlen</button>'
+            f'</form></div>')
+    elif kauf_domain:
+        error_box += ('<div class="kaufbox"><p>Weitere Prüfungen sind derzeit '
+                      'nicht buchbar. Bitte versuchen Sie es morgen erneut.</p></div>')
     success_box = "" if not success_msg else f'<div class="status" role="status">{html.escape(success_msg)}</div>'
     phase_cards = _phase_cards_html()
     topbar = _topbar("/")
@@ -879,6 +927,12 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .audit-grid h3 {{ margin-top:0; font-size:1.05rem; }}
         .status {{ margin-top:18px; background:var(--ok-bg); color:var(--ok-ink);
                    border:1px solid var(--ok-line); border-radius:11px; padding:13px 15px; }}
+        .kaufbox {{ margin-top:14px; background:var(--surface-2);
+          border:1px solid var(--line); border-radius:14px; padding:16px 18px; }}
+        .kaufbox p {{ margin:0 0 12px; }}
+        .kaufbox .zustimmung {{ display:flex; gap:9px; align-items:flex-start;
+          font-size:0.9rem; color:var(--ink-2); margin-bottom:12px; }}
+        .kaufbox .zustimmung input {{ margin-top:3px; flex:none; }}
         .error {{ margin-top:18px; background:var(--err-bg); color:var(--err-ink);
                   border:1px solid var(--err-line); border-radius:11px; padding:13px 15px; }}
         /* Bewusst nicht in der Akzentfarbe: Die Spende ist kein Handlungsziel
@@ -1194,6 +1248,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <a href="/kontakt">Kontakt</a> ·
             <a href="/datenschutz">Datenschutz</a> ·
             <a href="/nutzungsbedingungen">Nutzungsbedingungen</a> ·
+            <a href="/widerruf">Widerruf</a> ·
             <a href="/impressum">Impressum</a> ·
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a></p>
           <p>{ANBIETER["name"]} · {ANBIETER["strasse"]} · {ANBIETER["ort"]} ·
@@ -1284,7 +1339,8 @@ aria-label="websecureaudit">
 # Seiten, die in den Index gehören. Der Beispiel-Report fehlt bewusst: Er
 # trägt noindex und ist ein Beleg, keine Landeseite.
 SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
-                 "/nutzungsbedingungen", "/auftragsverarbeitung", "/impressum"]
+                 "/nutzungsbedingungen", "/widerruf", "/auftragsverarbeitung",
+                 "/impressum"]
 SITEMAP_STAND = "2026-08-16"
 DATENSCHUTZ_STAND = "22. August 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
@@ -1879,6 +1935,39 @@ def _datenschutz_html() -> str:
            anklicken, gelangen Sie zu PayPal; dort gelten die Datenschutzhinweise
            von PayPal.</p>
 
+        <h2>8b. Wenn Sie weitere Prüfungen kaufen</h2>
+        <p>Kaufen Sie zusätzliche Prüfungen, wird die Zahlung über
+           <strong>PayPal</strong> abgewickelt. Dabei werden folgende Daten
+           verarbeitet:</p>
+        <table>
+          <tr><th>An PayPal übermittelt</th>
+              <td>Betrag, Währung und die geprüfte Domain als Verwendungszweck.
+                  <strong>Ihre Zahlungsdaten geben Sie ausschließlich bei
+                  PayPal ein</strong> – Kontonummern oder Kartendaten erreichen
+                  uns nie.</td></tr>
+          <tr><th>Bei uns gespeichert</th>
+              <td>Die Bestellnummer von PayPal, die Domain, der Betrag, der
+                  Zahlungsstatus und der Zeitpunkt. Damit weisen wir nach,
+                  wofür die Prüfungen freigeschaltet wurden.</td></tr>
+          <tr><th>Grundlage</th>
+              <td>Erfüllung des Kaufvertrags (Art. 6 Abs. 1 lit. b DSGVO) und
+                  handels- sowie steuerrechtliche Aufbewahrungspflichten
+                  (Art. 6 Abs. 1 lit. c DSGVO).</td></tr>
+          <tr><th>Speicherdauer</th>
+              <td>Zahlungsbelege <strong>10 Jahre</strong> nach § 147 AO und
+                  § 257 HGB. Diese Frist geht der Löschung auf Verlangen vor –
+                  wir dürfen sie nicht abkürzen.</td></tr>
+          <tr><th>Drittland</th>
+              <td>PayPal ist ein Anbieter mit Sitz außerhalb des EWR
+                  (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg, mit
+                  Konzernverbindungen in die USA). Die Übermittlung stützt sich
+                  auf Art. 49 Abs. 1 lit. b DSGVO: Sie ist für die Erfüllung
+                  des Vertrags erforderlich, den Sie mit uns schließen. Es
+                  gelten zusätzlich die Datenschutzhinweise von PayPal.</td></tr>
+        </table>
+        <p>Nutzen Sie nur die kostenlose Prüfung, entsteht keiner dieser
+           Datensätze.</p>
+
         <h2>9. Verarbeitungszwecke im Überblick</h2>
         <ul>
           <li>Durchführung der angefragten Prüfung einer Domain</li>
@@ -1888,6 +1977,7 @@ def _datenschutz_html() -> str:
           <li>Bearbeitung von Anfragen über das Formular für das System-Audit</li>
           <li>Begrenzung von Missbrauch und sicherer Betrieb</li>
           <li>Cookiefreie Reichweitenmessung zur Gestaltung der Website</li>
+          <li>Abwicklung des Kaufs weiterer Prüfungen</li>
         </ul>
         <p>Eine darüber hinausgehende Verarbeitung findet nicht statt. Es erfolgt
            keine automatisierte Entscheidungsfindung und kein Profiling. Wir
@@ -1909,12 +1999,18 @@ def _datenschutz_html() -> str:
            verkaufen keine Daten.</p>
 
         <h2>12. Drittlandübermittlung</h2>
-        <p>Eine Übermittlung personenbezogener Daten in ein Drittland außerhalb
-           der EU beziehungsweise des EWR findet <strong>nicht</strong> statt.
-           Website, Portal, Prüfung und Postfach laufen vollständig in
-           Deutschland.</p>
-        <p>Zwei Berührungspunkte mit Anbietern außerhalb des EWR nennen wir der
+        <p>Für die kostenlose Prüfung, das Portal und die Reichweitenmessung
+           findet eine Übermittlung personenbezogener Daten in ein Drittland
+           außerhalb der EU beziehungsweise des EWR <strong>nicht</strong>
+           statt. Website, Portal, Prüfung, Auswertung und Postfach laufen
+           vollständig in Deutschland.</p>
+        <p>Drei Berührungspunkte mit Anbietern außerhalb des EWR nennen wir der
            Vollständigkeit halber:</p>
+        <ul>
+          <li><strong>Beim Kauf weiterer Prüfungen</strong> werden Zahlungsdaten
+              an PayPal übermittelt – siehe Abschnitt 8b. Das betrifft nur, wer
+              tatsächlich kauft.</li>
+        </ul>
         <ul>
           <li>Der <strong>Spendenknopf</strong> verweist auf PayPal. Es ist ein
               gewöhnlicher Link: Solange Sie ihn nicht anklicken, werden keine
@@ -2047,8 +2143,9 @@ def _nutzungsbedingungen_html() -> str:
 
         <h2>6. Faire Nutzung</h2>
         <p>Der Dienst ist auf normale Nutzung ausgelegt. Es gelten
-           Mengengrenzen – derzeit höchstens drei Prüfungen je Stunde und
-           Absender. Nicht gestattet sind automatisierte Massenabfragen, Versuche,
+           Mengengrenzen – eine kostenlose Prüfung je Domain und 24 Stunden,
+           dazu eine Obergrenze je Stunde und Absender gegen schubweise
+           Anfragen. Nicht gestattet sind automatisierte Massenabfragen, Versuche,
            die Grenzen zu umgehen, sowie jede Nutzung, die den Betrieb oder
            fremde Systeme beeinträchtigt.</p>
 
@@ -2058,12 +2155,27 @@ def _nutzungsbedingungen_html() -> str:
            kostenlose Prüfung ist eine freiwillige Leistung; ein Anspruch auf sie
            besteht nicht.</p>
 
-        <h2>8. Preise</h2>
-        <p>Die Prüfung über das Formular ist kostenlos. Kostenpflichtige
-           Leistungen – etwa das System-Audit mit Zugang – kommen nur durch eine
-           gesonderte Vereinbarung in Textform zustande, in der Umfang und Preis
-           vorher genannt sind. Aus der Nutzung des Portals allein entstehen keine
-           Kosten.</p>
+        <h2>8. Preise und Kontingent</h2>
+        <p><strong>Eine Prüfung je Domain und 24 Stunden ist kostenlos.</strong>
+           Das ist bewusst so gesetzt: Jede Prüfung erzeugt Last auf einer
+           fremden Seite und Rechenzeit bei uns, und wer dieselbe Domain
+           fünfmal am Tag prüft, bekommt fünfmal fast dasselbe Ergebnis.</p>
+        <p>Reicht das nicht, können Sie <strong>{bezahlung.PRUEFUNGEN_JE_KAUF} weitere
+           Prüfungen für {html.escape(bezahlung.preis_text())}</strong> kaufen. Einmalig, kein Abo, keine Anmeldung. Sie
+           gelten für die Domain, für die Sie sie gekauft haben, und verfallen
+           nicht. Sie können den Kauf beliebig oft wiederholen.</p>
+        <p>Der Preis ist ein Endpreis. Nach § 19 UStG wird keine Umsatzsteuer
+           ausgewiesen.</p>
+        <p>Bezahlt wird über PayPal. Der Vertrag kommt zustande, wenn PayPal die
+           Zahlung bestätigt; die Prüfungen stehen unmittelbar danach bereit.
+           Zum Widerruf siehe die <a href="/widerruf">Widerrufsbelehrung</a>.</p>
+        <p><strong>Scheitert eine bezahlte Prüfung aus einem Grund, der bei uns
+           liegt, wird sie zurückgebucht</strong> – automatisch, ohne dass Sie
+           sich melden müssen.</p>
+        <p>Kostenpflichtige Leistungen darüber hinaus – etwa das System-Audit
+           mit Zugang – kommen nur durch eine gesonderte Vereinbarung in
+           Textform zustande, in der Umfang und Preis vorher genannt sind. Aus
+           der Nutzung des Portals allein entstehen keine Kosten.</p>
 
         <h2>9. Rechte an den Berichten</h2>
         <p>Der Bericht zu Ihrer Domain gehört Ihnen. Sie dürfen ihn frei
@@ -2289,6 +2401,82 @@ def _auftragsverarbeitung_html() -> str:
            <a href="/nutzungsbedingungen">Nutzungsbedingungen</a></p>
     """, pfad="/auftragsverarbeitung", aktiv="/auftragsverarbeitung",
         beschreibung="Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO – gilt, sobald im Portal ein Zugang zum eigenen Redaktions- oder Shopsystem hinterlegt wird.")
+
+
+def _widerruf_html() -> str:
+    a = ANBIETER
+    return _doc_page("Widerrufsbelehrung", f"""
+        <p>Diese Belehrung gilt für den <strong>kostenpflichtigen Kauf weiterer
+           Prüfungen</strong>. Die kostenlose Prüfung über das Formular ist kein
+           entgeltlicher Vertrag – dafür gibt es nichts zu widerrufen.</p>
+
+        <h2>Widerrufsrecht</h2>
+        <p>Sie haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen
+           diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage
+           ab dem Tag des Vertragsschlusses.</p>
+        <p>Um Ihr Widerrufsrecht auszuüben, müssen Sie uns
+           ({html.escape(a["name"])}, {html.escape(a["strasse"])},
+           {html.escape(a["ort"])},
+           <a href="mailto:{a["mail"]}">{a["mail"]}</a>) mittels einer
+           eindeutigen Erklärung (z. B. ein mit der Post versandter Brief oder
+           eine E-Mail) über Ihren Entschluss, diesen Vertrag zu widerrufen,
+           informieren. Sie können dafür das
+           <a href="#muster">Muster-Widerrufsformular</a> verwenden, das aber
+           nicht vorgeschrieben ist.</p>
+        <p>Zur Wahrung der Widerrufsfrist reicht es aus, dass Sie die Mitteilung
+           über die Ausübung des Widerrufsrechts vor Ablauf der Widerrufsfrist
+           absenden.</p>
+
+        <h2>Folgen des Widerrufs</h2>
+        <p>Wenn Sie diesen Vertrag widerrufen, haben wir Ihnen alle Zahlungen,
+           die wir von Ihnen erhalten haben, unverzüglich und spätestens binnen
+           vierzehn Tagen ab dem Tag zurückzuzahlen, an dem die Mitteilung über
+           Ihren Widerruf dieses Vertrags bei uns eingegangen ist. Für diese
+           Rückzahlung verwenden wir dasselbe Zahlungsmittel, das Sie bei der
+           ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen
+           wurde ausdrücklich etwas anderes vereinbart; in keinem Fall werden
+           Ihnen wegen dieser Rückzahlung Entgelte berechnet.</p>
+
+        <h2>Vorzeitiges Erlöschen des Widerrufsrechts</h2>
+        <p>Das Widerrufsrecht erlischt bei einem Vertrag über die Bereitstellung
+           digitaler Inhalte, die nicht auf einem körperlichen Datenträger
+           geliefert werden, <strong>wenn wir mit der Ausführung begonnen
+           haben</strong>, nachdem Sie</p>
+        <ol>
+          <li>ausdrücklich zugestimmt haben, dass wir mit der Ausführung des
+              Vertrags vor Ablauf der Widerrufsfrist beginnen, und</li>
+          <li>Ihre Kenntnis davon bestätigt haben, dass Sie durch Ihre Zustimmung
+              mit Beginn der Ausführung des Vertrags Ihr Widerrufsrecht
+              verlieren (§ 356 Abs. 5 BGB).</li>
+        </ol>
+        <p><strong>Was das praktisch heißt.</strong> Beim Kauf setzen Sie ein
+           Häkchen mit genau diesen beiden Erklärungen. Die gekauften Prüfungen
+           stehen danach sofort bereit. <strong>Solange Sie keine davon genutzt
+           haben, erstatten wir trotzdem</strong> – darauf haben Sie zwar streng
+           genommen keinen Anspruch mehr, aber wir halten es für richtig.
+           Schreiben Sie uns einfach.</p>
+
+        <h2 id="muster">Muster-Widerrufsformular</h2>
+        <p class="mono-block">An {html.escape(a["name"])},
+           {html.escape(a["strasse"])}, {html.escape(a["ort"])},
+           {a["mail"]}:<br><br>
+           Hiermit widerrufe(n) ich/wir (*) den von mir/uns (*) abgeschlossenen
+           Vertrag über den Kauf der folgenden Waren (*)/die Erbringung der
+           folgenden Dienstleistung (*)<br><br>
+           Bestellt am (*)/erhalten am (*): ____________<br>
+           Name des/der Verbraucher(s): ____________<br>
+           Anschrift des/der Verbraucher(s): ____________<br>
+           Geprüfte Domain: ____________<br>
+           Unterschrift (nur bei Mitteilung auf Papier): ____________<br>
+           Datum: ____________<br><br>
+           (*) Unzutreffendes streichen.</p>
+
+        <p>Verwandte Seiten:
+           <a href="/nutzungsbedingungen">Nutzungsbedingungen</a> ·
+           <a href="/datenschutz">Datenschutzerklärung</a> ·
+           <a href="/impressum">Impressum</a></p>
+    """, pfad="/widerruf", aktiv="/widerruf",
+        beschreibung="Widerrufsbelehrung für den Kauf weiterer Prüfungen, Muster-Widerrufsformular und wann das Widerrufsrecht erlischt.")
 
 
 def _kontakt_html() -> str:
@@ -2802,15 +2990,92 @@ def create_app() -> WebSecureAuditApp:
             try:
                 _csrf_pruefen(form)
                 checked_domain = _validate_domain(domain)
-                checked_email = _validate_email_for_domain(email, checked_domain)
+                # Der Betreiber muss die eigene Anwendung gegen beliebige
+                # Ziele testen koennen. Ohne diese Ausnahme koennte er mit
+                # einer Gmail-Adresse nur gmail.com pruefen lassen - die
+                # Regel unten verlangt sonst eine Adresse der Domain.
+                import auftraege as _auftraege
+                if _auftraege.ohne_grenze(email):
+                    checked_email = (email or "").strip()
+                    _LOG.info("Pruefung ohne Grenzen fuer %s durch %s",
+                              checked_domain, checked_email)
+                else:
+                    checked_email = _validate_email_for_domain(email, checked_domain)
                 if form.get("consent") != "ja":
                     raise ValueError("Bitte bestätigen Sie die "
                                      "Datenschutzbestimmungen.")
                 message = _queue_audit(checked_domain, checked_email, client_ip)
                 return Response(_landing_page_html(success_msg=message), 200)
+            except KontingentAus as exc:
+                return Response(_landing_page_html(form_error=str(exc),
+                                                   kauf_domain=exc.domain), 200)
             except ValueError as exc:
                 return Response(_landing_page_html(form_error=str(exc)), 200)
         return Response(_landing_page_html(), 200)
+
+    @app.route("/kaufen", methods=("POST",))
+    def kaufen(form: dict[str, str]) -> Response:
+        """Legt die Bestellung an und leitet zu PayPal weiter."""
+        try:
+            _csrf_pruefen(form)
+        except ValueError as exc:
+            return Response(_landing_page_html(form_error=str(exc)), 200)
+        domain = _validate_domain(form.get("domain", ""))
+        if form.get("sofort") != "ja":
+            return Response(_landing_page_html(
+                form_error="Bitte bestätigen Sie den sofortigen Beginn der "
+                           "Leistung.", kauf_domain=domain), 200)
+        try:
+            _, ziel = bezahlung.bestellung_anlegen(
+                domain, form.get("email", ""),
+                rueckkehr=f"{SITE_URL}/bezahlt",
+                abbruch=f"{SITE_URL}/?abgebrochen=1")
+        except bezahlung.ZahlungFehler as exc:
+            _LOG.warning("Bestellung fuer %s scheiterte: %s", domain, exc)
+            return Response(_landing_page_html(
+                form_error="Die Bezahlung lässt sich gerade nicht starten. "
+                           "Bitte versuchen Sie es in einigen Minuten erneut.",
+                kauf_domain=domain), 200)
+        return Response("", 303, {"Location": ziel})
+
+    @app.route("/bezahlt", methods=("GET",))
+    def bezahlt(form: dict[str, str]) -> Response:
+        """Der Rücksprung von PayPal. Bestätigt und schreibt gut."""
+        order_id = form.get("token") or form.get("order_id") or ""
+        if not order_id:
+            return Response(_landing_page_html(
+                form_error="Zu dieser Rückkehr fehlt die Bestellnummer."), 200)
+        try:
+            erfolg, domain, stand = bezahlung.gutschreiben(order_id)
+        except bezahlung.ZahlungFehler as exc:
+            _LOG.warning("Rueckkehr zu %s nicht verwertbar: %s", order_id, exc)
+            return Response(_landing_page_html(
+                form_error="Die Zahlung ließ sich nicht bestätigen. Falls "
+                           "PayPal sie abgebucht hat, melden Sie sich bitte – "
+                           "wir schalten von Hand frei."), 200)
+        if not erfolg:
+            return Response(_landing_page_html(
+                form_error="Die Zahlung ist bei PayPal nicht als abgeschlossen "
+                           "vermerkt. Es wurde nichts freigeschaltet."), 200)
+        return Response(_landing_page_html(success_msg=(
+            f"Vielen Dank. Für {domain} stehen jetzt {stand} bezahlte "
+            f"Prüfungen bereit – Sie können die Domain oben direkt erneut "
+            f"eintragen.")), 200)
+
+    @app.route("/paypal-meldung", methods=("POST",))
+    def paypal_meldung(form: dict[str, str]) -> Response:
+        """Webhook von PayPal – die Absicherung für abgebrochene Rücksprünge.
+
+        Antwortet immer 200: PayPal wiederholt sonst tagelang, auch wenn die
+        Meldung für uns gar nicht bestimmt war.
+        """
+        rumpf = form.get(ROHTEXT_FELD, "")
+        kopfzeilen = json.loads(form.get(KOPFZEILEN_FELD, "{}") or "{}")
+        try:
+            bezahlung.webhook_verarbeiten(kopfzeilen, rumpf)
+        except Exception:  # noqa: BLE001
+            _LOG.exception("PayPal-Meldung nicht verarbeitet")
+        return Response("", 200, content_type="text/plain; charset=utf-8")
 
     @app.route("/stat.js", methods=("GET",))
     def stat_js(form: dict[str, str]) -> Response:
@@ -2878,6 +3143,10 @@ def create_app() -> WebSecureAuditApp:
     @app.route("/datenschutz", methods=("GET",))
     def datenschutz(form: dict[str, str]) -> Response:
         return Response(_datenschutz_html(), 200)
+
+    @app.route("/widerruf", methods=("GET",))
+    def widerruf(form: dict[str, str]) -> Response:
+        return Response(_widerruf_html(), 200)
 
     @app.route("/nutzungsbedingungen", methods=("GET",))
     def nutzungsbedingungen(form: dict[str, str]) -> Response:

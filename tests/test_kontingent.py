@@ -1,0 +1,145 @@
+"""Kontingent, Guthaben und die Ausnahme für den Betreiber.
+
+Ab 2026-08-22 ist eine Prüfung je Domain und 24 Stunden kostenlos. Wer mehr
+braucht, kauft fünf weitere. Getestet wird die Buchhaltung – dass niemand
+mehr bekommt als bezahlt, und niemand weniger.
+"""
+from __future__ import annotations
+
+import pytest
+
+import auftraege
+import datenbank
+
+DOMAIN = "beispiel.de"
+MAIL = "kunde@beispiel.de"
+
+
+@pytest.fixture()
+def frisch(db, monkeypatch):
+    monkeypatch.setattr(auftraege, "MAX_LAEUFE_PRO_TAG", 1)
+    monkeypatch.setenv("UNBEGRENZTE_MAILS", "chef@beispiel.test")
+    return db
+
+
+def _erledigt(auftrag_id, domain=DOMAIN):
+    """Simuliert einen durchgelaufenen Scan.
+
+    `_abschliessen` allein reicht nicht: Gezaehlt wird ueber die Tabelle
+    `lauf`, und die fuellt im Betrieb erst die Ablage nach dem Scan. Ohne
+    diesen Schritt waere die freie Pruefung nie aufgebraucht – der Test
+    haette dann geprueft, dass nichts passiert.
+    """
+    auftraege._abschliessen(auftrag_id)
+    with datenbank.sitzung() as sitzung:
+        sitzung.add(datenbank.Lauf(
+            lauf_id=f"test-{auftrag_id}-{domain}", domain_name=domain,
+            ergebnis_pfad=f"{domain}/test-{auftrag_id}.json"))
+        sitzung.commit()
+
+
+def _abschliessen_als_fehler(auftrag_id, meldung="Zielsystem nicht erreichbar"):
+    auftraege._abschliessen(auftrag_id, meldung)
+
+
+# ------------------------------------------------------------------ Kostenlos
+def test_erste_pruefung_ist_frei(frisch):
+    assert auftraege.einreihen(DOMAIN, MAIL) is not None
+
+
+def test_zweite_pruefung_ohne_guthaben_wird_abgewiesen(frisch):
+    _erledigt(auftraege.einreihen(DOMAIN, MAIL))
+    with pytest.raises(auftraege.KontingentErschoepft) as fehler:
+        auftraege.einreihen(DOMAIN, MAIL)
+    # Die Meldung nennt die Domain – die Seite baut daraus das Angebot.
+    assert DOMAIN in str(fehler.value)
+
+
+def test_andere_domain_hat_ihr_eigenes_kontingent(frisch):
+    _erledigt(auftraege.einreihen(DOMAIN, MAIL))
+    assert auftraege.einreihen("andere.de", "kunde@andere.de") is not None
+
+
+# ------------------------------------------------------------------- Guthaben
+def test_gekaufte_pruefungen_werden_verbraucht(frisch):
+    _erledigt(auftraege.einreihen(DOMAIN, MAIL))
+    assert auftraege.guthaben_aufladen(DOMAIN, 5) == 5
+
+    for erwartet in (4, 3, 2, 1, 0):
+        auftrag = auftraege.einreihen(DOMAIN, MAIL)
+        assert auftrag is not None
+        _erledigt(auftrag)
+        assert auftraege.guthaben_stand(DOMAIN) == erwartet
+
+    with pytest.raises(auftraege.KontingentErschoepft):
+        auftraege.einreihen(DOMAIN, MAIL)
+
+
+def test_freie_pruefung_geht_vor_bezahlter(frisch):
+    """Sonst wird Guthaben verbraucht, obwohl die freie noch offen war –
+    und das merkt niemand ausser dem Kunden."""
+    auftraege.guthaben_aufladen(DOMAIN, 5)
+    _erledigt(auftraege.einreihen(DOMAIN, MAIL))
+    assert auftraege.guthaben_stand(DOMAIN) == 5
+
+
+def test_nachkaufen_summiert_sich(frisch):
+    auftraege.guthaben_aufladen(DOMAIN, 5)
+    assert auftraege.guthaben_aufladen(DOMAIN, 5) == 10
+
+
+def test_guthaben_gilt_nur_fuer_seine_domain(frisch):
+    auftraege.guthaben_aufladen(DOMAIN, 5)
+    assert auftraege.guthaben_stand("andere.de") == 0
+
+
+# ---------------------------------------------------------------- Erstattung
+def test_gescheiterte_bezahlte_pruefung_wird_zurueckgebucht(frisch):
+    """Wer bezahlt hat, soll nicht dafür zahlen, dass es bei uns hakte."""
+    _erledigt(auftraege.einreihen(DOMAIN, MAIL))                 # die freie
+    auftraege.guthaben_aufladen(DOMAIN, 1)
+    auftrag = auftraege.einreihen(DOMAIN, MAIL)
+    assert auftraege.guthaben_stand(DOMAIN) == 0
+    _abschliessen_als_fehler(auftrag)
+    assert auftraege.guthaben_stand(DOMAIN) == 1
+
+
+def test_gescheiterte_freie_pruefung_laedt_kein_guthaben_auf(frisch):
+    """Sonst waere ein Fehlschlag ein Weg, sich Guthaben zu erzeugen."""
+    auftrag = auftraege.einreihen(DOMAIN, MAIL)
+    _abschliessen_als_fehler(auftrag)
+    assert auftraege.guthaben_stand(DOMAIN) == 0
+
+
+def test_erstattung_passiert_nur_einmal(frisch):
+    _erledigt(auftraege.einreihen(DOMAIN, MAIL))
+    auftraege.guthaben_aufladen(DOMAIN, 1)
+    auftrag = auftraege.einreihen(DOMAIN, MAIL)
+    _abschliessen_als_fehler(auftrag)
+    _abschliessen_als_fehler(auftrag)
+    assert auftraege.guthaben_stand(DOMAIN) == 1
+
+
+def test_erfolgreiche_pruefung_wird_nicht_erstattet(frisch):
+    _erledigt(auftraege.einreihen(DOMAIN, MAIL))
+    auftraege.guthaben_aufladen(DOMAIN, 1)
+    auftrag = auftraege.einreihen(DOMAIN, MAIL)
+    _erledigt(auftrag)                        # ohne Fehler
+    assert auftraege.guthaben_stand(DOMAIN) == 0
+
+
+# ------------------------------------------------------------------ Betreiber
+def test_betreiber_hat_keine_grenze(frisch):
+    chef = "chef@beispiel.test"
+    for _ in range(6):
+        auftrag = auftraege.einreihen(DOMAIN, chef)
+        assert auftrag is not None
+        _erledigt(auftrag)
+    assert auftraege.guthaben_stand(DOMAIN) == 0, "kein Guthaben angetastet"
+
+
+def test_die_ausnahme_ist_unabhaengig_von_gross_und_kleinschreibung(frisch):
+    assert auftraege.ohne_grenze("Chef@Beispiel.Test") is True
+    assert auftraege.ohne_grenze(" chef@beispiel.test ") is True
+    assert auftraege.ohne_grenze("jemand@beispiel.test") is False
+    assert auftraege.ohne_grenze("") is False
