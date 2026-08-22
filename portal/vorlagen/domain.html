@@ -12,6 +12,14 @@
   </p>
 
   {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
+  {% if kauf_hinweis %}
+    <div class="hinweis">
+      Für heute ist die kostenlose Prüfung dieser Domain aufgebraucht.
+      Weitere Prüfungen können Sie auf
+      <a href="{{ kauf_hinweis }}">websecureaudit.de</a> freischalten – das
+      Guthaben hängt an der Domain und gilt hier genauso.
+    </div>
+  {% endif %}
 
   {% if auftrag_gestellt %}
     <div class="karte ok-karte">

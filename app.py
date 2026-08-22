@@ -916,6 +916,12 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                           font-size:0.92rem; margin:0; }}
         .grid-3 {{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px;
                    margin-top:24px; }}
+        /* Zwei Spalten statt drei: Die beiden Wege stehen sich gegenueber,
+           eine dritte Spalte gaebe es nicht. */
+        .grid-3.zwei {{ grid-template-columns:repeat(2, minmax(0,1fr)); }}
+        .mini .btn {{ margin-top:14px; }}
+        .mini ul {{ margin:10px 0 0; padding-left:20px; }}
+        .mini li {{ margin:6px 0; }}
         .mini {{ background:var(--surface); border:1px solid var(--line); border-radius:16px;
                  padding:20px; }}
         .mini h3 {{ margin-top:0; font-size:1.05rem; }}
@@ -1025,6 +1031,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
 
             <div class="cta-row">
               <a class="btn primary" href="{BEISPIEL_REPORT}">Beispiel-Report</a>
+              <a class="btn secondary" href="#wege">Was kostet was?</a>
             </div>
           </div>
           <div class="card" id="anfrage">
@@ -1178,12 +1185,62 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             Weichen beide auseinander, gilt das Feld.</p>
         </div>
 
+        <section class="section" id="wege">
+          <h2>Zwei Wege – von aussen oder von innen</h2>
+          <p class="intro">Der Unterschied ist nicht der Preis, sondern was die
+            Prüfung sehen kann. Von aussen sieht sie, was jeder Besucher sieht.
+            Mit einem Zugang sieht sie, was hinter der Anmeldung liegt: genaue
+            Erweiterungsversionen, ausstehende Updates, Benutzerrollen.</p>
+          <div class="grid-3 zwei">
+            <div class="mini">
+              <h3>Ohne Konto</h3>
+              <p><b>Prüfung von aussen.</b> Domain und E-Mail eintragen, Bericht
+                kommt als PDF. Keine Anmeldung, keine Daten von Ihnen ausser der
+                Adresse, an die der Bericht geht.</p>
+              <ul>
+                <li><b>Eine Prüfung je Domain und 24 Stunden – kostenlos.</b></li>
+                <li>Mehr im selben Zeitraum: {bezahlung.PRUEFUNGEN_JE_KAUF} weitere
+                  für {html.escape(bezahlung.preis_text())}, einmalig und ohne Abo.</li>
+                <li>17 Prüfbereiche, Freigabeurteil, Phasenplan, Kostenindikation.</li>
+              </ul>
+              <a class="btn secondary" href="#anfrage">Jetzt prüfen lassen</a>
+            </div>
+            <div class="mini">
+              <h3>Mit Konto</h3>
+              <p><b>Zusätzlich die Innenansicht.</b> Im Portal hinterlegen Sie
+                nach einem Domain-Nachweis einen Lesezugang zu Ihrem
+                Redaktionssystem oder Shop. Erst damit wird sichtbar, was von
+                aussen prinzipiell unsichtbar bleibt.</p>
+              <ul>
+                <li><b>Ebenfalls eine Prüfung je Domain und 24 Stunden –
+                  kostenlos.</b> Darüber hinaus derselbe Preis wie oben.</li>
+                <li>Berichte bleiben gespeichert, mit Verlauf und Vergleich
+                  zweier Läufe.</li>
+                <li>Wiederholte Prüfungen nach Plan, wöchentlich oder monatlich.</li>
+              </ul>
+              <a class="btn primary" href="{PORTAL_URL}/registrieren">Konto erstellen</a>
+            </div>
+          </div>
+          <p class="intro">Das Kontingent hängt an der Domain, nicht am Konto –
+            eine bezahlte Prüfung gilt also auf beiden Wegen. Warum überhaupt
+            eine Grenze: Jede Prüfung erzeugt Last auf einer fremden Seite und
+            Rechenzeit bei uns, und dieselbe Domain fünfmal am Tag zu prüfen
+            liefert fünfmal fast dasselbe Ergebnis.</p>
+        </section>
+
         <section class="section" id="backend">
-          <h2>Backend-Audit – auf Anfrage und kostenpflichtig</h2>
-          <p class="intro">Die kostenlose Prüfung ist passiv: Sie meldet sich nirgends an
-            und sieht deshalb nur die Außenseite. Wer wissen will, wie es hinter der
-            Anmeldung aussieht, braucht ein Audit mit Zugang – und das läuft über eine
-            Anfrage, nicht über das Formular.</p>
+          <h2>Backend-Audit – was dabei zusätzlich sichtbar wird</h2>
+          <p class="intro">Die Prüfung von außen ist passiv: Sie meldet sich nirgends
+            an und sieht deshalb nur die Außenseite. Wer wissen will, wie es hinter
+            der Anmeldung aussieht, hinterlegt im
+            <a href="{PORTAL_URL}">Portal</a> einen Lesezugang – nach einem
+            Domain-Nachweis, damit niemand fremde Systeme prüfen lässt. Dafür
+            brauchen Sie ein Konto; die Prüfung selbst starten Sie dann
+            selbst.</p>
+          <p class="intro">Für alles, was darüber hinausgeht – manuelle Prüfung,
+            Code-Analyse, eigene Webanwendungen – gibt es das
+            <a href="/system-audit">System-Audit auf Anfrage</a>. Das ist eine
+            gesonderte Vereinbarung mit Angebot, kein Selbstbedienungsknopf.</p>
           <div class="grid-3">
             <div class="mini">
               <h3>Was dabei zusätzlich geprüft wird</h3>
@@ -1288,6 +1345,7 @@ THEME_SCRIPT = f"<script>{THEME_JS}</script>"
 MENU = [
     ("/#anfrage", "Audit anfragen"),
     ("/#umsetzung", "Ablauf"),
+    ("/#wege", "Preise"),
     ("/#backend", "Backend-Audit"),
     ("/#phasen", "Phasen"),
     ("/beispiel-report", "Beispiel-Report"),
@@ -1297,7 +1355,15 @@ MENU = [
 
 
 def _topbar(aktiv: str = "") -> str:
-    """Kopfleiste mit Sprungmarken, System-Audit-Knopf und Umschalter."""
+    """Kopfleiste mit Sprungmarken, den beiden Portalknöpfen und Umschalter.
+
+    Der Knopf „System Audit" ist am 2026-08-22 gewichen. Er führte auf ein
+    Anfrageformular, während dieselbe Prüfung inzwischen im Portal
+    selbstbedient läuft – wer ein Konto anlegt, kommt direkt daran. Zwei
+    Knöpfe statt einem: Anmelden für alle, die schon ein Konto haben, und
+    Konto erstellen als der Weg, der die Backend-Prüfung freischaltet.
+    """
+
     punkte = "".join(
         '<a href="{}"{}>{}</a>'.format(
             ziel, ' aria-current="page"' if ziel == aktiv else "",
@@ -1308,8 +1374,8 @@ def _topbar(aktiv: str = "") -> str:
         <div class="topbar-inner">
           <a class="brand" href="/">websecureaudit</a>
           <nav class="topnav" aria-label="Hauptmenü">{punkte}</nav>
-          <a class="btn small" href="{PORTAL_URL}">Anmelden</a>
-          <a class="btn primary small" href="/system-audit">System Audit</a>
+          <a class="btn small" href="{PORTAL_URL}/anmelden">Anmelden</a>
+          <a class="btn primary small" href="{PORTAL_URL}/registrieren">Konto erstellen</a>
           <button class="theme-toggle" id="theme-toggle" type="button"
                   aria-pressed="false">Dunkel</button>
         </div>

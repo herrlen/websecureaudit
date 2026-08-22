@@ -477,7 +477,12 @@ def domain_pruefung_starten(domain_id: int):
         auftraege.einreihen(domain["name"], g.konto.email, art="portal",
                             konto_id=g.konto.id)
     except auftraege.KontingentErschoepft as fehler:
-        return render_template("domain.html", domain=domain, fehler=str(fehler)), 429
+        # Gekauft wird auf der Verkaufsseite: Dort sitzt die Anbindung an
+        # PayPal, und das Guthaben haengt ohnehin an der Domain - eine
+        # zweite Kaufstrecke im Portal waere dieselbe Buchhaltung doppelt.
+        return render_template(
+            "domain.html", domain=domain, fehler=str(fehler),
+            kauf_hinweis=f"{SEITE_URL}/#anfrage"), 429
     return render_template("domain.html", domain=domain, auftrag_gestellt=True,
                            offene=auftraege.offene(g.konto.id))
 
