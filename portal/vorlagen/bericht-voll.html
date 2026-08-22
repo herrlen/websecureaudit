@@ -1,0 +1,29 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}Bericht {{ kopf.domain }}{% endblock %}
+{% block inhalt %}
+  <h1 class="nur-vorlesen">Vollständiger Bericht für {{ kopf.domain }} vom
+    {{ kopf.zeitpunkt.strftime('%d.%m.%Y') }}</h1>
+
+  <div class="bericht-kopf">
+    <p class="lead">
+      <b>{{ kopf.domain }}</b> · geprüft am
+      {{ kopf.zeitpunkt.strftime('%d.%m.%Y um %H:%M') }} Uhr
+      · {{ kopf.punkte }} von 100 · Note {{ kopf.note }}</p>
+    <div class="kopf-aktionen">
+      <a class="btn small zweitrangig-link"
+         href="/berichte/{{ kopf.lauf_id }}">Zur Übersicht</a>
+      <a class="btn small zweitrangig-link"
+         href="/berichte/{{ kopf.lauf_id }}/pdf">PDF</a>
+      <a class="btn small zweitrangig-link" target="_blank" rel="noopener"
+         href="/berichte/{{ kopf.lauf_id }}/report">In neuem Tab öffnen</a>
+    </div>
+  </div>
+
+  {# Der Bericht ist ein vollstaendiges HTML-Dokument mit eigenem Stylesheet,
+     eigenem Farbumschalter und eigenen IDs. Ihn in diese Seite hineinzukopieren
+     hiesse zwei <html>-Baeume ineinander und zwei Stylesheets, die sich um
+     dieselben Klassennamen streiten. Ein Rahmen haelt beides getrennt – und
+     das Portalmenue bleibt darueber stehen, worum es hier geht. #}
+  <iframe class="bericht-rahmen" src="/berichte/{{ kopf.lauf_id }}/report"
+          title="Vollständiger Prüfbericht für {{ kopf.domain }}"></iframe>
+{% endblock %}

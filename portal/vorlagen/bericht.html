@@ -1,9 +1,27 @@
 {% extends "grundgeruest.html" %}
 {% block titel %}{{ kopf.domain }}{% endblock %}
 {% block inhalt %}
-  <h1>{{ kopf.domain }}</h1>
-  <p class="lead">Geprüft am {{ kopf.zeitpunkt.strftime('%d.%m.%Y um %H:%M') }} Uhr
-    · {{ kopf.punkte }} von 100 · Note {{ kopf.note }}</p>
+  {# Die Domain steht in der Kopfzeile des Portals und in der Zeile darunter.
+     Als grosse Ueberschrift nahm sie nur Platz weg, den die drei Aktionen
+     besser nutzen – eine Ueberschrift bleibt fuer Vorleseprogramme und die
+     Dokumentstruktur trotzdem noetig. #}
+  <h1 class="nur-vorlesen">Bericht für {{ kopf.domain }} vom
+    {{ kopf.zeitpunkt.strftime('%d.%m.%Y') }}</h1>
+
+  <div class="bericht-kopf">
+    <p class="lead">
+      <b>{{ kopf.domain }}</b> · geprüft am
+      {{ kopf.zeitpunkt.strftime('%d.%m.%Y um %H:%M') }} Uhr
+      · {{ kopf.punkte }} von 100 · Note {{ kopf.note }}</p>
+    <div class="kopf-aktionen">
+      <a class="btn small" href="/berichte/{{ kopf.lauf_id }}/ansicht">Ganzer Bericht</a>
+      <a class="btn small zweitrangig-link" href="/berichte/{{ kopf.lauf_id }}/pdf">PDF</a>
+      {% if vorheriger %}
+        <a class="btn small zweitrangig-link"
+           href="/vergleich/{{ vorheriger.lauf_id }}/{{ kopf.lauf_id }}">Vergleich</a>
+      {% endif %}
+    </div>
+  </div>
 
   <div class="explorer">
     <nav class="explorer-nav" aria-label="Bericht">
@@ -32,18 +50,49 @@
         </ul>
       </details>
 
-      <div class="nav-aktionen">
-        <a class="btn small" href="/berichte/{{ kopf.lauf_id }}/report">Ganzer Bericht</a>
-        <a class="btn small zweitrangig-link" href="/berichte/{{ kopf.lauf_id }}/pdf">PDF</a>
-        {% if vorheriger %}
-          <a class="btn small zweitrangig-link"
-             href="/vergleich/{{ vorheriger.lauf_id }}/{{ kopf.lauf_id }}">Vergleich</a>
-        {% endif %}
-      </div>
     </nav>
 
     <section class="explorer-inhalt">
-      {% if kategorie %}
+      {# Nach Schwere filtern. Links und keine Knoepfe: Die Sicht wird
+         serverseitig erzeugt, ist verlinkbar und ueberlebt das Neuladen. #}
+      <div class="schwere-filter">
+        <a class="schwere-chip {{ 'aktiv' if not schwere }}"
+           href="/berichte/{{ kopf.lauf_id }}{{ '?kategorie=' ~ kategorie.key if kategorie }}">Alle Bereiche</a>
+        {% for s in daten.nach_schwere %}
+          <a class="schwere-chip {{ 'aktiv' if schwere and s.key == schwere.key }}"
+             href="/berichte/{{ kopf.lauf_id }}?schwere={{ s.key }}">
+            <span class="punkt punkt-{{ s.key }}"></span>
+            <b>{{ s.anzahl }}</b> {{ s.label }}</a>
+        {% endfor %}
+      </div>
+
+      {% if schwere %}
+        <h2>{{ schwere.label }} <span class="klein">({{ schwere.anzahl }})</span></h2>
+        <p class="klein">Alle Befunde dieser Schwere, quer über die Bereiche.</p>
+        {% for b in schwere.befunde %}
+          <details class="befund">
+            <summary>
+              <span class="schwere schwere-{{ b.schwere }}">{{ b.schwere_label }}</span>
+              {{ b.titel }}
+              <span class="klein">· {{ b.bereich }}</span>
+            </summary>
+            <div class="befund-inhalt">
+              {% if b.zusammenfassung %}<p>{{ b.zusammenfassung }}</p>{% endif %}
+              {% for beleg in b.belege %}<p class="beleg">{{ beleg }}</p>{% endfor %}
+              {% if b.empfehlung %}<p><strong>Maßnahme:</strong> {{ b.empfehlung }}</p>{% endif %}
+              {% if b.manuell %}
+                <p class="klein"><strong>Manuell zu prüfen:</strong> {{ b.manuell }}</p>
+              {% endif %}
+              <p class="klein">Aufwand {{ b.aufwand }} · <code>{{ b.id }}</code></p>
+              {% if b.quellen %}
+                <p class="klein">Quelle:
+                  {% for q in b.quellen %}<a href="{{ q }}">{{ q }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+                </p>
+              {% endif %}
+            </div>
+          </details>
+        {% endfor %}
+      {% elif kategorie %}
         <h2>{{ kategorie.label }} <span class="klein">({{ kategorie.anzahl }})</span></h2>
         {% for b in kategorie.befunde %}
           <details class="befund">

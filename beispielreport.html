@@ -279,6 +279,30 @@ details[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px
   white-space: pre-wrap; word-break: break-word; margin: 5px 0;
   border-left: 2px solid var(--border);
 }
+/* ---- Filter nach Schwere ----------------------------------------------- */
+/* Die Chips im Ueberblick sind Knoepfe. Sie sehen aus wie vorher, damit die
+   Legende ihre Funktion behaelt – dass sie sich druecken lassen, zeigen
+   Zeiger, Umrandung und der gedrueckte Zustand. */
+.chip-knopf { cursor: pointer; font: inherit; border: 1px solid var(--border);
+  background: var(--surface); color: inherit; transition: border-color .12s ease,
+  background .12s ease; }
+.chip-knopf:hover:not([disabled]) { border-color: var(--ink-3); }
+.chip-knopf:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip-knopf[aria-pressed="true"] { background: var(--ink); color: var(--plane);
+  border-color: var(--ink); }
+.chip-knopf[aria-pressed="true"] b { color: var(--plane); }
+.chip-knopf[disabled] { opacity: .45; cursor: default; }
+.chip-zuruecksetzen { cursor: pointer; font: inherit; border: 1px dashed var(--border);
+  background: none; color: var(--ink-2); }
+.chip-zuruecksetzen:hover { color: var(--ink); border-color: var(--ink-3); }
+.befundgruppe[hidden] { display: none; }
+@media print {
+  /* Gedruckt gilt der ganze Bericht, nicht die gerade eingestellte Sicht. */
+  .chip-knopf, .chip-zuruecksetzen { display: none; }
+  .befundgruppe[hidden], details.finding[hidden] { display: block !important; }
+  #sev-hinweis { display: none; }
+}
+
 /* ---- PageSpeed: Torten je Core Web Vital ------------------------------- */
 .torten { display: flex; flex-wrap: wrap; gap: 22px; margin: 16px 0 8px; }
 .torte { margin: 0; text-align: center; width: 132px; }
@@ -493,7 +517,7 @@ footer p { max-width: 90ch; }
   <h1>Mustershop</h1>
   <div class="meta-row">
     <span><b>http://127.0.0.1:8099/</b></span>
-    <span>2026-08-21, 21:27 Uhr</span>
+    <span>2026-08-22, 08:51 Uhr</span>
     <span>4 Seiten · 77 Requests</span>
     <span>Rechtsstand 2026-08-16</span>
     <span>websecureaudit 1.12.0</span>
@@ -605,22 +629,46 @@ E. Verteilung der Befunde nach Schwere: 15 Blocker, 3 Kritisch, 34 Hoch, 30 Mitt
   </div>
 </div>
 
-<div class="chips">
-  <span class="chip"><span class="dot dot-blocker"></span>
-    <b>15</b> Blocker</span>
-  <span class="chip"><span class="dot dot-critical"></span>
-    <b>3</b> Kritisch</span>
-  <span class="chip"><span class="dot dot-high"></span>
-    <b>34</b> Hoch</span>
-  <span class="chip"><span class="dot dot-medium"></span>
-    <b>30</b> Mittel</span>
-  <span class="chip"><span class="dot dot-low"></span>
-    <b>21</b> Niedrig</span>
-  <span class="chip"><span class="dot dot-conditional"></span>
-    <b>4</b> Klärung nötig</span>
-  <span class="chip"><span class="dot dot-ok"></span>
-    <b>1</b> Bestanden</span>
+<div class="chips" id="sev-filter" data-filter="aus">
+  <button type="button" class="chip chip-knopf" data-sev-filter="blocker"
+          aria-pressed="false"
+>
+    <span class="dot dot-blocker"></span>
+    <b>15</b> Blocker</button>
+  <button type="button" class="chip chip-knopf" data-sev-filter="critical"
+          aria-pressed="false"
+>
+    <span class="dot dot-critical"></span>
+    <b>3</b> Kritisch</button>
+  <button type="button" class="chip chip-knopf" data-sev-filter="high"
+          aria-pressed="false"
+>
+    <span class="dot dot-high"></span>
+    <b>34</b> Hoch</button>
+  <button type="button" class="chip chip-knopf" data-sev-filter="medium"
+          aria-pressed="false"
+>
+    <span class="dot dot-medium"></span>
+    <b>30</b> Mittel</button>
+  <button type="button" class="chip chip-knopf" data-sev-filter="low"
+          aria-pressed="false"
+>
+    <span class="dot dot-low"></span>
+    <b>21</b> Niedrig</button>
+  <button type="button" class="chip chip-knopf" data-sev-filter="conditional"
+          aria-pressed="false"
+>
+    <span class="dot dot-conditional"></span>
+    <b>4</b> Klärung nötig</button>
+  <button type="button" class="chip chip-knopf" data-sev-filter="ok"
+          aria-pressed="false"
+>
+    <span class="dot dot-ok"></span>
+    <b>1</b> Bestanden</button>
+  <button type="button" class="chip chip-zuruecksetzen" id="sev-alle" hidden>
+    Filter aufheben</button>
 </div>
+<p class="sub" id="sev-hinweis" hidden></p>
 
 <div class="callout note">Externe Versionsabfragen deaktiviert (--no-intel) – es wurde die mitgelieferte Offline-Baseline verwendet.</div>
 <div class="callout note">
@@ -848,6 +896,7 @@ war, entscheidet ein Mensch.
 <p class="sub">Passive Prüfung von Transportverschlüsselung, Sicherheits-Headern,
 Cookies, Formularen und öffentlich erreichbaren Pfaden. Es wurden keine Angriffe
 ausgeführt und keine Zugangsdaten geraten.</p>
+  <div class="befundgruppe" data-befundgruppe>
     <details class="finding" data-sev="blocker" open>
       <summary>
         <span class="sev sev-blocker"><span class="glyph">⛔</span>Blocker</span>
@@ -1299,9 +1348,10 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
         <p class="sub"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/cross-origin-opener-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/cross-origin-opener-policy</a></p>
       </div>
     </details>
+  </div>
 
-<h3>Authentifizierung, Session und Zugriff</h3>
-    <details class="finding" data-sev="high" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>Authentifizierung, Session und Zugriff</h3>    <details class="finding" data-sev="high" open>
       <summary>
         <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
 
@@ -1432,6 +1482,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
         <p class="sub"><a href="https://www.w3.org/TR/webauthn-2/">https://www.w3.org/TR/webauthn-2/</a> · <a href="https://www.gesetze-im-internet.de/bsig_2025/__30.html">https://www.gesetze-im-internet.de/bsig_2025/__30.html</a></p>
       </div>
     </details>
+  </div>
 
 </section>
 
@@ -1439,6 +1490,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
 <h2>2 · Aktualität</h2>
 <p class="sub">Abgleich der erkannten Versionen gegen offizielle Release-Feeds,
 Schwachstellendatenbanken und Support-Ende-Termine.</p>
+  <div class="befundgruppe" data-befundgruppe>
     <details class="finding" data-sev="critical" open>
       <summary>
         <span class="sev sev-critical"><span class="glyph">!</span>Kritisch</span>
@@ -1609,6 +1661,7 @@ Schwachstellendatenbanken und Support-Ende-Termine.</p>
         </p>
       </div>
     </details>
+  </div>
 
 </section>
 
@@ -1876,8 +1929,8 @@ deshalb die Bezifferung oben statt einer allgemeinen Empfehlung.
 
 <section id="sichtbarkeit">
 <h2>3 · SEO und GEO</h2>
-<h3>3a · Klassische Suchmaschinenoptimierung</h3>
-    <details class="finding" data-sev="critical" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>3a · Klassische Suchmaschinenoptimierung</h3>    <details class="finding" data-sev="critical" open>
       <summary>
         <span class="sev sev-critical"><span class="glyph">!</span>Kritisch</span>
 
@@ -2198,9 +2251,10 @@ Disallow: /
         </p>
       </div>
     </details>
+  </div>
 
-<h3>3b · GEO – Sichtbarkeit in KI-Systemen</h3>
-    <details class="finding" data-sev="high" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>3b · GEO – Sichtbarkeit in KI-Systemen</h3>    <details class="finding" data-sev="high" open>
       <summary>
         <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
 
@@ -2306,9 +2360,10 @@ Disallow: /
         </p>
       </div>
     </details>
+  </div>
 
-<h3>3c · GEO – geografische und mehrsprachige Ausrichtung</h3>
-    <details class="finding" data-sev="medium" >
+  <div class="befundgruppe" data-befundgruppe>
+<h3>3c · GEO – geografische und mehrsprachige Ausrichtung</h3>    <details class="finding" data-sev="medium" >
       <summary>
         <span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span>
 
@@ -2389,9 +2444,10 @@ Disallow: /
         </p>
       </div>
     </details>
+  </div>
 
-<h3>Performance und Core Web Vitals</h3>
-    <details class="finding" data-sev="high" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>Performance und Core Web Vitals</h3>    <details class="finding" data-sev="high" open>
       <summary>
         <span class="sev sev-high"><span class="glyph">▲</span>Hoch</span>
 
@@ -2542,12 +2598,12 @@ Disallow: /
       <summary>
         <span class="sev sev-ok"><span class="glyph">✓</span>Bestanden</span>
 
-        <span class="ftitle">Serverantwortzeit: 15 ms</span>
+        <span class="ftitle">Serverantwortzeit: 17 ms</span>
       </summary>
       <div class="fbody">
         <p>Serverantwortzeit im guten Bereich.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: 15 ms, 2 KB HTML</div>        <div class="tagrow">
+<div class="evidence">http://127.0.0.1:8099/: 17 ms, 2 KB HTML</div>        <div class="tagrow">
 <span class="tag">Core-Web-Vitals</span>        </div>
         <p class="metaline">
           <span>Aufwand 0–0 h</span>
@@ -2557,6 +2613,7 @@ Disallow: /
         </p>
       </div>
     </details>
+  </div>
 
 </section>
 
@@ -2567,6 +2624,7 @@ Disallow: /
 dabei geladen wird, geschieht zwangsläufig vor einer Einwilligung. JavaScript
 wird dabei nicht ausgeführt – was ein Consent-Tool später nachlädt, gehört in die
 Browser-Gegenprüfung.</p>
+  <div class="befundgruppe" data-befundgruppe>
     <details class="finding" data-sev="blocker" open>
       <summary>
         <span class="sev sev-blocker"><span class="glyph">⛔</span>Blocker</span>
@@ -2632,9 +2690,10 @@ Browser-Gegenprüfung.</p>
         </p>
       </div>
     </details>
+  </div>
 
-<h3>4b · Datenschutz (DSGVO)</h3>
-    <details class="finding" data-sev="blocker" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>4b · Datenschutz (DSGVO)</h3>    <details class="finding" data-sev="blocker" open>
       <summary>
         <span class="sev sev-blocker"><span class="glyph">⛔</span>Blocker</span>
 
@@ -2722,9 +2781,10 @@ Browser-Gegenprüfung.</p>
         </p>
       </div>
     </details>
+  </div>
 
-<h3>4c · Pflichtangaben und Informationspflichten</h3>
-    <details class="finding" data-sev="blocker" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>4c · Pflichtangaben und Informationspflichten</h3>    <details class="finding" data-sev="blocker" open>
       <summary>
         <span class="sev sev-blocker"><span class="glyph">⛔</span>Blocker</span>
 
@@ -2790,9 +2850,10 @@ Browser-Gegenprüfung.</p>
         </p>
       </div>
     </details>
+  </div>
 
-<h3>4d · Barrierefreiheit / BFSG</h3>
-    <details class="finding" data-sev="medium" >
+  <div class="befundgruppe" data-befundgruppe>
+<h3>4d · Barrierefreiheit / BFSG</h3>    <details class="finding" data-sev="medium" >
       <summary>
         <span class="sev sev-medium"><span class="glyph">◆</span>Mittel</span>
 
@@ -2915,9 +2976,10 @@ Browser-Gegenprüfung.</p>
         </p>
       </div>
     </details>
+  </div>
 
-<h3>4f · NIS2 / BSIG</h3>
-    <details class="finding" data-sev="conditional" >
+  <div class="befundgruppe" data-befundgruppe>
+<h3>4f · NIS2 / BSIG</h3>    <details class="finding" data-sev="conditional" >
       <summary>
         <span class="sev sev-conditional"><span class="glyph">?</span>Klärung nötig</span>
 
@@ -2939,13 +3001,14 @@ Browser-Gegenprüfung.</p>
         <p class="sub"><a href="https://www.gesetze-im-internet.de/bsig_2025/">https://www.gesetze-im-internet.de/bsig_2025/</a></p>
       </div>
     </details>
+  </div>
 
 </section>
 
 <section id="ki">
 <h2>5 · KI: AI Act und KI-Sicherheit</h2>
-<h3>5a · KI-Governance und AI Act</h3>
-    <details class="finding" data-sev="blocker" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>5a · KI-Governance und AI Act</h3>    <details class="finding" data-sev="blocker" open>
       <summary>
         <span class="sev sev-blocker"><span class="glyph">⛔</span>Blocker</span>
 
@@ -3094,9 +3157,10 @@ Browser-Gegenprüfung.</p>
         </p>
       </div>
     </details>
+  </div>
 
-<h3>5b · KI-Sicherheit</h3>
-    <details class="finding" data-sev="blocker" open>
+  <div class="befundgruppe" data-befundgruppe>
+<h3>5b · KI-Sicherheit</h3>    <details class="finding" data-sev="blocker" open>
       <summary>
         <span class="sev sev-blocker"><span class="glyph">⛔</span>Blocker</span>
 
@@ -3223,6 +3287,7 @@ Browser-Gegenprüfung.</p>
         <p class="sub"><a href="https://genai.owasp.org/">https://genai.owasp.org/</a></p>
       </div>
     </details>
+  </div>
 
 </section>
 
@@ -3237,6 +3302,7 @@ fließt er <b>nicht in die Gesamtnote</b> ein und ändert das Freigabeurteil nic
 Er nennt, was die einschlägigen Normen an Rechenschaft verlangen – abhaken kann
 das nur, wer in die Unterlagen sieht.
 </div>
+  <div class="befundgruppe" data-befundgruppe>
     <details class="finding" data-sev="blocker" open>
       <summary>
         <span class="sev sev-blocker"><span class="glyph">⛔</span>Blocker</span>
@@ -3637,6 +3703,7 @@ das nur, wer in die Unterlagen sieht.
         </p>
       </div>
     </details>
+  </div>
 
 </section>
 
@@ -5392,7 +5459,7 @@ und – wo nötig – menschlichem Freigabe-Gate.</p>
 <div class="pillrow"><span class="pill">2 Plugins nicht im offiziellen Verzeichnis</span><span class="pill">AGB / Nutzungsbedingungen nicht verlinkt</span><span class="pill">Widerrufsbelehrung nicht verlinkt</span><span class="pill">NIS2-/BSIG-Einstufung nicht geklärt</span><span class="pill">BFSG-Anwendbarkeit nicht geklärt</span><span class="pill">Core Web Vitals aus echtem Nutzerverkehr: besteht nicht</span></div>
 
 <div class="callout note">
-Die erzeugten Dateien liegen unter <span class="mono">/var/folders/z5/91lq4dd1649g5j5kp7w1fg6m0000gn/T/tmp4m0wtnnp/claude-fixes</span>:
+Die erzeugten Dateien liegen unter <span class="mono">/var/folders/z5/91lq4dd1649g5j5kp7w1fg6m0000gn/T/tmp3k7wo0qp/claude-fixes</span>:
 PROJEKTPLAN.md, CLAUDE.md, tasks.json, prompts/, .mcp.json, run.sh.
 Erster Lauf immer mit <span class="mono">DRY_RUN=1 ./run.sh</span>.
 </div>
@@ -5516,7 +5583,7 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 </section>
 
 <footer>
-  <p><b>websecureaudit 1.12.0</b> · Bericht erstellt 2026-08-21 21:27:32</p>
+  <p><b>websecureaudit 1.12.0</b> · Bericht erstellt 2026-08-22 08:51:47</p>
   <p>Alle technischen Prüfungen erfolgten passiv (lesende HTTP-Requests, ein
   TLS-Handshake). Es wurden keine Schwachstellen ausgenutzt und keine
   Zugangsdaten geraten.</p>
@@ -5543,6 +5610,62 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
   });
   beschriften();
 
+  // --- Filter nach Schwere -------------------------------------------------
+  // Rein im Browser: Der Bericht ist eine einzelne Datei, die auch offline
+  // und aus dem Mailanhang heraus funktionieren muss. Ein Filter, der den
+  // Server fragt, waere dort tot.
+  var leiste = document.getElementById('sev-filter');
+  if (leiste) {
+    var knoepfe = leiste.querySelectorAll('[data-sev-filter]');
+    var zuruecksetzen = document.getElementById('sev-alle');
+    var hinweis = document.getElementById('sev-hinweis');
+    var aktiv = {};
+
+    function anzahlAktiv() { return Object.keys(aktiv).length; }
+
+    function anwenden() {
+      var an = anzahlAktiv();
+      var sichtbar = 0;
+      var befunde = document.querySelectorAll('details.finding[data-sev]');
+      for (var i = 0; i < befunde.length; i++) {
+        var f = befunde[i];
+        var zeigen = !an || aktiv[f.getAttribute('data-sev')];
+        f.hidden = !zeigen;
+        if (zeigen) { sichtbar++; }
+      }
+      // Eine Kategorieueberschrift ohne sichtbaren Befund darunter waere
+      // eine leere Behauptung. Bloecke ohne Treffer verschwinden mit.
+      var gruppen = document.querySelectorAll('[data-befundgruppe]');
+      for (var g = 0; g < gruppen.length; g++) {
+        var offen = gruppen[g].querySelectorAll(
+          'details.finding[data-sev]:not([hidden])').length;
+        gruppen[g].hidden = an > 0 && offen === 0;
+      }
+      zuruecksetzen.hidden = !an;
+      hinweis.hidden = !an;
+      if (an) {
+        hinweis.textContent = sichtbar === 1
+          ? '1 Befund entspricht dem Filter.'
+          : sichtbar + ' Befunde entsprechen dem Filter.';
+      }
+    }
+
+    for (var k = 0; k < knoepfe.length; k++) {
+      knoepfe[k].addEventListener('click', function () {
+        var key = this.getAttribute('data-sev-filter');
+        if (aktiv[key]) { delete aktiv[key]; } else { aktiv[key] = true; }
+        this.setAttribute('aria-pressed', aktiv[key] ? 'true' : 'false');
+        anwenden();
+      });
+    }
+    zuruecksetzen.addEventListener('click', function () {
+      aktiv = {};
+      for (var j = 0; j < knoepfe.length; j++) {
+        knoepfe[j].setAttribute('aria-pressed', 'false');
+      }
+      anwenden();
+    });
+  }
 })();
 </script>
 </body>

@@ -137,7 +137,11 @@ def _csp_mit_hashes(seite: str) -> str:
         ("style-src 'self' " + " ".join(stile)).strip(),
         "img-src 'self' data:",
         "form-action 'self'",
-        "frame-ancestors 'none'",
+        # 'self' statt 'none': Der Bericht wird in /berichte/<id>/ansicht in
+        # einen Rahmen gesetzt, damit das Portalmenue stehen bleibt. Fremde
+        # Herkuenfte bleiben ausgesperrt – nur darum geht es beim
+        # Clickjacking-Schutz.
+        "frame-ancestors 'self'",
         "base-uri 'self'",
         "object-src 'none'",
     ])
@@ -527,12 +531,40 @@ def bericht_zeigen(lauf_id: str):
         abort(404)
     laeufe = berichte.laeufe(g.konto.id, kopf["domain"])
     vorherige = [l for l in laeufe if l["zeitpunkt"] < kopf["zeitpunkt"]]
-    # Ohne Auswahl steht rechts der Überblick; sonst die gewählte Kategorie.
+    # Ohne Auswahl steht rechts der Überblick; sonst die gewählte Kategorie
+    # oder – wenn nach Schwere gefiltert wurde – alle Befunde dieser Schwere
+    # quer über die Bereiche. Beides zugleich waere eine Sicht zu viel: Wer
+    # nach Dringlichkeit sucht, will sie gerade nicht nach Bereich zerlegt.
     gewaehlt = request.args.get("kategorie") or ""
-    kategorie = next((k for k in daten["kategorien"] if k["key"] == gewaehlt), None)
+    schwere_key = request.args.get("schwere") or ""
+    schwere = next((s for s in daten["nach_schwere"] if s["key"] == schwere_key),
+                   None)
+    kategorie = None if schwere else next(
+        (k for k in daten["kategorien"] if k["key"] == gewaehlt), None)
     return render_template("bericht.html", kopf=kopf, daten=daten,
-                           laeufe=laeufe, kategorie=kategorie,
+                           laeufe=laeufe, kategorie=kategorie, schwere=schwere,
                            vorheriger=(vorherige[0] if vorherige else None))
+
+
+@app.route("/berichte/<lauf_id>/ansicht")
+def bericht_ansicht(lauf_id: str):
+    """Der vollständige Bericht mit stehendem Portalmenü.
+
+    Der Bericht selbst bleibt unveraendert unter /report erreichbar – er ist
+    dieselbe Datei, die per Mail geht, und soll sich nicht danach richten,
+    wer ihn gerade anzeigt.
+    """
+    _anmeldung_noetig()
+    try:
+        kopf = berichte.zugriff_pruefen(g.konto.id, lauf_id)
+    except (PermissionError, FileNotFoundError):
+        abort(404)
+    antwort = make_response(render_template("bericht-voll.html", kopf=kopf))
+    # frame-src, damit die Seite ihren eigenen Rahmen laden darf. Der Rest
+    # der strengen Regel bleibt unangetastet.
+    antwort.headers["Content-Security-Policy"] = CSP.replace(
+        "default-src 'self'", "default-src 'self'; frame-src 'self'", 1)
+    return antwort
 
 
 @app.route("/berichte/<lauf_id>/report")
@@ -549,6 +581,10 @@ def bericht_html(lauf_id: str):
     # 'unsafe-inline' zu erlauben, werden beide Bloecke gehasht - der Rest der
     # strengen Regel bleibt stehen.
     antwort.headers["Content-Security-Policy"] = _csp_mit_hashes(seite)
+    # DENY wuerde auch den eigenen Rahmen unter /ansicht aussperren. SAMEORIGIN
+    # laesst genau den zu und sonst niemanden. Gesetzt, nicht per setdefault:
+    # _kopfzeilen wuerde sonst spaeter DENY eintragen.
+    antwort.headers["X-Frame-Options"] = "SAMEORIGIN"
     return antwort
 
 

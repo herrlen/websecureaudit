@@ -189,6 +189,30 @@ details[open] > summary::after { transform: rotate(-135deg) translate(-2px, -2px
   white-space: pre-wrap; word-break: break-word; margin: 5px 0;
   border-left: 2px solid var(--border);
 }
+/* ---- Filter nach Schwere ----------------------------------------------- */
+/* Die Chips im Ueberblick sind Knoepfe. Sie sehen aus wie vorher, damit die
+   Legende ihre Funktion behaelt – dass sie sich druecken lassen, zeigen
+   Zeiger, Umrandung und der gedrueckte Zustand. */
+.chip-knopf { cursor: pointer; font: inherit; border: 1px solid var(--border);
+  background: var(--surface); color: inherit; transition: border-color .12s ease,
+  background .12s ease; }
+.chip-knopf:hover:not([disabled]) { border-color: var(--ink-3); }
+.chip-knopf:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip-knopf[aria-pressed="true"] { background: var(--ink); color: var(--plane);
+  border-color: var(--ink); }
+.chip-knopf[aria-pressed="true"] b { color: var(--plane); }
+.chip-knopf[disabled] { opacity: .45; cursor: default; }
+.chip-zuruecksetzen { cursor: pointer; font: inherit; border: 1px dashed var(--border);
+  background: none; color: var(--ink-2); }
+.chip-zuruecksetzen:hover { color: var(--ink); border-color: var(--ink-3); }
+.befundgruppe[hidden] { display: none; }
+@media print {
+  /* Gedruckt gilt der ganze Bericht, nicht die gerade eingestellte Sicht. */
+  .chip-knopf, .chip-zuruecksetzen { display: none; }
+  .befundgruppe[hidden], details.finding[hidden] { display: block !important; }
+  #sev-hinweis { display: none; }
+}
+
 /* ---- PageSpeed: Torten je Core Web Vital ------------------------------- */
 .torten { display: flex; flex-wrap: wrap; gap: 22px; margin: 16px 0 8px; }
 .torte { margin: 0; text-align: center; width: 132px; }

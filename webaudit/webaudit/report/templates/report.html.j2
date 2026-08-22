@@ -90,12 +90,21 @@
   </div>
 </div>
 
-<div class="chips">
+{# Die Chips sind Filter. Als Knopf und nicht als Link: Ein Link, der die
+   Seite nicht wechselt, ist fuer Tastatur und Vorleseprogramm irrefuehrend.
+   aria-pressed traegt den Zustand, damit er nicht nur an der Farbe haengt. #}
+<div class="chips" id="sev-filter" data-filter="aus">
   {% for key, label, farbe in severity_legend %}
-  <span class="chip"><span class="dot dot-{{ key }}"></span>
-    <b>{{ summary.counts[key] }}</b> {{ label }}</span>
+  <button type="button" class="chip chip-knopf" data-sev-filter="{{ key }}"
+          aria-pressed="false"
+          {% if not summary.counts[key] %}disabled{% endif %}>
+    <span class="dot dot-{{ key }}"></span>
+    <b>{{ summary.counts[key] }}</b> {{ label }}</button>
   {% endfor %}
+  <button type="button" class="chip chip-zuruecksetzen" id="sev-alle" hidden>
+    Filter aufheben</button>
 </div>
+<p class="sub" id="sev-hinweis" hidden></p>
 
 {% if result.errors %}
 <div class="callout note"><b>Hinweise zum Scan:</b>
@@ -119,7 +128,12 @@ war, entscheidet ein Mensch.
 <span class="sev sev-{{ sev.key }}"><span class="glyph">{{ severity_glyph[sev.key] }}</span>{{ sev.label_de }}</span>
 {% endmacro %}
 
-{% macro findings_block(items) %}
+{# titel gehoert ins Makro und nicht davor: Beim Filtern nach Schwere wird
+   die ganze Gruppe ausgeblendet, wenn nichts uebrig bleibt. Stuende die
+   Ueberschrift daneben, bliebe sie ohne Inhalt stehen. #}
+{% macro findings_block(items, titel="") %}
+  <div class="befundgruppe" data-befundgruppe>
+  {% if titel %}<h3>{{ titel }}</h3>{% endif %}
   {% if items %}
     {% for f in items %}
     <details class="finding" data-sev="{{ f.severity.key }}" {% if f.severity.key in ("blocker","critical","high") %}open{% endif %}>
@@ -164,6 +178,7 @@ war, entscheidet ein Mensch.
   {% else %}
     <p class="sub">Keine Befunde in diesem Bereich.</p>
   {% endif %}
+  </div>
 {% endmacro %}
 
 {% if gate %}
@@ -252,11 +267,9 @@ war, entscheidet ein Mensch.
 Cookies, Formularen und öffentlich erreichbaren Pfaden. Es wurden keine Angriffe
 ausgeführt und keine Zugangsdaten geraten.</p>
 {{ findings_block(by_category.security) }}
-<h3>Authentifizierung, Session und Zugriff</h3>
-{{ findings_block(by_category.auth) }}
+{{ findings_block(by_category.auth, "Authentifizierung, Session und Zugriff") }}
 {% if by_category.backend %}
-<h3>Backend (authentifizierter Scan)</h3>
-{{ findings_block(by_category.backend) }}
+{{ findings_block(by_category.backend, "Backend (authentifizierter Scan)") }}
 {% endif %}
 </section>
 
@@ -454,15 +467,11 @@ deshalb die Bezifferung oben statt einer allgemeinen Empfehlung.
 
 <section id="sichtbarkeit">
 <h2>3 · SEO und GEO</h2>
-<h3>3a · Klassische Suchmaschinenoptimierung</h3>
-{{ findings_block(by_category.seo) }}
-<h3>3b · GEO – Sichtbarkeit in KI-Systemen</h3>
-{{ findings_block(by_category.geo_ai) }}
-<h3>3c · GEO – geografische und mehrsprachige Ausrichtung</h3>
-{{ findings_block(by_category.geo_local) }}
+{{ findings_block(by_category.seo, "3a · Klassische Suchmaschinenoptimierung") }}
+{{ findings_block(by_category.geo_ai, "3b · GEO – Sichtbarkeit in KI-Systemen") }}
+{{ findings_block(by_category.geo_local, "3c · GEO – geografische und mehrsprachige Ausrichtung") }}
 {% if by_category.performance %}
-<h3>Performance und Core Web Vitals</h3>
-{{ findings_block(by_category.performance) }}
+{{ findings_block(by_category.performance, "Performance und Core Web Vitals") }}
 {% endif %}
 </section>
 
@@ -474,28 +483,21 @@ dabei geladen wird, geschieht zwangsläufig vor einer Einwilligung. JavaScript
 wird dabei nicht ausgeführt – was ein Consent-Tool später nachlädt, gehört in die
 Browser-Gegenprüfung.</p>
 {{ findings_block(by_category.consent) }}
-<h3>4b · Datenschutz (DSGVO)</h3>
-{{ findings_block(by_category.privacy) }}
-<h3>4c · Pflichtangaben und Informationspflichten</h3>
-{{ findings_block(by_category.legal) }}
-<h3>4d · Barrierefreiheit / BFSG</h3>
-{{ findings_block(by_category.accessibility) }}
+{{ findings_block(by_category.privacy, "4b · Datenschutz (DSGVO)") }}
+{{ findings_block(by_category.legal, "4c · Pflichtangaben und Informationspflichten") }}
+{{ findings_block(by_category.accessibility, "4d · Barrierefreiheit / BFSG") }}
 {% if by_category.dsa %}
-<h3>4e · Digital Services Act</h3>
-{{ findings_block(by_category.dsa) }}
+{{ findings_block(by_category.dsa, "4e · Digital Services Act") }}
 {% endif %}
 {% if by_category.nis2 %}
-<h3>4f · NIS2 / BSIG</h3>
-{{ findings_block(by_category.nis2) }}
+{{ findings_block(by_category.nis2, "4f · NIS2 / BSIG") }}
 {% endif %}
 </section>
 
 <section id="ki">
 <h2>5 · KI: AI Act und KI-Sicherheit</h2>
-<h3>5a · KI-Governance und AI Act</h3>
-{{ findings_block(by_category.ai_governance) }}
-<h3>5b · KI-Sicherheit</h3>
-{{ findings_block(by_category.ai_security) }}
+{{ findings_block(by_category.ai_governance, "5a · KI-Governance und AI Act") }}
+{{ findings_block(by_category.ai_security, "5b · KI-Sicherheit") }}
 </section>
 
 <section id="nachweise">
@@ -759,6 +761,62 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
   });
   beschriften();
 
+  // --- Filter nach Schwere -------------------------------------------------
+  // Rein im Browser: Der Bericht ist eine einzelne Datei, die auch offline
+  // und aus dem Mailanhang heraus funktionieren muss. Ein Filter, der den
+  // Server fragt, waere dort tot.
+  var leiste = document.getElementById('sev-filter');
+  if (leiste) {
+    var knoepfe = leiste.querySelectorAll('[data-sev-filter]');
+    var zuruecksetzen = document.getElementById('sev-alle');
+    var hinweis = document.getElementById('sev-hinweis');
+    var aktiv = {};
+
+    function anzahlAktiv() { return Object.keys(aktiv).length; }
+
+    function anwenden() {
+      var an = anzahlAktiv();
+      var sichtbar = 0;
+      var befunde = document.querySelectorAll('details.finding[data-sev]');
+      for (var i = 0; i < befunde.length; i++) {
+        var f = befunde[i];
+        var zeigen = !an || aktiv[f.getAttribute('data-sev')];
+        f.hidden = !zeigen;
+        if (zeigen) { sichtbar++; }
+      }
+      // Eine Kategorieueberschrift ohne sichtbaren Befund darunter waere
+      // eine leere Behauptung. Bloecke ohne Treffer verschwinden mit.
+      var gruppen = document.querySelectorAll('[data-befundgruppe]');
+      for (var g = 0; g < gruppen.length; g++) {
+        var offen = gruppen[g].querySelectorAll(
+          'details.finding[data-sev]:not([hidden])').length;
+        gruppen[g].hidden = an > 0 && offen === 0;
+      }
+      zuruecksetzen.hidden = !an;
+      hinweis.hidden = !an;
+      if (an) {
+        hinweis.textContent = sichtbar === 1
+          ? '1 Befund entspricht dem Filter.'
+          : sichtbar + ' Befunde entsprechen dem Filter.';
+      }
+    }
+
+    for (var k = 0; k < knoepfe.length; k++) {
+      knoepfe[k].addEventListener('click', function () {
+        var key = this.getAttribute('data-sev-filter');
+        if (aktiv[key]) { delete aktiv[key]; } else { aktiv[key] = true; }
+        this.setAttribute('aria-pressed', aktiv[key] ? 'true' : 'false');
+        anwenden();
+      });
+    }
+    zuruecksetzen.addEventListener('click', function () {
+      aktiv = {};
+      for (var j = 0; j < knoepfe.length; j++) {
+        knoepfe[j].setAttribute('aria-pressed', 'false');
+      }
+      anwenden();
+    });
+  }
 })();
 </script>
 </body>

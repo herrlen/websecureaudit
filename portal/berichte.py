@@ -60,6 +60,17 @@ def befunde(domain: str, lauf_id: str) -> dict:
     ergebnis, rates = _laden(domain, lauf_id)
     summary = scoring.summarize(ergebnis)
 
+    def darstellen(f, kategorie=None):
+        return {
+            "id": f.id, "titel": f.title, "schwere": f.severity.key,
+            "schwere_label": f.severity.label_de, "zusammenfassung": f.summary,
+            "empfehlung": f.recommendation, "belege": f.evidence[:3],
+            "quellen": f.references[:4],
+            "aufwand": f"{f.effort_hours[0]}–{f.effort_hours[1]} h",
+            "manuell": f.manual_check,
+            "bereich": (kategorie or f.category).label_de,
+        }
+
     kategorien = []
     for kategorie in Category:
         treffer = [f for f in ergebnis.findings
@@ -71,14 +82,26 @@ def befunde(domain: str, lauf_id: str) -> dict:
             "key": kategorie.key,
             "label": kategorie.label_de,
             "anzahl": len(treffer),
-            "befunde": [{
-                "id": f.id, "titel": f.title, "schwere": f.severity.key,
-                "schwere_label": f.severity.label_de, "zusammenfassung": f.summary,
-                "empfehlung": f.recommendation, "belege": f.evidence[:3],
-                "quellen": f.references[:4],
-                "aufwand": f"{f.effort_hours[0]}–{f.effort_hours[1]} h",
-                "manuell": f.manual_check,
-            } for f in treffer],
+            "befunde": [darstellen(f, kategorie) for f in treffer],
+        })
+
+    # Quer ueber alle Bereiche, nach Schwere sortiert. Das ist die Sicht, die
+    # entsteht, wenn jemand auf einen Schweregrad klickt: Wer wissen will, was
+    # zuerst dran ist, denkt in Dringlichkeit und nicht in Bereichen.
+    SCHWEREN = [Severity.BLOCKER, Severity.CRITICAL, Severity.HIGH,
+                Severity.MEDIUM, Severity.LOW, Severity.CONDITIONAL,
+                Severity.INFO]
+    nach_schwere = []
+    for schwere in SCHWEREN:
+        treffer = [f for f in ergebnis.findings if f.severity is schwere]
+        if not treffer:
+            continue
+        treffer.sort(key=lambda f: (f.category.key, f.id))
+        nach_schwere.append({
+            "key": schwere.key,
+            "label": schwere.label_de,
+            "anzahl": len(treffer),
+            "befunde": [darstellen(f) for f in treffer],
         })
     # Die PageSpeed-Zahlen kommen fertig aufbereitet aus dem Werkzeug –
     # dieselbe Funktion, die den HTML-Report zeichnet. Zwei Implementierungen
@@ -87,7 +110,7 @@ def befunde(domain: str, lauf_id: str) -> dict:
     psi = psi_aufbereiten(ergebnis.meta.get("psi"))
 
     return {"ergebnis": ergebnis, "summary": summary, "kategorien": kategorien,
-            "psi": psi,
+            "nach_schwere": nach_schwere, "psi": psi,
             "urteil": (ergebnis.gate.verdict if ergebnis.gate else None),
             "urteil_label": (ergebnis.gate.label if ergebnis.gate else None),
             "gruende": (ergebnis.gate.reasons if ergebnis.gate else [])}

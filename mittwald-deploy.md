@@ -263,6 +263,17 @@ Beide eintragen. Ausgehenden Weg nachsehen:
 python -c 'import socket; print(socket.getaddrinfo("www.googleapis.com", 443)[0][0].name)'
 ```
 
+**Die Portal-Tests laufen auf dem App-Container**, nicht lokal: Sie brauchen
+Python ≥ 3.10, weil die Modelle `str | None` schreiben. Der Container hat
+3.13.1, ein Mac mit Systempython oft nur 3.9.
+
+```bash
+rsync -a --exclude __pycache__ -e "$SSH_P" tests/ "$ZIEL/tests/"
+ssh -l len.messerschmidt@gmail.com@a-rwmq68 -i ~/.ssh/mittwald_vouchmi \
+  ssh.schmalge.project.host \
+  'cd /home/p-apz27n/html/websecureaudit-jgns3 && python -m pytest tests -q'
+```
+
 Neustart des Portals – gunicorn beenden, der Supervisor startet neu:
 
 ```bash

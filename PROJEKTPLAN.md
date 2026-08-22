@@ -205,7 +205,10 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 - [x] Zweispaltige Explorer-Ansicht: links der Baum, rechts der Inhalt.
       Die Auswahl steht in der Adresse, nicht in JavaScript – jeder Zustand
       ist verlinkbar und der Zurück-Knopf tut, was er soll
-- [ ] Filter nach Schwere zusätzlich zur Kategorie
+- [x] Filter nach Schwere zusätzlich zur Kategorie – im Portal als eigene
+      Sicht quer über die Bereiche (`?schwere=`), im Bericht selbst als
+      klickbare Chips. Der Bericht filtert im Browser, weil er auch offline
+      und aus dem Mailanhang heraus funktionieren muss
 - [ ] Einzelnen Befund als „akzeptiertes Restrisiko" markieren – braucht eine
       eigene Tabelle und wirkt auf die Bewertung, deshalb als Nächstes
 
