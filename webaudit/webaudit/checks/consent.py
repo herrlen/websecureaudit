@@ -140,6 +140,14 @@ def _active_third_party(html: str) -> dict[str, list[str]]:
     return active
 
 
+# Matomo laesst sich cookiefrei betreiben. Der Aufruf steht dann im
+# Zaehler-Schnipsel, meist als _paq.push(['disableCookies']). Wir erkennen
+# ihn tolerant gegenueber Leerzeichen und Anfuehrungszeichen, weil das
+# Schnipsel oft minifiziert ausgeliefert wird.
+MATOMO_OHNE_COOKIES = re.compile(
+    r"""_paq\s*\.\s*push\s*\(\s*\[\s*['"]disableCookies['"]""", re.I)
+
+
 def run(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     page = _fresh_fetch(ctx)
@@ -225,9 +233,39 @@ def run(ctx: Context) -> list[Finding]:
                        "und gleiche es mit der Datenschutzerklärung ab."))
 
     # ------------------------------------------------------------------
+    # Zaehler im Quelltext. Nicht jeder davon ist einwilligungspflichtig:
+    # § 25 TDDDG setzt voraus, dass etwas auf dem Endgeraet gespeichert oder
+    # ausgelesen wird. Ein Zaehler, der ohne Cookie arbeitet, tut das nicht.
+    fremde_zaehler = re.search(r"gtag\(|fbq\(|dataLayer", ctx.html_all)
+    matomo = "_paq.push" in ctx.html_all
+    matomo_cookielos = bool(matomo and MATOMO_OHNE_COOKIES.search(ctx.html_all))
+
+    # Ausgenommen nur, wenn Matomo der einzige Zaehler ist, er nachweislich
+    # cookiefrei laeuft **und** tatsaechlich kein Trackingcookie gesetzt
+    # wurde. Die Absichtserklaerung im Quelltext allein reicht nicht – erst
+    # zusammen mit dem beobachteten Verhalten trägt sie.
+    matomo_ausgenommen = (matomo_cookielos and not fremde_zaehler
+                          and not tracking_cookies and not active_services)
+    if matomo_ausgenommen:
+        out.append(Finding(
+            id="consent.matomo_cookielos", category=C, severity=Severity.OK,
+            title="Reichweitenmessung ohne Einwilligungspflicht",
+            summary="Es wurde Matomo im cookiefreien Betrieb erkannt "
+                    "(`disableCookies`), und beim ersten Aufruf wurde kein "
+                    "Trackingcookie gesetzt. Damit wird nichts auf dem "
+                    "Endgerät gespeichert oder ausgelesen – § 25 TDDDG greift "
+                    "nicht, und es ist kein Einwilligungsbanner erforderlich. "
+                    "Grundlage der Verarbeitung bleibt Art. 6 Abs. 1 lit. f "
+                    "DSGVO, die Messung gehört in die Datenschutzerklärung.",
+            evidence=["disableCookies im Zähler gesetzt",
+                      "keine Trackingcookies beim ersten Aufruf"],
+            effort_hours=(0, 0), tags=["pm"], status="observed",
+            references=["https://matomo.org/faq/general/"
+                        "configure-matomo-to-not-use-cookies/"]))
+
     needs_consent = bool(active_services or blocked or tracking_cookies
-                         or re.search(r"gtag\(|fbq\(|_paq\.push|dataLayer",
-                                      ctx.html_all))
+                         or fremde_zaehler
+                         or (matomo and not matomo_ausgenommen))
     if needs_consent and not cmps:
         out.append(Finding(
             id="consent.missing_cmp", category=C, severity=Severity.HIGH,

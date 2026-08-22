@@ -25,6 +25,7 @@ Auftrag, der sie durchsetzt, oder einen Knopf, den der Nutzer selbst drückt.
 | Konto | Bis zur Löschung durch den Nutzer | Knopf auf der Kontoseite | `konto_loeschen()` in [portal/anmeldung.py](portal/anmeldung.py) |
 | Hinterlegter Backend-Zugang | Sofort bei Entfernen von Zugang, Domain oder Konto | Knopf, Kaskade | `entfernen()` in [zugaenge.py](zugaenge.py) |
 | Domain samt Berichten | Sofort bei Entfernen durch den Nutzer | Knopf | `/domains/<id>/entfernen` |
+| Messdaten der Reichweitenmessung | 12 Monate | Matomo-Einstellung `delete_logs_older_than`, täglicher Matomo-Cronjob | [matomo.py](matomo.py), Instanz unter analytics.klatxt.de |
 
 **Keine Frist** haben E-Mails im Postausgang. Sie unterliegen der
 Postfachverwaltung, nicht der Anwendung. Das ist eine bewusste Lücke und in der

@@ -23,10 +23,11 @@ für die Planung, kein Festpreis.
 | Portal auf app.websecureaudit.de mit Registrierung und Passwort-Anmeldung | steht, noch nicht ausgerollt |
 | Rechtstexte: Datenschutz, Nutzungsbedingungen, Auftragsverarbeitung | live |
 | Lighthouse und Core Web Vitals über PageSpeed Insights | live |
+| Cookiefreie Reichweitenmessung mit Matomo über die eigene Domain | live |
 | Ladezeit-Auswertung mit Torten in Bericht, PDF, Mail und Portal | live |
 
-Selbstmessung zuletzt (2026-08-21, mit aktivem PageSpeed-Schlüssel):
-**90/100, Note B** – offen sind die Nachweisdokumente und die Scope-Angaben,
+Selbstmessung zuletzt (2026-08-22, mit PageSpeed-Schlüssel und Matomo):
+**91/100, Note A** – offen sind die Nachweisdokumente und die Scope-Angaben,
 beides keine Codearbeit. Felddaten aus echtem Nutzerverkehr liefert Google für
 die eigene Domain nicht: zu wenig Verkehr für den Chrome UX Report.
 

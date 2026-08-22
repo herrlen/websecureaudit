@@ -85,6 +85,20 @@ Verantwortlicher.**
 | Löschfrist | Sofort bei Entfernen des Zugangs, der Domain oder des Kontos |
 | Besondere TOM | Fernet-Verschlüsselung (AES-128/CBC mit HMAC-SHA256), Schlüssel in der Serverumgebung getrennt von der Datenbank, kein Rücklesen über die Oberfläche, nicht im Datenexport, nur für nachgewiesene Domains |
 
+## V7 – Reichweitenmessung (Matomo)
+
+| | |
+|---|---|
+| Zweck | Nachvollziehen, welche Seiten aufgerufen werden, um die Website bedarfsgerecht zu gestalten |
+| Betroffene | Besucher von websecureaudit.de |
+| Datenkategorien | Gekürzte IP-Adresse (IPv4 zwei Blöcke, IPv6 48 Bit), aufgerufene Seite, Verweisquelle, Zeitpunkt, Browsertyp, Betriebssystem, Bildschirmgröße |
+| Rechtsgrundlage | Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse). **Keine Einwilligung nötig**, weil im cookiefreien Betrieb nichts auf dem Endgerät gespeichert oder ausgelesen wird – § 25 TDDDG greift nicht |
+| Empfänger | Keine. Matomo wird selbst betrieben, auf eigener Infrastruktur bei Mittwald (Auftragsverarbeiter). Der Browser des Besuchers spricht ausschließlich mit websecureaudit.de; die Weitergabe an die Auswertung erfolgt serverseitig |
+| Drittland | Keines |
+| Löschfrist | **12 Monate** für die Rohdaten, danach automatische Löschung durch Matomo |
+| Besonderheit | Die IP-Kürzung erfolgt in `matomo.py` auf unserem Webserver, **bevor** die Daten die Auswertung erreichen – nicht erst durch Matomos eigene Anonymisierung. Damit hängt die Zusage nicht an einer Einstellung in der Oberfläche |
+| Widerspruch | Do-Not-Track im Browser wird beachtet; formlose E-Mail genügt ebenfalls |
+
 ## V6 – Kontakt- und Audit-Anfragen
 
 | | |

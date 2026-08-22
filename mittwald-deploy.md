@@ -289,6 +289,48 @@ Wird eine frisch angelegte App nicht gestartet, weil beim Anlegen noch keine
 `start.sh` vorhanden war, hilft ein Setzen des Entrypoints über die API – das
 löst eine Rekonfiguration und damit den Start aus.
 
+## 7b) Reichweitenmessung: Matomo über die eigene Domain
+
+Matomo läuft **nicht** in diesem Projekt, sondern unter
+`analytics.klatxt.de` im Projekt `ursalz` (`p-mdg6ae`). Ein Virtualhost
+`analytics.websecureaudit.de` auf dieselbe App ist nicht möglich –
+Virtualhosts sind bei mittwald projektgebunden.
+
+Deshalb der Umweg über [matomo.py](matomo.py): Der Browser spricht nur mit
+`/stat` und `/stat.js` auf websecureaudit.de, die Weitergabe passiert
+serverseitig. Vorteil neben der Datenschutzfrage: Inhaltsblocker greifen
+kaum, weil keine bekannte Zählerdomain im Spiel ist.
+
+| | |
+|---|---|
+| Matomo | 5.12.0, `/home/p-mdg6ae/html/matomo`, Projekt `p-mdg6ae` |
+| Site | `idsite 3`, websecureaudit.de. `idsite 2` ist klatxt.de |
+| Zugang des Proxys | Matomo-Benutzer `wsa-proxy`, **kein** Superuser, Schreibrecht nur auf idsite 3 |
+| Eigene IP ausgeschlossen | `45.144.184.45` steht in den excluded_ips der Site – eigene Scans zählen nicht mit |
+| Aufbewahrung | 12 Monate, Cronjob `cron-wsa-bereinigen.sh` im Projekt `p-mdg6ae`, monatlich am 3. um 4:40 Uhr |
+
+**Die Löschung läuft ausdrücklich nur über `--idsite=3`.** Matomos eingebaute
+Löschung unter `[Deletelogs]` gilt global und würde auch klatxt.de treffen.
+Die Zusage aus unserer Datenschutzerklärung soll die anderen Sites dieser
+Installation nichts angehen.
+
+**Die IP wird in `matomo.py` gekürzt, bevor sie den Webserver verlässt** –
+nicht erst durch Matomos eigene Anonymisierung. Dadurch hängt die Zusage aus
+Abschnitt 8 der Datenschutzerklärung am Code und nicht an einer Einstellung,
+die jemand in der Oberfläche umstellen kann. Nachgewiesen am 2026-08-22: Eine
+Testmessung von `94.134.x.x` landete als `94.134.0.0` in der Datenbank.
+
+Nachsehen, ob Messungen ankommen:
+
+```bash
+ssh -l len.messerschmidt@gmail.com@p-mdg6ae -i ~/.ssh/mittwald_vouchmi \
+  ssh.schmalge.project.host \
+  'cd /home/p-mdg6ae/html/matomo && php console core:archive --force-idsites=3'
+```
+
+Matomo hat **keinen** Archivierungs-Cronjob; die Berichte entstehen beim
+Aufruf im Browser. Für die bisherigen Datenmengen reicht das.
+
 ## 8) Cronjobs
 
 | Was | Intervall | Skript |

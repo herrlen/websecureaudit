@@ -21,6 +21,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from typing import Callable
 
+import matomo
 import speicher
 from urllib.parse import parse_qs, urlparse
 
@@ -330,7 +331,20 @@ class WebSecureAuditApp:
                 umleitung = self._kanonisch(parsed)
                 if umleitung is not None:
                     return self._antwort(umleitung)
-                response = self.server.app.dispatch("GET", parsed.path, {})
+                # Die Query stand bisher keiner GET-Route zur Verfuegung –
+                # keine brauchte sie. Der Messpunkt schon: Der Zaehler
+                # schickt seine Werte genau so.
+                daten = {}
+                for key, values in parse_qs(parsed.query,
+                                            keep_blank_values=True).items():
+                    daten[key] = values[0]
+                # Nach dem Parsen, nicht davor: Sonst koennte ?_client_ip=
+                # die echte Adresse ueberschreiben. Dieselbe Regel wie bei POST.
+                forwarded = self.headers.get("X-Forwarded-For", "")
+                daten[CLIENT_IP_FIELD] = (forwarded.split(",")[0].strip()
+                                          or self.client_address[0])
+                daten["_ua"] = self.headers.get("User-Agent", "")
+                response = self.server.app.dispatch("GET", parsed.path, daten)
                 self._antwort(response)
 
             def do_POST(self):
@@ -346,6 +360,7 @@ class WebSecureAuditApp:
                 forwarded = self.headers.get("X-Forwarded-For", "")
                 form[CLIENT_IP_FIELD] = (forwarded.split(",")[0].strip()
                                          or self.client_address[0])
+                form["_ua"] = self.headers.get("User-Agent", "")
                 parsed = urlparse(self.path)
                 response = self.server.app.dispatch("POST", parsed.path, form)
                 self._antwort(response)
@@ -1186,6 +1201,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         </footer>
       </main>
       {theme_script}
+      {matomo.schnipsel()}
     </body>
     </html>
     """
@@ -1270,7 +1286,7 @@ aria-label="websecureaudit">
 SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
                  "/nutzungsbedingungen", "/auftragsverarbeitung", "/impressum"]
 SITEMAP_STAND = "2026-08-16"
-DATENSCHUTZ_STAND = "21. August 2026"
+DATENSCHUTZ_STAND = "22. August 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
 META_BESCHREIBUNG = ("Automatisiertes Website-Audit: Sicherheit, Datenschutz, SEO, KI-Sichtbarkeit und Pflichtangaben. Domain eingeben, Bericht als PDF per E-Mail.")
 
@@ -1340,7 +1356,8 @@ def _llms_txt() -> str:
 ## Rechtliches
 
 - [Datenschutzerklärung]({SITE_URL}/datenschutz): Welche Daten Prüfung und
-  Portal verarbeiten, Speicherdauern, Schutz hinterlegter Zugangsdaten, Rechte.
+  Portal verarbeiten, Speicherdauern, Schutz hinterlegter Zugangsdaten,
+  cookiefreie Reichweitenmessung mit selbst betriebenem Matomo, Rechte.
 - [Nutzungsbedingungen]({SITE_URL}/nutzungsbedingungen): Wer prüfen lassen darf,
   was der Bericht leistet und was nicht, Haftung.
 - [Auftragsverarbeitung]({SITE_URL}/auftragsverarbeitung): Vertrag nach Art. 28
@@ -1545,6 +1562,7 @@ def _doc_page(title: str, body: str, aktiv: str = "",
         </footer>
       </main>
       {THEME_SCRIPT}
+      {matomo.schnipsel()}
     </body>
     </html>
     """
@@ -1786,24 +1804,77 @@ def _datenschutz_html() -> str:
               aktiv sind.</li>
         </ul>
 
-        <h2>8. Cookies</h2>
+        <h2>8. Reichweitenmessung mit Matomo</h2>
+        <p>Wir messen, welche Seiten aufgerufen werden – <strong>ohne Cookies,
+           ohne Einwilligungsbanner und ohne dass Ihre Adresse vollständig
+           irgendwo ankommt</strong>. Dafür setzen wir Matomo ein, eine
+           quelloffene Software, die wir selbst betreiben. Es ist kein Google
+           Analytics und kein Dienst eines fremden Unternehmens.</p>
+        <table>
+          <tr><th>Keine Cookies</th>
+              <td>Matomo läuft hier im cookiefreien Betrieb
+                  (<code>disableCookies</code>). Auf Ihrem Gerät wird nichts
+                  gespeichert und nichts ausgelesen. Deshalb greift § 25 TDDDG
+                  nicht, und deshalb gibt es kein Einwilligungsbanner.</td></tr>
+          <tr><th>Adresse gekürzt, bevor sie uns verlässt</th>
+              <td>Ihre IP-Adresse wird auf unserem Webserver gekürzt – bei IPv4
+                  auf die ersten zwei Blöcke (<code>203.0.113.42</code> wird zu
+                  <code>203.0.0.0</code>), bei IPv6 auf die ersten 48 Bit. Erst
+                  diese gekürzte Fassung erreicht die Auswertung. Die
+                  vollständige Adresse wird nirgends gespeichert. Das ist keine
+                  Einstellung, die sich versehentlich ändern lässt, sondern in
+                  der Software so festgelegt.</td></tr>
+          <tr><th>Auf unserer eigenen Domain</th>
+              <td>Der Zähler wird von <code>websecureaudit.de</code> selbst
+                  ausgeliefert und die Messwerte gehen an
+                  <code>websecureaudit.de</code>. Ihr Browser baut keine
+                  Verbindung zu einer fremden Domain auf. Der Server, der die
+                  Auswertung führt, ist unser eigener und steht ebenfalls in
+                  Deutschland.</td></tr>
+          <tr><th>Do Not Track wird beachtet</th>
+              <td>Haben Sie in Ihrem Browser „Do Not Track“ aktiviert, wird
+                  nicht gemessen. Sie müssen dafür nichts weiter tun.</td></tr>
+          <tr><th>Was erhoben wird</th>
+              <td>Aufgerufene Seite, Verweisquelle, Zeitpunkt, gekürzte
+                  IP-Adresse, Browsertyp, Betriebssystem und Bildschirmgröße.
+                  Keine Namen, keine Adressen, keine Formulareingaben.</td></tr>
+          <tr><th>Grundlage und Dauer</th>
+              <td>Berechtigtes Interesse an einer bedarfsgerechten Gestaltung
+                  der Website (Art. 6 Abs. 1 lit. f DSGVO). Die Messdaten werden
+                  nach 12 Monaten gelöscht.</td></tr>
+          <tr><th>Widerspruch</th>
+              <td>Aktivieren Sie „Do Not Track“, oder schreiben Sie uns eine
+                  formlose E-Mail an
+                  <a href="mailto:{a["mail"]}">{a["mail"]}</a>
+                  (Art. 21 DSGVO).</td></tr>
+        </table>
+        <p><strong>Warum wir das offenlegen, obwohl es unauffällig wäre:</strong>
+           Wir prüfen fremde Websites unter anderem darauf, ob sie ihre
+           Messwerkzeuge korrekt angeben. Was wir dort verlangen, gilt hier
+           zuerst.</p>
+
+        <h2>8a. Cookies</h2>
         <p><strong>websecureaudit.de setzt keine Cookies</strong> und speichert
-           nichts auf Ihrem Gerät. Es sind keine Analyse-, Werbe- oder
-           Reichweitenmesswerkzeuge eingebunden, und es werden keine Inhalte von
-           fremden Servern nachgeladen – keine externen Schriftarten, keine
-           CDN-Skripte, keine eingebetteten Karten oder Videos.</p>
+           nichts auf Ihrem Gerät – auch die Reichweitenmessung nicht, siehe
+           oben. Es sind keine Werbewerkzeuge eingebunden, und es werden keine
+           Inhalte von fremden Servern nachgeladen: keine externen
+           Schriftarten, keine CDN-Skripte, keine eingebetteten Karten oder
+           Videos.</p>
         <p><strong>app.websecureaudit.de setzt genau ein Cookie</strong>, sobald
            Sie sich anmelden: <code>wsa_sitzung</code>. Es enthält Ihr
            Sitzungstoken, gilt 30 Tage, ist für Skripte im Browser nicht lesbar
            (HttpOnly), wird nur über HTTPS übertragen (Secure) und nicht an
            fremde Seiten mitgeschickt (SameSite=Lax). Beim Abmelden wird es
            gelöscht.</p>
-        <p>Ein Einwilligungsbanner gibt es deshalb auf beiden Seiten nicht. Nach
-           § 25 Abs. 2 Nr. 2 TDDDG ist eine Einwilligung nicht erforderlich, wenn
-           die Speicherung unbedingt erforderlich ist, damit ein vom Nutzer
-           ausdrücklich gewünschter Dienst bereitgestellt werden kann. Genau das
-           trifft auf ein Anmeldecookie zu – ohne es gibt es keine Anmeldung.
-           Etwas anderes speichern wir nicht auf Ihrem Gerät.</p>
+        <p>Ein Einwilligungsbanner gibt es deshalb auf beiden Seiten nicht,
+           und zwar aus zwei getrennten Gründen. Die Reichweitenmessung
+           speichert nichts auf Ihrem Gerät und liest nichts davon aus –
+           § 25 TDDDG setzt aber genau das voraus und greift hier deshalb
+           nicht. Und das Anmeldecookie im Portal ist nach § 25 Abs. 2 Nr. 2
+           TDDDG einwilligungsfrei, weil es unbedingt erforderlich ist, damit
+           der ausdrücklich gewünschte Dienst bereitgestellt werden kann –
+           ohne es gibt es keine Anmeldung. Etwas anderes speichern wir nicht
+           auf Ihrem Gerät.</p>
         <p>Der PayPal-Spendenknopf ist ein gewöhnlicher Link. Erst wenn Sie ihn
            anklicken, gelangen Sie zu PayPal; dort gelten die Datenschutzhinweise
            von PayPal.</p>
@@ -1816,6 +1887,7 @@ def _datenschutz_html() -> str:
           <li>Nachweis, dass eine Domain Ihnen zuzurechnen ist</li>
           <li>Bearbeitung von Anfragen über das Formular für das System-Audit</li>
           <li>Begrenzung von Missbrauch und sicherer Betrieb</li>
+          <li>Cookiefreie Reichweitenmessung zur Gestaltung der Website</li>
         </ul>
         <p>Eine darüber hinausgehende Verarbeitung findet nicht statt. Es erfolgt
            keine automatisierte Entscheidungsfindung und kein Profiling. Wir
@@ -2739,6 +2811,29 @@ def create_app() -> WebSecureAuditApp:
             except ValueError as exc:
                 return Response(_landing_page_html(form_error=str(exc)), 200)
         return Response(_landing_page_html(), 200)
+
+    @app.route("/stat.js", methods=("GET",))
+    def stat_js(form: dict[str, str]) -> Response:
+        """Der Zähler, von dieser Domain ausgeliefert statt von Matomo."""
+        inhalt = matomo.js()
+        if inhalt is None:
+            return Response("", 404)
+        antwort = Response("", 200,
+                           {"Cache-Control": "public, max-age=86400"},
+                           content_type="application/javascript; charset=utf-8")
+        antwort.data = inhalt
+        return antwort
+
+    @app.route("/stat", methods=("GET", "POST"))
+    def stat(form: dict[str, str]) -> Response:
+        """Nimmt einen Messaufruf entgegen und reicht ihn weiter.
+
+        Antwortet immer 204, auch wenn die Weitergabe scheitert: Was der
+        Browser mit einer Fehlermeldung anfangen sollte, ist nicht
+        ersichtlich – und eine gescheiterte Messung ist folgenlos.
+        """
+        matomo.zaehlen(form, form.get(CLIENT_IP_FIELD, ""))
+        return Response("", 204, {"Cache-Control": "no-store"})
 
     @app.route("/favicon.svg", methods=("GET",))
     def favicon(form: dict[str, str]) -> Response:
