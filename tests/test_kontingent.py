@@ -146,6 +146,34 @@ def test_die_ausnahme_ist_unabhaengig_von_gross_und_kleinschreibung(frisch):
     assert auftraege.ohne_grenze("") is False
 
 
+def test_eigene_domain_ist_auf_beiden_wegen_frei(frisch, monkeypatch):
+    """Die Ausnahme muss an der Domain haengen, nicht an der Adresse.
+
+    Ueber das Formular kommt die Anfrage von info@eigene.de, aus dem Portal
+    unter der Konto-Adresse – die kann eine ganz andere sein. Eine Ausnahme
+    an der Adresse deckt deshalb immer nur einen der beiden Wege ab. Genau
+    daran ist es am 2026-08-22 aufgefallen: Das Portalkonto lief auf eine
+    Gmail-Adresse, und die Pruefung der eigenen Seite wurde abgewiesen.
+    """
+    monkeypatch.setenv("UNBEGRENZTE_DOMAINS", "eigene.de")
+    for empfaenger in ("info@eigene.de", "ganz@andere-adresse.example"):
+        for _ in range(3):
+            auftrag = auftraege.einreihen("eigene.de", empfaenger)
+            assert auftrag is not None, empfaenger
+            _erledigt(auftrag, "eigene.de")
+    assert auftraege.guthaben_stand("eigene.de") == 0, "kein Guthaben angetastet"
+
+
+def test_die_domain_ausnahme_gilt_nur_der_genannten_domain(frisch, monkeypatch):
+    monkeypatch.setenv("UNBEGRENZTE_DOMAINS", "eigene.de")
+    assert auftraege.domain_ohne_grenze("eigene.de") is True
+    assert auftraege.domain_ohne_grenze("WWW.Eigene.DE") is True
+    assert auftraege.domain_ohne_grenze("eigene.de.") is True
+    assert auftraege.domain_ohne_grenze("nicht-eigene.de") is False
+    assert auftraege.domain_ohne_grenze("eigene.de.beispiel.com") is False
+    assert auftraege.domain_ohne_grenze("") is False
+
+
 def test_die_ausnahme_kennt_nur_die_haeufigkeit(frisch):
     """`ohne_grenze` entscheidet über das Kontingent und über nichts sonst.
 

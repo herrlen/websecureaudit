@@ -192,11 +192,12 @@ gestartet, die Verkaufsseite soll davon nichts merken.
       über das Formular je Domain. Am 2026-08-22 von drei auf eine gesenkt;
       wer mehr braucht, kauft fünf weitere für 4,90 €. Das Guthaben hängt
       ebenfalls an der Domain, verfällt nicht und lässt sich beliebig oft
-      nachkaufen. `UNBEGRENZTE_MAILS` nimmt `info@websecureaudit.de` von der
-      Tagesgrenze aus, damit sich die eigene Seite beliebig oft prüfen lässt.
-      **Nur** von der Häufigkeit: „E-Mail muss zur geprüften Domain gehören“
-      gilt weiter, sonst könnte die Adresse Berichte über fremde Seiten
-      anfordern
+      nachkaufen. Ausgenommen von der Tagesgrenze ist die eigene Seite über
+      `UNBEGRENZTE_DOMAINS=websecureaudit.de`. **An der Domain und nicht an
+      einer Adresse:** Über das Formular kommt die Anfrage von `info@…`, aus
+      dem Portal unter der Konto-Adresse – eine Ausnahme an der Adresse deckt
+      immer nur einen der beiden Wege ab. `UNBEGRENZTE_MAILS` gibt es
+      weiterhin, greift aber nur für den Formularweg
 
 ### AP 7 – Explorer und Verlauf · 20–40 h
 

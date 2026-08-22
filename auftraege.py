@@ -63,6 +63,23 @@ def _unbegrenzte_adressen() -> set[str]:
 
 def ohne_grenze(empfaenger: str) -> bool:
     return (empfaenger or "").strip().lower() in _unbegrenzte_adressen()
+
+
+# Domains ohne Tagesgrenze. Die eigene Seite soll sich beliebig oft pruefen
+# lassen, und das ist eine Aussage ueber die **Domain**, nicht ueber eine
+# Adresse: Ueber das Formular kommt die Anfrage von info@..., aus dem Portal
+# unter der Konto-Adresse. Eine Ausnahme an der Adresse festzumachen deckt
+# deshalb immer nur einen der beiden Wege ab - genau daran ist es am
+# 2026-08-22 aufgefallen.
+def _unbegrenzte_domains() -> set[str]:
+    roh = os.getenv("UNBEGRENZTE_DOMAINS", "websecureaudit.de")
+    return {d.strip().lower().removeprefix("www.") for d in roh.split(",")
+            if d.strip()}
+
+
+def domain_ohne_grenze(domain: str) -> bool:
+    name = (domain or "").strip().lower().rstrip(".").removeprefix("www.")
+    return bool(name) and name in _unbegrenzte_domains()
 INTERVALLE = {"aus": None, "woechentlich": 7, "monatlich": 30}
 
 
@@ -193,7 +210,7 @@ def einreihen(domain: str, empfaenger: str, art: str = "formular",
         # Andersherum wuerde bezahltes Guthaben verbraucht, obwohl die freie
         # noch offen war - und das faellt niemandem auf, ausser dem Kunden.
         bezahlt = False
-        if not ohne_grenze(empfaenger):
+        if not (ohne_grenze(empfaenger) or domain_ohne_grenze(domain)):
             if _laeufe_heute(sitzung, konto_id, domain) >= MAX_LAEUFE_PRO_TAG:
                 if not _guthaben_verbrauchen(sitzung, domain):
                     raise KontingentErschoepft(
