@@ -18,7 +18,7 @@ MAIL = "kunde@beispiel.de"
 @pytest.fixture()
 def frisch(db, monkeypatch):
     monkeypatch.setattr(auftraege, "MAX_LAEUFE_PRO_TAG", 1)
-    monkeypatch.setenv("UNBEGRENZTE_MAILS", "chef@beispiel.test")
+    monkeypatch.setenv("UNBEGRENZTE_MAILS", "info@beispiel.de")
     return db
 
 
@@ -129,17 +129,36 @@ def test_erfolgreiche_pruefung_wird_nicht_erstattet(frisch):
 
 
 # ------------------------------------------------------------------ Betreiber
-def test_betreiber_hat_keine_grenze(frisch):
-    chef = "chef@beispiel.test"
+def test_eigene_adresse_hat_keine_tagesgrenze(frisch):
+    """Die eigene Seite soll sich beliebig oft prüfen lassen."""
+    eigene = "info@beispiel.de"
     for _ in range(6):
-        auftrag = auftraege.einreihen(DOMAIN, chef)
+        auftrag = auftraege.einreihen(DOMAIN, eigene)
         assert auftrag is not None
         _erledigt(auftrag)
     assert auftraege.guthaben_stand(DOMAIN) == 0, "kein Guthaben angetastet"
 
 
 def test_die_ausnahme_ist_unabhaengig_von_gross_und_kleinschreibung(frisch):
-    assert auftraege.ohne_grenze("Chef@Beispiel.Test") is True
-    assert auftraege.ohne_grenze(" chef@beispiel.test ") is True
-    assert auftraege.ohne_grenze("jemand@beispiel.test") is False
+    assert auftraege.ohne_grenze("Info@Beispiel.DE") is True
+    assert auftraege.ohne_grenze(" info@beispiel.de ") is True
+    assert auftraege.ohne_grenze("jemand@beispiel.de") is False
     assert auftraege.ohne_grenze("") is False
+
+
+def test_die_ausnahme_kennt_nur_die_haeufigkeit(frisch):
+    """`ohne_grenze` entscheidet über das Kontingent und über nichts sonst.
+
+    Zwischenzeitlich hob die Ausnahme auch die Domainbindung auf – dann
+    hätte die Adresse Berichte über beliebige fremde Seiten anfordern
+    können. Für die eigene Seite braucht es das nicht: info@beispiel.de
+    gehört ohnehin zu beispiel.de.
+
+    Geprüft wird hier die Zuständigkeit: Die Funktion sieht nur die
+    Adresse, nie eine Domain – sie *kann* über die Zugehörigkeit gar nicht
+    entscheiden. Die Regel selbst sitzt in `app._validate_email_for_domain`
+    und wird dort ohne Ausnahme angewandt.
+    """
+    import inspect
+    unterschrift = inspect.signature(auftraege.ohne_grenze)
+    assert list(unterschrift.parameters) == ["empfaenger"], unterschrift

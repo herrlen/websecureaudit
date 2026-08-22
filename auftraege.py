@@ -45,13 +45,19 @@ MAX_VERSUCHE = 3
 MAX_LAEUFE_PRO_TAG = int(os.getenv("AUDIT_FREI_PRO_TAG", "1"))
 PRUEFUNGEN_JE_KAUF = 5
 
-# Adressen ohne jede Grenze. Der Betreiber muss die eigene Anwendung gegen
-# beliebige Ziele testen koennen, ohne sich selbst auszusperren - und er
-# kommt an dieselben Ergebnisdateien ohnehin auf dem Server heran.
+# Adressen ohne Tagesgrenze. Gedacht fuer die eigene Seite: Der Betreiber
+# muss sie beliebig oft pruefen koennen, ohne sich selbst auszusperren.
+#
+# Die Ausnahme gilt **nur** fuer die Haeufigkeit. Die Regel "die Adresse
+# muss zur gepruefen Domain gehoeren" bleibt bestehen - info@ihre-domain.de
+# kann also ihre-domain.de beliebig oft pruefen und sonst nichts. Wer die
+# Regel auch noch aushebelte, koennte Berichte ueber fremde Seiten an sich
+# schicken lassen, und dafuer gibt es hier keinen Anlass.
+#
 # Als Umgebungsvariable und nicht fest im Code: So laesst sich die Adresse
 # aendern, ohne den Quelltext anzufassen.
 def _unbegrenzte_adressen() -> set[str]:
-    roh = os.getenv("UNBEGRENZTE_MAILS", "len.messerschmidt@gmail.com")
+    roh = os.getenv("UNBEGRENZTE_MAILS", "info@websecureaudit.de")
     return {a.strip().lower() for a in roh.split(",") if a.strip()}
 
 

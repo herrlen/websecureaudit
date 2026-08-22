@@ -192,8 +192,11 @@ gestartet, die Verkaufsseite soll davon nichts merken.
       über das Formular je Domain. Am 2026-08-22 von drei auf eine gesenkt;
       wer mehr braucht, kauft fünf weitere für 4,90 €. Das Guthaben hängt
       ebenfalls an der Domain, verfällt nicht und lässt sich beliebig oft
-      nachkaufen. Adressen in `UNBEGRENZTE_MAILS` sind ausgenommen – und
-      zwar von beiden Regeln, auch von „E-Mail muss zur Domain gehören“
+      nachkaufen. `UNBEGRENZTE_MAILS` nimmt `info@websecureaudit.de` von der
+      Tagesgrenze aus, damit sich die eigene Seite beliebig oft prüfen lässt.
+      **Nur** von der Häufigkeit: „E-Mail muss zur geprüften Domain gehören“
+      gilt weiter, sonst könnte die Adresse Berichte über fremde Seiten
+      anfordern
 
 ### AP 7 – Explorer und Verlauf · 20–40 h
 

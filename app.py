@@ -2990,17 +2990,10 @@ def create_app() -> WebSecureAuditApp:
             try:
                 _csrf_pruefen(form)
                 checked_domain = _validate_domain(domain)
-                # Der Betreiber muss die eigene Anwendung gegen beliebige
-                # Ziele testen koennen. Ohne diese Ausnahme koennte er mit
-                # einer Gmail-Adresse nur gmail.com pruefen lassen - die
-                # Regel unten verlangt sonst eine Adresse der Domain.
-                import auftraege as _auftraege
-                if _auftraege.ohne_grenze(email):
-                    checked_email = (email or "").strip()
-                    _LOG.info("Pruefung ohne Grenzen fuer %s durch %s",
-                              checked_domain, checked_email)
-                else:
-                    checked_email = _validate_email_for_domain(email, checked_domain)
+                # Die Regel "Adresse muss zur Domain gehoeren" gilt ohne
+                # Ausnahme, auch fuer die Adresse ohne Tagesgrenze. Sie
+                # gehoert zur eigenen Domain und braucht die Umgehung nicht.
+                checked_email = _validate_email_for_domain(email, checked_domain)
                 if form.get("consent") != "ja":
                     raise ValueError("Bitte bestätigen Sie die "
                                      "Datenschutzbestimmungen.")
