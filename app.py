@@ -3218,15 +3218,81 @@ def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
             "innerhalb von zwei Werktagen.")
 
 
+# Der Beispiel-Report ist ein eigenstaendiges Dokument mit eigener
+# Gestaltung; er bringt nur seine eigene Abschnittsnavigation mit. Wer ihn
+# ueber die Startseite oeffnete, hatte danach kein Menue mehr - nur den
+# Markennamen oben links. Die Leiste hier kommt beim Ausliefern dazu, nicht
+# in der Datei: Der Report bleibt regenerierbar, und
+# beispielreport_erzeugen.py muss von der Verkaufsseite nichts wissen.
+#
+# Bewusst nicht klebend. Die Leiste des Reports ist es bereits; zwei
+# klebende Leisten uebereinander fressen auf dem Telefon die halbe
+# Bildschirmhoehe. Diese scrollt weg, die des Reports bleibt.
+#
+# Die Farben kommen aus den Token des Reports, damit sein Dunkelmodus die
+# Leiste mitnimmt.
+REPORT_LEISTE_CSS = """
+.wsa-leiste { border-bottom:1px solid var(--border); background:var(--surface-2); }
+.wsa-leiste-inner { max-width:1120px; margin:0 auto; padding:9px 24px;
+  display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; }
+.wsa-leiste-marke { font-weight:640; font-size:14px; color:var(--ink);
+  text-decoration:none; letter-spacing:-.02em; }
+.wsa-leiste-marke:hover { text-decoration:underline; }
+.wsa-leiste-nav { display:flex; gap:2px; flex-wrap:wrap; margin-right:auto; }
+.wsa-leiste-nav a { font-size:12.5px; text-decoration:none; color:var(--ink-2);
+  padding:6px 9px; border-radius:99px; white-space:nowrap; }
+.wsa-leiste-nav a:hover { background:var(--surface); color:var(--ink); }
+.wsa-leiste-cta { font-size:12.5px; font-weight:700; text-decoration:none;
+  color:#ffffff; background:#0369a1; border-radius:99px; padding:8px 15px;
+  white-space:nowrap; }
+.wsa-leiste-cta:hover { background:#075985; color:#ffffff; }
+.wsa-leiste a:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+@media (max-width: 640px) {
+  .wsa-leiste-inner { padding:9px 16px; }
+  .wsa-leiste-nav { width:100%; overflow-x:auto; flex-wrap:nowrap; }
+  .wsa-leiste-cta { width:100%; text-align:center; padding:11px 15px; }
+}
+@media print { .wsa-leiste { display:none; } }
+"""
+
+
+def _report_leiste() -> str:
+    return f"""<div class="wsa-leiste">
+  <div class="wsa-leiste-inner">
+    <a class="wsa-leiste-marke" href="{SITE_URL}/">websecureaudit</a>
+    <nav class="wsa-leiste-nav" aria-label="Hauptmenü">
+      <a href="{SITE_URL}/#report">Der Report</a>
+      <a href="{SITE_URL}/#pruefung">Was geprüft wird</a>
+      <a href="{SITE_URL}/#preise">Preise</a>
+      <a href="{SITE_URL}/hilfe">Hilfe</a>
+      <a href="{SITE_URL}/kontakt">Kontakt</a>
+    </nav>
+    <a class="wsa-leiste-cta" href="{SITE_URL}/#anfrage">Website kostenlos scannen</a>
+  </div>
+</div>
+"""
+
+
 def _beispiel_report_html() -> str | None:
     """Der echte, gerenderte Beispiel-Report – der Beleg für jede Zahl auf
-    der Landingpage. Fehlt die Datei, greift die alte Kurzvorschau."""
+    der Landingpage. Fehlt die Datei, greift die alte Kurzvorschau.
+
+    Beim Ausliefern kommt die Leiste der Verkaufsseite dazu; siehe
+    `REPORT_LEISTE_CSS`. Bleibt einer der beiden Anker aus, wird der Report
+    unveraendert ausgeliefert - lieber ohne Leiste als kaputt.
+    """
     path = Path(__file__).resolve().parent / "beispielreport.html"
     try:
-        return path.read_text(encoding="utf-8")
+        report = path.read_text(encoding="utf-8")
     except OSError:
         _LOG.warning("beispielreport.html nicht gefunden: %s", path)
         return None
+    if "</style>" in report and "<body>" in report:
+        report = report.replace("</style>", REPORT_LEISTE_CSS + "</style>", 1)
+        report = report.replace("<body>", "<body>\n" + _report_leiste(), 1)
+    else:
+        _LOG.warning("beispielreport.html ohne <style>/<body> – Leiste entfällt")
+    return report
 
 
 def _preview_page_html() -> str:

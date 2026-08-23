@@ -12,7 +12,12 @@
   <a class="skip" href="#inhalt">Direkt zum Inhalt</a>
   <div class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/">websecureaudit<span> · Portal</span></a>
+      {# Der Markenname fuehrt auf die Hauptseite, der Zusatz auf die
+         Portaluebersicht. Vorher fuehrte beides auf "/" - also nie zurueck
+         nach websecureaudit.de, weil das Portal eine eigene Subdomain ist
+         und "/" hier die Uebersicht meint. #}
+      <span class="brand"><a href="{{ seite_url }}">websecureaudit</a><a
+        class="brand-zusatz" href="/"> · Portal</a></span>
       <nav class="topnav" aria-label="Portalmenü">
         {# Einmal hier statt in jeder Vorlage: Ein Menuepunkt, der auf einer
            Seite fehlt, ist sonst nicht zu bemerken. #}
