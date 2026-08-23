@@ -213,8 +213,8 @@ def _csrf_pruefen(form: dict[str, str]) -> None:
     # Das vorige Fenster bleibt gültig, sonst schlägt ein Formular fehl, das
     # beim Ausfüllen die Stunde überschreitet.
     if not any(hmac.compare_digest(gesendet, _csrf_token(v)) for v in (0, 1)):
-        raise ValueError("Das Formular ist abgelaufen. Bitte laden Sie die Seite "
-                         "neu und senden Sie es erneut.")
+        raise ValueError("Das Formular ist abgelaufen. Bitte lade die Seite "
+                         "neu und sende es noch einmal ab.")
 
 
 
@@ -432,9 +432,9 @@ def _normalize_domain(value: str) -> str:
 def _validate_domain(value: str) -> str:
     domain = _normalize_domain(value)
     if not domain:
-        raise ValueError("Bitte geben Sie eine Domain ein.")
+        raise ValueError("Bitte gib eine Domain ein.")
     if re.fullmatch(r"[a-z0-9.-]+", domain) is None:
-        raise ValueError("Bitte geben Sie eine gültige Domain ein.")
+        raise ValueError("Bitte gib eine gültige Domain ein.")
     return domain
 
 
@@ -448,7 +448,7 @@ def _validate_email_for_domain(email: str, domain: str) -> str:
     """
     email = (email or "").strip()
     if email.count("@") != 1 or "." not in email.split("@")[1]:
-        raise ValueError("Bitte geben Sie eine gültige E-Mail-Adresse ein.")
+        raise ValueError("Bitte gib eine gültige E-Mail-Adresse ein.")
     mail_domain = email.split("@")[1].lower().strip(".")
     domain = domain.lower()
     # Zulässig: exakt die Domain oder eine Subdomain davon (mail.example.de
@@ -458,8 +458,8 @@ def _validate_email_for_domain(email: str, domain: str) -> str:
         return email
     raise ValueError(
         f"Die E-Mail-Adresse muss zur geprüften Domain gehören – also auf "
-        f"@{naked} enden. So stellen wir sicher, dass der Bericht nur an "
-        f"jemanden geht, der die Domain betreut.")
+        f"@{naked} enden. So geht der Bericht nur an jemanden, der die "
+        f"Domain betreut.")
 
 
 def _assert_scannable(domain: str) -> None:
@@ -652,7 +652,7 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
     """Nimmt einen Prüfauftrag an; gibt die Bestätigung für die Seite zurück."""
     if not _smtp_configured():
         raise ValueError("Der Versand ist derzeit nicht konfiguriert. "
-                         "Bitte versuchen Sie es später erneut.")
+                         "Bitte versuch es später erneut.")
     _assert_scannable(domain)
     for key in (f"ip:{client_ip}" if client_ip else "", f"mail:{recipient.lower()}"):
         if key and _rate_limited(key):
@@ -681,7 +681,7 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
         _audit_queue.put_nowait((domain, recipient))
     except queue.Full:
         raise ValueError("Es warten derzeit zu viele Prüfungen. "
-                         "Bitte versuchen Sie es in einigen Minuten erneut.")
+                         "Bitte versuch es in einigen Minuten erneut.")
     return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
             f"Minuten an {recipient} gesendet.")
 
@@ -755,7 +755,7 @@ def _mail_frame(inner: str) -> str:
               <hr style="border:0; border-top:1px solid #e2e8f0; margin:24px 0;" />
               <p style="font-size:13px; color:#475569;">
                 Diese Prüfung ist automatisiert und ersetzt kein manuelles Sicherheitsaudit.
-                Unterstützen können Sie das Projekt per
+                Unterstützen kannst du das Projekt per
                 <a href="{PAYPAL_DONATE_URL}">PayPal</a>.
               </p>
             </div>
@@ -796,7 +796,7 @@ def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:
               <p>Die Analyse konnte nicht abgeschlossen werden.</p>
               <p style="color:#b91c1c;"><strong>Grund:</strong> {html.escape(reason)}</p>
               <p>Häufigste Ursache ist eine nicht erreichbare Seite oder eine
-              Firewall, die automatisierte Zugriffe blockiert. Sie können es
+              Firewall, die automatisierte Zugriffe blockiert. Du kannst es
               später erneut versuchen.</p>
     """
     _send_mail(recipient, subject, text, _mail_frame(inner))
@@ -847,8 +847,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             f'{_csrf_feld()}'
             f'<input type="hidden" name="domain" value="{html.escape(kauf_domain)}">'
             f'<label class="zustimmung"><input type="checkbox" name="sofort" '
-            f'value="ja" required> Ich verlange ausdrücklich, dass ihr sofort '
-            f'mit der Leistung beginnt. Mir ist bekannt, dass ich mein '
+            f'value="ja" required> Ich verlange ausdrücklich, dass mit der '
+            f'Leistung sofort begonnen wird. Mir ist bekannt, dass ich mein '
             f'Widerrufsrecht mit der vollständigen Erbringung verliere '
             f'(<a href="/widerruf">Widerrufsbelehrung</a>).</label>'
             f'<button type="submit" class="btn primary">Mit PayPal bezahlen</button>'
@@ -1612,8 +1612,8 @@ def _llms_txt() -> str:
 
 ## Kernseiten
 
-- [Startseite]({SITE_URL}/): Was geprüft wird, die fünf Phasen bis zur Freigabe,
-  Formular für das kostenlose Audit.
+- [Startseite]({SITE_URL}/): Formular für den kostenlosen Website-Scan, was im
+  Report steht, was der Scan prüft, Ablauf, Konto-Nutzen, Phasen und Preise.
 - [System Audit]({SITE_URL}/system-audit): Kostenpflichtiges Audit mit Lesezugang
   zum Backend – Shopsysteme, CMS, CRM, eigene Webanwendungen. Vorgehensweise in
   sechs Schritten und Anfrageformular.
@@ -1637,6 +1637,9 @@ def _llms_txt() -> str:
 
 - Prüfung passiv und lesend, ohne Anmeldung und ohne Eingriff.
 - Kostenlose Prüfung: bis zu 8 Seiten, Ergebnis in wenigen Minuten per E-Mail.
+- Ein kostenloser Scan je Domain innerhalb von 24 Stunden; ein Konto ist dafür
+  nicht nötig. Weitere Prüfungen im selben Zeitraum sind kostenpflichtig.
+- Ein kostenloses Konto speichert Reports, vergleicht Läufe und prüft wiederholt.
 - Die E-Mail-Adresse muss zur geprüften Domain gehören.
 - Rechtsstand der geprüften Normen: {RECHTSSTAND}.
 - Rechtliche Einordnungen sind technische Indikatoren, keine Rechtsberatung.
@@ -2783,8 +2786,8 @@ def _kontakt_html() -> str:
         <h2>E-Mail</h2>
         <p><a href="mailto:{a["mail"]}">{a["mail"]}</a></p>
         <p>Wir antworten in der Regel innerhalb von zwei Werktagen. Wenn es um
-           einen konkreten Bericht geht, nennen Sie bitte die geprüfte Domain und
-           das Datum der Prüfung – beides steht im Kopf des Berichts.</p>
+           einen konkreten Bericht geht, nenn bitte die geprüfte Domain und das
+           Datum der Prüfung – beides steht im Kopf des Berichts.</p>
 
         <h2>Anschrift</h2>
         <address>
@@ -2794,20 +2797,20 @@ def _kontakt_html() -> str:
           {html.escape(a["land"])}
         </address>
 
-        <h2>Prüfung anfordern</h2>
-        <p>Eine Prüfung starten Sie direkt über das
-           <a href="/#anfrage">Formular auf der Startseite</a>. Dafür brauchen Sie
-           keine Anmeldung; die E-Mail-Adresse muss lediglich zur geprüften Domain
+        <h2>Scan starten</h2>
+        <p>Einen Scan startest du direkt über das
+           <a href="/#anfrage">Formular auf der Startseite</a>. Dafür brauchst du
+           kein Konto; die E-Mail-Adresse muss lediglich zur geprüften Domain
            gehören.</p>
 
         <div class="note">
-          <p><strong>Sicherheitslücke gefunden?</strong> Wenn Sie ein Problem an
-             dieser Seite selbst entdecken, schreiben Sie bitte an
-             <a href="mailto:{a["mail"]}">{a["mail"]}</a>, bevor Sie es
-             veröffentlichen. Wir melden uns zurück.</p>
+          <p><strong>Sicherheitslücke gefunden?</strong> Wenn du ein Problem an
+             dieser Seite selbst entdeckst, schreib bitte an
+             <a href="mailto:{a["mail"]}">{a["mail"]}</a>, bevor du es
+             veröffentlichst. Wir melden uns zurück.</p>
         </div>
     """, pfad="/kontakt", aktiv="/kontakt",
-        beschreibung="So erreichen Sie uns: E-Mail und Postanschrift für Fragen zur Prüfung, zum Portal, zu Rechnungen und für Anfragen zum System-Audit mit Zugang.",
+        beschreibung="So erreichst du uns: E-Mail und Postanschrift für Fragen zur Prüfung, zum Portal, zu Rechnungen und für Anfragen zum System-Audit mit Zugang.",
         seo_titel="Kontakt zum Website-Audit: E-Mail und Postanschrift")
 
 
@@ -2833,15 +2836,15 @@ def _hilfe_html() -> str:
         "KI-Governance nach AI Act und KI-Sicherheit",
     ])
     return _doc_page("Hilfe", f"""
-        <p>Diese Seite erklärt, was die Prüfung tut, was Sie bekommen und wo die
-           Grenzen liegen. Wenn eine Frage offenbleibt, schreiben Sie an
+        <p>Diese Seite erklärt, was die Prüfung tut, was du bekommst und wo die
+           Grenzen liegen. Wenn eine Frage offenbleibt, schreib an
            <a href="mailto:{a["mail"]}">{a["mail"]}</a>.</p>
 
         <h2>In drei Sätzen</h2>
-        <p>Sie geben eine Domain und eine dazugehörige E-Mail-Adresse ein. Wir rufen
+        <p>Du gibst eine Domain und eine dazugehörige E-Mail-Adresse ein. Wir rufen
            die Seite lesend ab, bewerten sie in 17 Prüfbereichen und erzeugen daraus
            einen Bericht mit Freigabeurteil, Einzelbefunden, Phasenplan und
-           Kostenindikation. Den Bericht bekommen Sie als PDF per E-Mail.</p>
+           Kostenindikation. Den Bericht bekommst du als PDF per E-Mail.</p>
 
         <h2>Ablauf</h2>
         <ol>
@@ -2849,7 +2852,7 @@ def _hilfe_html() -> str:
               Prüfung läuft im Hintergrund.</li>
           <li><strong>Prüfung.</strong> Wir rufen bis zu acht Seiten der Domain ab.
               Das dauert meist unter einer Minute.</li>
-          <li><strong>Bericht.</strong> Sie erhalten eine E-Mail mit dem PDF im
+          <li><strong>Bericht.</strong> Du bekommst eine E-Mail mit dem PDF im
               Anhang. In der Mail stehen bereits Note, Freigabeurteil und die
               dringendsten Punkte.</li>
         </ol>
@@ -2883,7 +2886,7 @@ def _hilfe_html() -> str:
           <tr><th>Laborwert (Lighthouse)</th>
               <td>Eine einzelne Messung unter genormten Bedingungen: gedrosseltes
                   Mobilfunknetz, Mittelklassegerät, leerer Cache. Sie sagt nicht,
-                  wie schnell Ihre Seite für einen bestimmten Besucher ist –
+                  wie schnell deine Seite für einen bestimmten Besucher ist –
                   sondern wie schnell sie unter immer gleichen Bedingungen ist.
                   Genau deshalb lässt sich damit vergleichen, ob eine Änderung
                   etwas gebracht hat. Enthalten: LCP, FCP, Speed Index, Total
@@ -2905,7 +2908,7 @@ def _hilfe_html() -> str:
            drei von vier Aufrufen waren mindestens so schnell. Google nimmt
            bewusst nicht den Durchschnitt, weil der genau die langsamen Aufrufe
            verdeckt, um die es geht.</p>
-        <p><strong>Hat Ihre Seite zu wenig Verkehr, gibt es keine Felddaten.</strong>
+        <p><strong>Hat deine Seite zu wenig Verkehr, gibt es keine Felddaten.</strong>
            Google veröffentlicht sie erst ab einer Mindestzahl von Aufrufen,
            damit sich daraus keine einzelnen Personen ableiten lassen. Der
            Bericht sagt das dann ausdrücklich. Es ist keine schlechte Note,
@@ -2954,7 +2957,7 @@ def _hilfe_html() -> str:
            WooCommerce und Shopify läuft ein Teil der Prüfung automatisiert; bei allen
            anderen Systemen wird der Zugang für die manuelle Durchsicht genutzt. Das ist
            <strong>kostenpflichtig und läuft nur über eine Anfrage</strong>, nicht über das
-           Formular auf der Startseite. Zugangsdaten schicken Sie bitte nie über das
+           Formular auf der Startseite. Zugangsdaten schick bitte nie über das
            Formular; Umfang und Preis werden vorher vereinbart, der Zugang gilt nur für
            den vereinbarten Zeitraum und braucht lediglich Leserechte.</p>
 
@@ -2993,14 +2996,14 @@ def _hilfe_html() -> str:
 
         <h2>Wenn etwas nicht klappt</h2>
         <h3>Die E-Mail kommt nicht an</h3>
-        <p>Sehen Sie zuerst im Spam-Ordner nach; der Absender ist
-           <code>{a["mail"]}</code>. Kommt nach 15 Minuten nichts an, schreiben Sie
-           uns mit der geprüften Domain.</p>
+        <p>Sieh zuerst im Spam-Ordner nach; der Absender ist
+           <code>{a["mail"]}</code>. Kommt nach 15 Minuten nichts an, schreib uns
+           mit der geprüften Domain.</p>
         <h3>„Die E-Mail-Adresse muss zur geprüften Domain gehören"</h3>
-        <p>Das ist die Eigentumsprüfung. Nutzen Sie eine Adresse der Domain. Haben
-           Sie keine, melden Sie sich per <a href="/kontakt">Kontakt</a>.</p>
+        <p>Das ist die Eigentumsprüfung. Nutz eine Adresse der Domain. Hast du
+           keine, meld dich per <a href="/kontakt">Kontakt</a>.</p>
         <h3>„Diese Domain ist im DNS nicht auflösbar"</h3>
-        <p>Tippfehler oder die Domain ist nicht öffentlich erreichbar. Geben Sie sie
+        <p>Tippfehler oder die Domain ist nicht öffentlich erreichbar. Gib sie
            ohne <code>https://</code> und ohne Pfad ein, also <code>beispiel.de</code>.</p>
         <h3>Die Prüfung meldet, die Seite sei nicht erreichbar</h3>
         <p>Häufig blockiert eine Firewall oder ein Bot-Schutz automatisierte
@@ -3034,15 +3037,15 @@ def _system_audit_html(form: dict[str, str] | None = None,
         <ol class="steps">
           <li><span class="step" aria-hidden="true">1</span>
             <h3>Anfrage</h3>
-            <p>Sie schildern kurz, um welches System es geht und worum es Ihnen dabei
+            <p>Du schilderst kurz, um welches System es geht und worum es dir dabei
                geht. Zugangsdaten gehören <strong>nicht</strong> in dieses Formular.</p></li>
           <li><span class="step" aria-hidden="true">2</span>
             <h3>Vorgespräch und Angebot</h3>
-            <p>Wir klären den Umfang und was geprüft werden soll. Sie erhalten ein
+            <p>Wir klären den Umfang und was geprüft werden soll. Du bekommst ein
                schriftliches Angebot mit Aufwand und Preis. Erst danach geht es weiter.</p></li>
           <li><span class="step" aria-hidden="true">3</span>
             <h3>Zugang einrichten</h3>
-            <p>Sie legen ein eigenes Konto mit Leserechten an – kein geteiltes
+            <p>Du legst ein eigenes Konto mit Leserechten an – kein geteiltes
                Admin-Passwort. Je nach System auch API-Token, Basic-Auth oder
                Session-Cookie. Der Zugang gilt nur für den vereinbarten Zeitraum.</p></li>
           <li><span class="step" aria-hidden="true">4</span>
@@ -3052,11 +3055,11 @@ def _system_audit_html(form: dict[str, str] | None = None,
                nichts gelöscht.</p></li>
           <li><span class="step" aria-hidden="true">5</span>
             <h3>Bericht und Besprechung</h3>
-            <p>Sie erhalten den Bericht mit Freigabeurteil, Einzelbefunden, Phasenplan
+            <p>Du bekommst den Bericht mit Freigabeurteil, Einzelbefunden, Phasenplan
                und Kostenindikation – auf Wunsch mit Durchsprache.</p></li>
           <li><span class="step" aria-hidden="true">6</span>
             <h3>Zugang entziehen</h3>
-            <p>Nach Abschluss löschen Sie das Konto beziehungsweise widerrufen den Token.
+            <p>Nach Abschluss löschst du das Konto beziehungsweise widerrufst den Token.
                Das ist Teil des Ablaufs, keine Bitte am Rande.</p></li>
         </ol>
 
@@ -3156,7 +3159,7 @@ def _system_audit_html(form: dict[str, str] | None = None,
         <p>Das Ergebnis ist eine Liste mit Datei und Zeile, dazu die Regel, die
            verletzt wurde – nachvollziehbar und wiederholbar prüfbar.</p>
 
-        <h2>Was Sie bekommen</h2>
+        <h2>Was du bekommst</h2>
         <ul>
           <li>Bericht über den öffentlichen und den angemeldeten Teil</li>
           <li>Befunde aus der Code-Analyse mit Datei und Zeile, sofern Code vorliegt</li>
@@ -3179,21 +3182,21 @@ def _system_audit_html(form: dict[str, str] | None = None,
 
 def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
     """Prüft die Anfrage und schickt sie an den Anbieter."""
-    pflicht = {"name": "Ihren Namen", "domain": "die Domain",
-               "system": "das eingesetzte System", "email": "Ihre E-Mail-Adresse",
+    pflicht = {"name": "deinen Namen", "domain": "die Domain",
+               "system": "das eingesetzte System", "email": "deine E-Mail-Adresse",
                "nachricht": "eine kurze Beschreibung"}
     _csrf_pruefen(form)
     for feld, text in pflicht.items():
         if not (form.get(feld) or "").strip():
-            raise ValueError(f"Bitte geben Sie {text} an.")
+            raise ValueError(f"Bitte gib {text} an.")
     email = form["email"].strip()
     if email.count("@") != 1 or "." not in email.split("@")[1]:
-        raise ValueError("Bitte geben Sie eine gültige E-Mail-Adresse ein.")
+        raise ValueError("Bitte gib eine gültige E-Mail-Adresse ein.")
     if form.get("consent") != "ja":
-        raise ValueError("Bitte bestätigen Sie die Datenschutzbestimmungen.")
+        raise ValueError("Bitte bestätige die Datenschutzbestimmungen.")
     if not _smtp_configured():
-        raise ValueError("Der Versand ist derzeit nicht konfiguriert. Bitte schreiben "
-                         f"Sie an {ANBIETER['mail']}.")
+        raise ValueError("Der Versand ist derzeit nicht konfiguriert. Bitte "
+                         f"schreib an {ANBIETER['mail']}.")
     if client_ip and _rate_limited(f"sa:{client_ip}"):
         raise ValueError(f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Anfragen pro Stunde "
                          "möglich. Bitte später erneut versuchen.")
@@ -3211,7 +3214,7 @@ def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
         f"<h2>Nachricht</h2><p>{html.escape(form['nachricht'].strip())}</p>")
     _send_mail(ANBIETER["mail"], f"System-Audit-Anfrage: {form['domain'].strip()}",
                text, koerper, reply_to=email)
-    return ("Danke, Ihre Anfrage ist angekommen. Wir melden uns in der Regel "
+    return ("Danke, deine Anfrage ist angekommen. Wir melden uns in der Regel "
             "innerhalb von zwei Werktagen.")
 
 
@@ -3292,7 +3295,7 @@ def create_app() -> WebSecureAuditApp:
                 # gehoert zur eigenen Domain und braucht die Umgehung nicht.
                 checked_email = _validate_email_for_domain(email, checked_domain)
                 if form.get("consent") != "ja":
-                    raise ValueError("Bitte bestätigen Sie die "
+                    raise ValueError("Bitte bestätige die "
                                      "Datenschutzbestimmungen.")
                 message = _queue_audit(checked_domain, checked_email, client_ip)
                 return Response(_landing_page_html(success_msg=message), 200)
@@ -3313,7 +3316,7 @@ def create_app() -> WebSecureAuditApp:
         domain = _validate_domain(form.get("domain", ""))
         if form.get("sofort") != "ja":
             return Response(_landing_page_html(
-                form_error="Bitte bestätigen Sie den sofortigen Beginn der "
+                form_error="Bitte bestätige den sofortigen Beginn der "
                            "Leistung.", kauf_domain=domain), 200)
         try:
             _, ziel = bezahlung.bestellung_anlegen(
@@ -3324,7 +3327,7 @@ def create_app() -> WebSecureAuditApp:
             _LOG.warning("Bestellung fuer %s scheiterte: %s", domain, exc)
             return Response(_landing_page_html(
                 form_error="Die Bezahlung lässt sich gerade nicht starten. "
-                           "Bitte versuchen Sie es in einigen Minuten erneut.",
+                           "Bitte versuch es in einigen Minuten erneut.",
                 kauf_domain=domain), 200)
         return Response("", 303, {"Location": ziel})
 
@@ -3341,7 +3344,7 @@ def create_app() -> WebSecureAuditApp:
             _LOG.warning("Rueckkehr zu %s nicht verwertbar: %s", order_id, exc)
             return Response(_landing_page_html(
                 form_error="Die Zahlung ließ sich nicht bestätigen. Falls "
-                           "PayPal sie abgebucht hat, melden Sie sich bitte – "
+                           "PayPal sie abgebucht hat, meld dich bitte – "
                            "wir schalten von Hand frei."), 200)
         if not erfolg:
             return Response(_landing_page_html(
@@ -3349,7 +3352,7 @@ def create_app() -> WebSecureAuditApp:
                            "vermerkt. Es wurde nichts freigeschaltet."), 200)
         return Response(_landing_page_html(success_msg=(
             f"Vielen Dank. Für {domain} stehen jetzt {stand} bezahlte "
-            f"Prüfungen bereit – Sie können die Domain oben direkt erneut "
+            f"Prüfungen bereit – du kannst die Domain oben direkt erneut "
             f"eintragen.")), 200)
 
     @app.route("/paypal-meldung", methods=("POST",))
@@ -3423,7 +3426,7 @@ def create_app() -> WebSecureAuditApp:
                 _LOG.exception("System-Audit-Anfrage konnte nicht versendet werden")
                 return Response(_system_audit_html(form, fehler=(
                     "Die Anfrage konnte gerade nicht versendet werden. Bitte "
-                    f"schreiben Sie an {ANBIETER['mail']}.")), 200)
+                    f"schreib an {ANBIETER['mail']}.")), 200)
         return Response(_system_audit_html(), 200)
 
     @app.route("/impressum", methods=("GET",))
