@@ -1048,7 +1048,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .steps h3 {{ margin:0 0 6px; font-size:1.02rem; }}
         .steps p {{ margin:0; color:var(--ink-2); }}
         code {{ background:var(--surface-2); border:1px solid var(--line);
-                border-radius:5px; padding:1px 5px; font-size:0.92em; }}
+                border-radius:5px; padding:1px 5px; font-size:0.92em;
+                overflow-wrap:anywhere; }}
         .honest {{ margin-top:20px; border-left:3px solid var(--link); padding:4px 0 4px 16px;
                    color:var(--ink-2); max-width:70ch; }}
 
@@ -1102,9 +1103,10 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <div>
             <p class="eyebrow">Kostenloser Website-Scan</p>
             <h1>Wie sicher und zukunftsfähig ist deine Website?</h1>
-            <p class="lead">Prüfe deine Website auf Sicherheit, Datenschutz, SEO,
-              KI-Sichtbarkeit und Performance. Du erhältst einen verständlichen
-              Report mit Prioritäten, Belegen und konkreten nächsten Schritten.</p>
+            <p class="lead">Ein passiver Scan prüft Security-Header, TLS,
+              Consent, technisches SEO, Core Web Vitals und deine Sichtbarkeit in
+              KI-Systemen. Du bekommst einen Report mit Bewertung, technischen
+              Belegen, Prioritäten und konkreten nächsten Schritten.</p>
           </div>
           <div class="hero-scan">
           <div class="card scan" id="anfrage">
@@ -1146,9 +1148,12 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           </div>
         </div>
 
-        <p class="honest">Der Scan ruft deine Website so ab, wie es auch ein Besucher
-          tut: lesend, ohne Anmeldung, ohne Änderung. Bis zu {AUDIT_MAX_PAGES} Seiten,
-          17 Prüfbereiche, Ergebnis in wenigen Minuten als PDF per E-Mail.</p>
+        <p class="honest">Kein Plugin, kein Agent, keine Installation. Der Scan
+          verhält sich wie ein Crawler: lesende Aufrufe auf bis zu
+          {AUDIT_MAX_PAGES} Seiten, dazu DNS-Einträge und das TLS-Zertifikat. Er
+          weist sich im User-Agent als <code>WebSecureAudit</code> aus, führt
+          keine Angriffe aus und rät keine Zugangsdaten. 17 Prüfbereiche,
+          Ergebnis in wenigen Minuten als PDF per E-Mail.</p>
 
         <section class="section" id="report">
           <h2>Du bekommst nicht nur eine Fehlerliste.</h2>
@@ -1158,33 +1163,41 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <div class="grid-3">
             <div class="mini">
               <h3>Klarer Status</h3>
-              <p>Du erkennst sofort, wo deine Website steht und welche Punkte
-                wirklich kritisch sind.</p>
+              <p>Eine Gesamtnote von 0 bis 100 mit Freigabeurteil: freigegeben,
+                Prüfung nötig oder blockiert. Jeder Befund trägt eine Schwere von
+                Blocker bis Info und einen Nachweisgrad – technisch beobachtet,
+                Selbstauskunft oder Dokument hinterlegt.</p>
             </div>
             <div class="mini">
               <h3>Klare Prioritäten</h3>
-              <p>Befunde werden nach Dringlichkeit und sinnvollen
-                Umsetzungsphasen sortiert.</p>
+              <p>Jeder Befund landet in genau einer Umsetzungsphase, von
+                Sofortmaßnahme bis Ausbau. Du arbeitest die Liste von oben nach
+                unten ab, statt zu raten, was zuerst dran ist.</p>
             </div>
             <div class="mini">
               <h3>Konkrete Maßnahmen</h3>
-              <p>Du erhältst Belege, Empfehlungen und konkrete nächste Schritte
-                statt einer bloßen Fehlerliste.</p>
+              <p>Zu jedem Befund ein technischer Beleg – die Header-Zeile, der
+                HTTP-Status, die URL – dazu Empfehlung, Aufwandsspanne und die
+                Norm, auf die er sich bezieht: DSGVO Art. 32, OWASP Top 10,
+                § 25 TDDDG, BFSG, AI Act.</p>
             </div>
           </div>
           <details class="mehr">
             <summary>Was im Report im Einzelnen steht</summary>
             <ul>
-              <li>Gesamtbewertung und Freigabeurteil: freigegeben, Prüfung nötig
+              <li>Gesamtnote 0–100 und Freigabeurteil: freigegeben, Prüfung nötig
                 oder blockiert</li>
-              <li>Einzelne Befunde mit Kritikalität und technischem Beleg</li>
-              <li>Empfehlung und Aufwandsschätzung je Befund</li>
-              <li>Maßnahmen, sortiert nach Umsetzungsphasen</li>
-              <li>Punkte, die ein automatischer Scan nicht beurteilen kann, und
-                Nachweise, die dafür fehlen</li>
-              <li>Performance-Daten aus Lighthouse und den Core Web Vitals</li>
-              <li>Sicherheits-, Datenschutz- und Consent-Indikatoren</li>
-              <li>SEO, GEO und die Sichtbarkeit in KI-Systemen</li>
+              <li>Einzelbefunde mit Schwere, Nachweisgrad und technischem Beleg</li>
+              <li>Empfehlung, Aufwandsspanne und Normbezug je Befund</li>
+              <li>Maßnahmen, sortiert nach Umsetzungsphasen mit Zeitfenster und
+                Kostenindikation</li>
+              <li>Punkte, die ein Scan von außen nicht beurteilen kann, und die
+                organisatorischen Nachweise, die dafür fehlen</li>
+              <li>Core Web Vitals aus dem Chrome UX Report neben dem
+                Lighthouse-Laborwert, je Metrik als Verteilung</li>
+              <li>Security-Header, TLS, Cookies und offene Pfade</li>
+              <li>Consent-Mechanik und Pflichtangaben als technische Indikatoren</li>
+              <li>Technisches SEO, GEO und die Sichtbarkeit in KI-Systemen</li>
             </ul>
           </details>
         </section>
@@ -1192,8 +1205,9 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         <section class="section" id="beispiel">
           <h2>Sieh dir an, was du bekommst</h2>
           <p class="intro">Der Beispiel-Report zeigt dir den vollständigen Aufbau
-            einer Prüfung – inklusive Bewertung, Befunden, Belegen, Prioritäten
-            und Maßnahmen.</p>
+            einer Prüfung – Bewertung, Befunde, Belege, Prioritäten und
+            Maßnahmen. Geprüft wurde ein absichtlich schlecht konfigurierter
+            Beispielshop, damit alle Befundarten vorkommen.</p>
           <div class="excerpt">
             <p class="excerpt-head"><b>16 von 100 · Note E</b> Freigabe blockiert ·
               15 Blocker · 34 hohe Befunde · Auszug aus dem Beispiel-Report</p>
@@ -1210,7 +1224,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                   enthaltenen Zugangsdaten sofort rotieren.</dd>
               </dl>
               <p class="excerpt-meta">Aufwand 0,3–2,0 h · OBSERVED · technisch
-                beobachtet · Behebung automatisierbar</p>
+                beobachtet · Beobachtungssicherheit 90 % · DSGVO Art. 32 ·
+                OWASP Top 10 A02 · Behebung automatisierbar</p>
             </div>
           </div>
           <div class="cta-row">
@@ -1220,40 +1235,90 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
 
         <section class="section" id="pruefung">
           <h2>Was der Scan prüft</h2>
-          <p class="intro">17 Prüfbereiche, gruppiert nach dem, was sie dir sagen.</p>
+          <p class="intro">17 Prüfbereiche, gruppiert nach dem, was sie dir sagen.
+            Jeder Befund kommt mit dem Beleg, an dem er hängt.</p>
           <div class="grid-3">
             <div class="mini">
-              <h3>Sicherheit</h3>
-              <p>HTTPS, Zertifikate, Security Header, Cookies und öffentlich
-                erreichbare sensible Dateien.</p>
+              <h3>Sicherheit &amp; Transport</h3>
+              <p>HSTS, Content-Security-Policy, X-Frame-Options,
+                X-Content-Type-Options, Referrer- und Permissions-Policy.
+                Cookie-Flags <code>Secure</code>, <code>HttpOnly</code> und
+                <code>SameSite</code>, CORS-Wildcards, Mixed Content, Formulare
+                ohne CSRF-Token oder über HTTP. Dazu TLS-Protokolle,
+                Zertifikatskette und Restlaufzeit.</p>
             </div>
             <div class="mini">
-              <h3>Datenschutz</h3>
-              <p>Consent-Mechanismen, Tracking vor Einwilligung, technische
-                Hinweise zu Datenschutzanforderungen.</p>
+              <h3>Offene Pfade</h3>
+              <p>Was auf dem Server liegt, aber niemanden etwas angeht:
+                <code>.env</code>, <code>.git</code>, <code>phpinfo.php</code>,
+                Debug-Logs, Backup-Archive, vergessene
+                <code>wp-config</code>-Sicherungen, offene Verzeichnislisten.
+                Der häufigste Blocker im Report.</p>
             </div>
             <div class="mini">
-              <h3>SEO &amp; technische Qualität</h3>
-              <p>Title, Description, Canonical, Sitemap, strukturierte Daten,
-                technische Auffindbarkeit.</p>
+              <h3>Datenschutz &amp; Consent</h3>
+              <p>Erkennung der Consent-Lösung, Tracking vor der Einwilligung,
+                vorangekreuzte Kästchen, fehlender Ablehnen- oder Widerrufsweg,
+                nicht klassifizierte Cookies. Dazu Impressum,
+                Datenschutzerklärung, AGB und Widerruf auf Vollständigkeit –
+                als technische Indikatoren zu DSGVO und § 25 TDDDG.</p>
             </div>
             <div class="mini">
-              <h3>KI-Sichtbarkeit</h3>
-              <p>llms.txt, KI-Crawler, technische Blockaden, Voraussetzungen für
-                Sichtbarkeit in KI-Systemen.</p>
+              <h3>Technisches SEO</h3>
+              <p>Title und Meta-Description nach Länge und Dubletten, H1,
+                Canonical, <code>robots.txt</code> und XML-Sitemap, ungewolltes
+                <code>noindex</code>, Redirect-Ketten, Soft-404, defekte interne
+                und externe Links, Bild-Alt-Texte, www-/non-www-Dubletten,
+                Open Graph, Twitter Card, <code>hreflang</code> und
+                <code>html lang</code>.</p>
             </div>
             <div class="mini">
-              <h3>Performance</h3>
-              <p>Lighthouse, Core Web Vitals, konkrete Hinweise auf
-                Performance-Probleme.</p>
+              <h3>KI-Sichtbarkeit (GEO)</h3>
+              <p>Ob <code>llms.txt</code> existiert und ob GPTBot, ClaudeBot,
+                PerplexityBot, OAI-SearchBot, Google-Extended und
+                Applebot-Extended durchkommen oder in der <code>robots.txt</code>
+                blockiert sind. Dazu strukturierte Daten nach Schema.org als
+                JSON-LD, ob deine Inhalte ohne JavaScript lesbar sind, und wie
+                zitierfähig die Seite für generative Suche ist.</p>
+            </div>
+            <div class="mini">
+              <h3>Performance &amp; Core Web Vitals</h3>
+              <p>LCP, INP und CLS aus dem Chrome UX Report – die Felddaten echter
+                Besucher, nach denen Google rankt – neben dem
+                Lighthouse-Laborwert. Dazu TTFB, render-blockierende Ressourcen,
+                fehlende Kompression, Cache-Header, Third-Party-Skripte,
+                Bildformate, Bildmaße und Lazy Loading.</p>
+            </div>
+            <div class="mini">
+              <h3>E-Mail-Zustellbarkeit</h3>
+              <p>SPF, DKIM und DMARC im DNS, dazu die MX-Einträge. Fehlt oder
+                taugt einer davon nichts, landen Bestellbestätigungen und
+                Newsletter im Spam – oder jemand verschickt Mails in deinem
+                Namen.</p>
+            </div>
+            <div class="mini">
+              <h3>Barrierefreiheit &amp; Mobil</h3>
+              <p>Überschriftenreihenfolge, Formularlabels, Landmarks, Skip-Link,
+                <code>tabindex</code> und die Erklärung zur Barrierefreiheit
+                (BFSG). Mobil: Viewport, gesperrter Zoom, zu kleine Schrift,
+                feste Breiten, falscher Tastaturtyp im Formular.</p>
+            </div>
+            <div class="mini">
+              <h3>Aktualität &amp; Betrieb</h3>
+              <p>Erkanntes System und erkannte Bibliotheken samt Versionsstand,
+                Server-Kennungen, Authentifizierung und Sitzungsbehandlung.
+                Was hinter der Anmeldung liegt, sieht erst der
+                <a href="#backend">Backend-Audit</a>.</p>
             </div>
           </div>
           <p class="honest"><strong>Jeder Befund sagt dazu, worauf er beruht.</strong>
-            <em>Technisch beobachtet</em> heißt: der Scan hat es selbst gemessen.
-            Andere Punkte lassen sich nur organisatorisch belegen – etwa ein
-            Löschkonzept oder ein Verzeichnis der Verarbeitungstätigkeiten; dort
-            weist der Report aus, welcher Nachweis fehlt. Rechtliche Einordnungen
-            sind technische Indikatoren und ersetzen keine Rechtsberatung.</p>
+            <em>Technisch beobachtet</em> heißt: Der Scan hat es selbst gemessen und
+            legt den Beleg bei. Andere Punkte lassen sich nur organisatorisch
+            belegen – ein Löschkonzept, ein Verzeichnis der
+            Verarbeitungstätigkeiten, ein Auftragsverarbeitungsvertrag; dort weist
+            der Report aus, welcher Nachweis fehlt, statt ihn zu bewerten.
+            Rechtliche Einordnungen sind technische Indikatoren und ersetzen keine
+            Rechtsberatung.</p>
           <details class="mehr">
             <summary>Wie die Ladezeit gemessen wird</summary>
             <p class="intro">Die Ladezeit wird nicht geschätzt, sondern bei Google
@@ -1277,20 +1342,20 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <li>
               <span class="step" aria-hidden="true">2</span>
               <h3>Website wird geprüft</h3>
-              <p>Der Scan analysiert passiv die von außen sichtbaren Bereiche
-                deiner Website.</p>
+              <p>Der Crawler liest bis zu {AUDIT_MAX_PAGES} Seiten, Header,
+                Zertifikat und DNS. Meist unter einer Minute.</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">3</span>
               <h3>Report erhalten</h3>
-              <p>Du bekommst Bewertung, Befunde, Prioritäten und konkrete
-                Empfehlungen.</p>
+              <p>Als PDF per E-Mail: Note, Freigabeurteil, Einzelbefunde mit
+                Beleg, Phasenplan und Kostenindikation.</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">4</span>
               <h3>Verbesserungen prüfen</h3>
-              <p>Nach Änderungen kannst du erneut scannen und sehen, ob die
-                Befunde behoben sind.</p>
+              <p>Nach dem Deploy erneut scannen. Der Report zeigt, welcher Befund
+                weg ist – und welcher neu dazugekommen ist.</p>
             </li>
           </ol>
         </section>
@@ -1303,21 +1368,27 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
               <p><b>Ein Scan reicht dir? Dann brauchst du kein Konto.</b> Domain
                 und E-Mail-Adresse eingeben, der Report kommt als PDF. Wir
                 speichern nichts von dir außer der Adresse, an die er geht.</p>
+              <p class="hint abstand-oben">Gut für die einmalige
+                Bestandsaufnahme – vor einem Relaunch, nach einer Übergabe oder
+                wenn du wissen willst, wo eine Website gerade steht.</p>
               <a class="btn secondary" href="#anfrage">Scan starten</a>
             </div>
             <div class="mini">
               <h3>Dauerhaft im Blick behalten</h3>
-              <p><b>Du möchtest deine Website dauerhaft im Blick behalten?</b>
-                Mit einem kostenlosen Konto bleiben deine Reports gespeichert.
-                Du kannst Ergebnisse vergleichen und deine Website regelmäßig
-                erneut prüfen.</p>
+              <p><b>Ein einzelner Scan ist eine Momentaufnahme.</b> Deployments,
+                Plugin-Updates, ein neues Tracking-Skript, ein abgelaufenes
+                Zertifikat – jede Änderung kann einen Befund zurückbringen, den
+                du längst behoben hattest. Mit einem kostenlosen Konto siehst du
+                das, statt es beim nächsten Zufallsscan zu erfahren.</p>
               <ul>
-                <li>Reports dauerhaft speichern</li>
-                <li>Entwicklung über mehrere Läufe verfolgen</li>
-                <li>Zwei Scans miteinander vergleichen</li>
-                <li>Wiederkehrende Prüfungen, wöchentlich oder monatlich</li>
-                <li>Mehrere Domains in einem Konto verwalten</li>
-                <li>Lesezugang für den <a href="#backend">Backend-Audit</a> hinterlegen</li>
+                <li>Reports bleiben gespeichert und bleiben abrufbar</li>
+                <li>Verlauf der Gesamtnote über alle Läufe</li>
+                <li>Zwei Läufe direkt vergleichen: behoben, offen, neu</li>
+                <li>Geplante Prüfungen, wöchentlich oder monatlich – Mail nur,
+                  wenn sich etwas geändert hat</li>
+                <li>Mehrere Domains in einem Konto</li>
+                <li>Lesezugang für den <a href="#backend">Backend-Audit</a>
+                  hinterlegen, nach Domain-Nachweis</li>
               </ul>
               <a class="btn primary" href="{PORTAL_URL}/registrieren">Kostenloses Konto anlegen</a>
             </div>
@@ -1327,9 +1398,12 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         <section class="section" id="umsetzung">
           <h2>Vom Befund zur Umsetzung</h2>
           <p class="intro">Viele technische Befunde lassen sich direkt in
-            strukturierte Aufgaben für Claude überführen. Du erhältst
-            Projektinformationen, Prompts und Dateihinweise als Grundlage für die
-            Umsetzung – als Ordner <code>claude-fixes/</code> neben dem Report.</p>
+            strukturierte Aufgaben für Claude überführen. Neben dem Report steht
+            ein Ordner <code>claude-fixes/</code> mit Projektinformationen,
+            fertigen Prompts, Dateihinweisen und einer <code>run.sh</code> – die
+            Grundlage für die Umsetzung, nicht die Umsetzung selbst. Ein
+            fehlender Security-Header oder eine offene <code>.env</code> ist
+            damit eine Aufgabe von Minuten statt eine Recherche.</p>
           <p class="honest"><strong>Claude erstellt die technische Grundlage.
             Prüfung, Freigabe und rechtliche Bewertung bleiben beim Menschen.</strong>
             Die 94 % im Beispiel sind der Anteil der Befunde, für die ein
@@ -1342,11 +1416,15 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         <section class="section" id="backend">
           <h2>Noch tiefer prüfen</h2>
           <p class="intro">Der normale Scan sieht deine Website so, wie sie auch ein
-            Besucher sieht. Für Bereiche hinter einer Anmeldung gibt es zusätzlich
-            den Backend-Audit. Dafür hinterlegst du im
-            <a href="{PORTAL_URL}">Portal</a> einen Lesezugang – nach einem
-            Domain-Nachweis, damit niemand fremde Systeme prüfen lässt. Du brauchst
-            dafür ein Konto; die Prüfung selbst startest du dann selbst.</p>
+            Besucher sieht: ausgelieferte Seiten, Header, Zertifikat, Skripte.
+            Serverseitiger Code, Benutzerkonten und Plugin-Stände bleiben zu. Für
+            diese Bereiche gibt es zusätzlich den Backend-Audit. Dafür hinterlegst
+            du im <a href="{PORTAL_URL}">Portal</a> einen Lesezugang – ein
+            WordPress-Anwendungspasswort, ein Shopify-Admin-API-Token,
+            Basic-Auth oder ein Session-Cookie, je nach System. Erst nach einem
+            Domain-Nachweis per TXT-Eintrag oder Datei, damit niemand fremde
+            Systeme prüfen lässt. Du brauchst dafür ein Konto; die Prüfung
+            startest du dann selbst.</p>
           <div class="grid-3">
             <div class="mini">
               <h3>Was dabei zusätzlich geprüft wird</h3>
@@ -1399,20 +1477,25 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
 
         <section class="section" id="phasen">
           <h2>Was solltest du zuerst beheben?</h2>
-          <p class="intro">Nicht jeder Befund ist gleich wichtig. Deshalb ordnet der
-            Report Maßnahmen nach Dringlichkeit und sinnvoller Reihenfolge. Jeder
-            Befund landet in genau einer Phase; die Fenster und Ziele stammen aus dem
-            Werkzeug selbst, die Zahlen aus dem
+          <p class="intro">Nicht jeder Befund ist gleich wichtig. Eine offene
+            <code>.env</code> ist ein anderes Problem als ein fehlender
+            Alt-Text – aber beide stehen in derselben Liste, wenn niemand sie
+            sortiert. Der Report ordnet Maßnahmen nach Dringlichkeit und
+            sinnvoller Reihenfolge; jeder Befund landet in genau einer Phase mit
+            Zeitfenster, Maßnahmenzahl und Kostenindikation. Die Fenster und
+            Ziele stammen aus dem Werkzeug selbst, die Zahlen aus dem
             <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
           <div class="phases">{phase_cards}</div>
         </section>
 
         <section class="section" id="preise">
           <h2>Was kostet ein Scan?</h2>
-          <p class="intro">Ein Scan je Domain und 24 Stunden ist kostenlos. Brauchst
-            du im selben Zeitraum mehr, gibt es {bezahlung.PRUEFUNGEN_JE_KAUF} weitere
-            Prüfungen für {html.escape(bezahlung.preis_text())} – einmalig, kein Abo,
-            keine Anmeldung.</p>
+          <p class="intro">Ein Scan je Domain und 24 Stunden ist kostenlos – mit
+            vollem Funktionsumfang, ohne Konto, ohne Zahlungsdaten. Brauchst du im
+            selben Zeitraum mehr, etwa während eines Relaunches, gibt es
+            {bezahlung.PRUEFUNGEN_JE_KAUF} weitere Prüfungen für
+            {html.escape(bezahlung.preis_text())} – einmalig, kein Abo, keine
+            Anmeldung.</p>
           <div class="calc">
             <p>Das Kontingent hängt an der Domain, nicht am Konto – eine bezahlte
               Prüfung gilt also mit und ohne Konto.</p>
@@ -1555,9 +1638,9 @@ SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
 SITEMAP_STAND = "2026-08-16"
 DATENSCHUTZ_STAND = "22. August 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
-META_BESCHREIBUNG = ("Prüfe deine Website kostenlos auf Sicherheit, Datenschutz, SEO "
-                    "und KI-Sichtbarkeit. Du bekommst einen Report mit Prioritäten, "
-                    "Belegen und nächsten Schritten.")
+META_BESCHREIBUNG = ("Kostenloser Website-Scan: Security-Header, TLS, Consent, "
+                    "technisches SEO, Core Web Vitals und KI-Sichtbarkeit. Report "
+                    "mit Belegen und Prioritäten – ohne Konto.")
 
 FAVICON_LINKS = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
                  '<link rel="apple-touch-icon" href="/favicon.svg">')
@@ -1636,6 +1719,13 @@ def _llms_txt() -> str:
 ## Fakten
 
 - Prüfung passiv und lesend, ohne Anmeldung und ohne Eingriff.
+- Geprüft wird in diesen Feldern: Security-Header und Cookies, TLS und
+  Zertifikat, öffentlich erreichbare Pfade, Authentifizierung und Session,
+  Aktualität von Core und Bibliotheken, technisches SEO, GEO und
+  KI-Sichtbarkeit, Geo-Targeting und Mehrsprachigkeit, Performance und Core
+  Web Vitals, mobile Nutzbarkeit, E-Mail-Zustellbarkeit (SPF, DKIM, DMARC),
+  Barrierefreiheit nach BFSG, Consent und § 25 TDDDG, Pflichtangaben,
+  Datenschutz-Indikatoren, NIS2 und DSA, KI-Governance nach AI Act.
 - Kostenlose Prüfung: bis zu 8 Seiten, Ergebnis in wenigen Minuten per E-Mail.
 - Ein kostenloser Scan je Domain innerhalb von 24 Stunden; ein Konto ist dafür
   nicht nötig. Weitere Prüfungen im selben Zeitraum sind kostenpflichtig.
