@@ -43,6 +43,35 @@ MAX_BODY_BYTES = 64 * 1024
 RECHTSSTAND = "2026-08-16"
 BEISPIEL_REPORT = "/beispiel-report"
 
+
+# Farben und Kontraste an genau einer Stelle. Bis zum 2026-08-23 stand
+# derselbe Block zweimal in dieser Datei – Startseite und Dokumentseiten
+# liefen bei jeder Aenderung auseinander. Das Portal fuehrt seine eigene
+# Kopie in portal/statisch/portal.css; die beiden Anwendungen teilen sich
+# keine Auslieferung.
+TOKENS_CSS = """:root {
+  --plane:#ffffff; --surface:#f8fafc; --surface-2:#eef2f7;
+  --ink:#0b0b0b; --ink-2:#41464d; --ink-3:#6b7280;
+  --line:#e2e8f0; --line-strong:#cbd5e1;
+  --link:#0369a1; --link-hover:#075985;
+  --cta:#0369a1; --cta-ink:#ffffff;
+  --ok-bg:#e7f6e7; --ok-ink:#0a5c0a; --ok-line:#8fd08f;
+  --err-bg:#fbeceb; --err-ink:#a02020; --err-line:#e8a3a0;
+}
+:root[data-theme="dark"] {
+  --plane:#0f172a; --surface:#141d33; --surface-2:#1c2540;
+  --ink:#f1f5f9; --ink-2:#cbd5e1; --ink-3:#94a3b8;
+  --line:#243049; --line-strong:#33415c;
+  --link:#7dd3fc; --link-hover:#bae6fd;
+  --cta:#0284c7; --cta-ink:#ffffff;
+  --ok-bg:#0d2a16; --ok-ink:#b7f0c2; --ok-line:#1f5c33;
+  --err-bg:#2c1214; --err-ink:#fecaca; --err-line:#7f2a2a;
+}"""
+
+# Der Titel der Startseite. Fuehrt mit dem, was die Seite anbietet – der
+# kostenlose Scan – statt mit der Produktgattung.
+HOME_TITEL = "Kostenloser Website-Scan für Sicherheit, Datenschutz und SEO"
+
 # Alle Zahlen unten stammen aus beispielreport.html (Abschnitt „Phasenplan")
 # und den Fenstern in webaudit/roadmap.py. Nichts davon ist geschätzt.
 # Die Karten zeigen derzeit nur Ziel und Inhalt; "claude", "human",
@@ -774,7 +803,13 @@ def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:
 
 
 def _phase_cards_html() -> str:
-    """Baut die fünf Phasenkarten aus LANDING_PHASES."""
+    """Baut die fünf Phasenkarten aus LANDING_PHASES.
+
+    Die Beispielbefunde stecken in einem <details>: Fünf Karten mit je vier
+    aufgeklappten Zeilen ergaben auf dem Telefon eine Kolonne, durch die man
+    nur noch scrollt. Zugeklappt bleibt sichtbar, worum es geht – Fenster,
+    Ziel und Anzahl.
+    """
     cards = []
     for phase in LANDING_PHASES:
         items = "".join(f"<li>{html.escape(i)}</li>" for i in phase["items"])
@@ -785,10 +820,11 @@ def _phase_cards_html() -> str:
               <p class="window">{html.escape(phase["window"])}</p>
             </header>
             <p class="goal">{html.escape(phase["goal"])}</p>
-
-            <h4>Was drin ist</h4>
-            <p class="hint">{html.escape(phase["count"])} im Beispiel-Report:</p>
-            <ul class="items">{items}</ul>
+            <p class="hint">{html.escape(phase["count"])} im Beispiel-Report</p>
+            <details class="mehr">
+              <summary>Beispielbefunde</summary>
+              <ul class="items">{items}</ul>
+            </details>
           </article>""")
     return "".join(cards)
 
@@ -811,15 +847,15 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             f'{_csrf_feld()}'
             f'<input type="hidden" name="domain" value="{html.escape(kauf_domain)}">'
             f'<label class="zustimmung"><input type="checkbox" name="sofort" '
-            f'value="ja" required> Ich verlange ausdrücklich, dass Sie sofort '
-            f'mit der Leistung beginnen. Mir ist bekannt, dass ich mein '
+            f'value="ja" required> Ich verlange ausdrücklich, dass ihr sofort '
+            f'mit der Leistung beginnt. Mir ist bekannt, dass ich mein '
             f'Widerrufsrecht mit der vollständigen Erbringung verliere '
             f'(<a href="/widerruf">Widerrufsbelehrung</a>).</label>'
             f'<button type="submit" class="btn primary">Mit PayPal bezahlen</button>'
             f'</form></div>')
     elif kauf_domain:
         error_box += ('<div class="kaufbox"><p>Weitere Prüfungen sind derzeit '
-                      'nicht buchbar. Bitte versuchen Sie es morgen erneut.</p></div>')
+                      'nicht buchbar. Bitte versuch es morgen erneut.</p></div>')
     success_box = "" if not success_msg else f'<div class="status" role="status">{html.escape(success_msg)}</div>'
     phase_cards = _phase_cards_html()
     topbar = _topbar("/")
@@ -830,33 +866,16 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>Website-Audit: Sicherheit, Datenschutz und KI-Sichtbarkeit</title>
+      <title>{HOME_TITEL}</title>
       {FAVICON_LINKS}
-      {_head_meta("Website-Audit: Sicherheit, Datenschutz und KI-Sichtbarkeit", META_BESCHREIBUNG, "/")}
+      {_head_meta(HOME_TITEL, META_BESCHREIBUNG, "/")}
       <script type="application/ld+json">{_jsonld()}</script>
       <style>
         /* Hell ist der Standard. Dunkel gibt es nur über den Umschalter,
            deshalb bewusst kein prefers-color-scheme. Kontraste geprüft:
            Fließtext #41464d auf #ffffff 9.0:1, Links #0369a1 auf #ffffff
            5.9:1, weiße Schrift auf dem Knopf #0369a1 ebenfalls 5.9:1. */
-        :root {{
-          --plane:#ffffff; --surface:#f8fafc; --surface-2:#eef2f7;
-          --ink:#0b0b0b; --ink-2:#41464d; --ink-3:#6b7280;
-          --line:#e2e8f0; --line-strong:#cbd5e1;
-          --link:#0369a1; --link-hover:#075985;
-          --cta:#0369a1; --cta-ink:#ffffff;
-          --ok-bg:#e7f6e7; --ok-ink:#0a5c0a; --ok-line:#8fd08f;
-          --err-bg:#fbeceb; --err-ink:#a02020; --err-line:#e8a3a0;
-        }}
-        :root[data-theme="dark"] {{
-          --plane:#0f172a; --surface:#141d33; --surface-2:#1c2540;
-          --ink:#f1f5f9; --ink-2:#cbd5e1; --ink-3:#94a3b8;
-          --line:#243049; --line-strong:#33415c;
-          --link:#7dd3fc; --link-hover:#bae6fd;
-          --cta:#0284c7; --cta-ink:#ffffff;
-          --ok-bg:#0d2a16; --ok-ink:#b7f0c2; --ok-line:#1f5c33;
-          --err-bg:#2c1214; --err-ink:#fecaca; --err-line:#7f2a2a;
-        }}
+        {TOKENS_CSS}
         * {{ box-sizing: border-box; }}
         body {{ margin:0; font-family: Arial, Helvetica, sans-serif; background:var(--plane);
                 color:var(--ink-2); line-height:1.65; }}
@@ -882,12 +901,20 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .theme-toggle:hover {{ color:var(--ink); }}
 
         .container {{ max-width:1180px; margin:0 auto; padding:44px 20px 80px; }}
-        .hero {{ display:grid; grid-template-columns:1.15fr 0.85fr; gap:32px; align-items:start; }}
+        .hero {{ display:grid; grid-template-columns:1.05fr 0.95fr; gap:36px; align-items:start; }}
+        /* Formular, Zusicherung und der sekundaere Weg stehen in einer
+           Spalte: So folgen sie auch auf dem Telefon direkt aufeinander,
+           statt dass die Erklaerung den Scan nach unten schiebt. */
+        .hero-scan .cta-row {{ margin-top:14px; }}
         .eyebrow {{ display:inline-block; background:var(--surface-2); color:var(--link);
                     border:1px solid var(--line-strong); border-radius:999px; padding:6px 12px;
                     font-size:12px; letter-spacing:0.08em; text-transform:uppercase; }}
-        h1 {{ font-size:clamp(2.1rem, 4.4vw, 3.4rem); margin:18px 0 16px; }}
-        p.lead {{ color:var(--ink-2); font-size:1.08rem; line-height:1.7; }}
+        h1 {{ font-size:clamp(1.95rem, 4vw, 3rem); margin:18px 0 16px; max-width:16ch; }}
+        p.lead {{ color:var(--ink-2); font-size:1.08rem; line-height:1.7; max-width:60ch; }}
+        /* Die Zusicherungen stehen als eine Zeile unter dem Formular und
+           beantworten die drei Fragen, die sonst vom Absenden abhalten. */
+        p.reassure {{ margin:16px 0 0; color:var(--ink-3); font-size:0.92rem; }}
+        p.reassure b {{ color:var(--ink-2); font-weight:700; }}
         .cta-row {{ display:flex; flex-wrap:wrap; gap:12px; margin-top:24px; }}
         .btn {{ display:inline-flex; align-items:center; justify-content:center;
                 border-radius:11px; padding:13px 20px; text-decoration:none; font-weight:700; }}
@@ -896,8 +923,14 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .btn.secondary {{ background:var(--surface); border:1px solid var(--line-strong);
                           color:var(--link); }}
         .btn.secondary:hover {{ background:var(--surface-2); }}
+        /* Die Formularkarte ist das dominante Element der ersten
+           Bildschirmhöhe – deshalb kräftigerer Rand als bei den übrigen
+           Karten der Seite. */
         .card {{ background:var(--surface); border:1px solid var(--line); border-radius:18px;
                  padding:24px; }}
+        .card.scan {{ border:2px solid var(--line-strong); background:var(--plane); }}
+        .card.scan h2 {{ font-size:1.3rem; margin:0 0 4px; }}
+        .card.scan .field-hint.oben {{ margin:0 0 18px; }}
         .form-grid {{ display:grid; gap:16px; }}
         label {{ display:block; font-weight:700; margin-bottom:8px; color:var(--ink); }}
         input[type=text], input[type=email], select, textarea {{
@@ -907,9 +940,10 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         textarea {{ min-height:130px; resize:vertical; }}
         button[type=submit] {{ width:100%; border:none; border-radius:11px;
           background:var(--cta); color:var(--cta-ink); font-size:1rem; font-weight:700;
-          padding:14px 20px; cursor:pointer; }}
+          padding:15px 20px; cursor:pointer; }}
         button[type=submit]:hover {{ background:var(--link-hover); }}
-        .field-hint {{ margin:6px 0 0; color:var(--ink-3); font-size:0.86rem; line-height:1.5; }}
+        .field-hint {{ margin:6px 0 0; color:var(--ink-3); font-size:0.86rem; line-height:1.5;
+                       max-width:60ch; }}
         .consent {{ display:flex; gap:10px; align-items:flex-start; }}
         .consent input {{ width:20px; height:20px; flex:none; margin-top:2px; }}
         .consent label {{ font-weight:400; color:var(--ink-2); line-height:1.55;
@@ -920,17 +954,12 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
            eine dritte Spalte gaebe es nicht. */
         .grid-3.zwei {{ grid-template-columns:repeat(2, minmax(0,1fr)); }}
         .mini .btn {{ margin-top:14px; }}
-        .mini ul {{ margin:10px 0 0; padding-left:20px; }}
-        .mini li {{ margin:6px 0; }}
         .mini {{ background:var(--surface); border:1px solid var(--line); border-radius:16px;
                  padding:20px; }}
         .mini h3 {{ margin-top:0; font-size:1.05rem; }}
+        .mini p {{ margin:10px 0 0; }}
         .mini ul {{ margin:12px 0 0 18px; padding:0; line-height:1.75; }}
-        .audit-section {{ margin-top:72px; }}
-        .audit-grid {{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:20px; }}
-        .audit-grid section {{ background:var(--surface); border:1px solid var(--line);
-                               border-radius:16px; padding:20px; }}
-        .audit-grid h3 {{ margin-top:0; font-size:1.05rem; }}
+        .mini li {{ margin:6px 0; }}
         .status {{ margin-top:18px; background:var(--ok-bg); color:var(--ok-ink);
                    border:1px solid var(--ok-line); border-radius:11px; padding:13px 15px; }}
         .kaufbox {{ margin-top:14px; background:var(--surface-2);
@@ -942,34 +971,71 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         .error {{ margin-top:18px; background:var(--err-bg); color:var(--err-ink);
                   border:1px solid var(--err-line); border-radius:11px; padding:13px 15px; }}
         /* Bewusst nicht in der Akzentfarbe: Die Spende ist kein Handlungsziel
-           der Seite und soll sich vom Audit-Knopf unterscheiden. Dunkle
+           der Seite und soll sich vom Scan-Knopf unterscheiden. Dunkle
            Schrift auf dem Gold der Marke, Kontrast 11.6:1. */
-        .paypal {{ display:inline-block; margin-top:22px; background:#ffc439;
+        .paypal {{ display:inline-block; background:#ffc439;
                    border:1px solid #e0a800; color:#0b0b0b;
                    text-decoration:none; border-radius:11px; padding:11px 17px; font-weight:700; }}
         .paypal:hover {{ background:#f0b429; color:#0b0b0b; }}
         .hint {{ color:var(--ink-3); font-size:0.86rem; line-height:1.55; }}
         .ohne-abstand {{ margin-top:0; }}
         .abstand-oben {{ margin-top:10px; }}
-        .field-hint.inline {{ display:inline; }}
 
         .section {{ margin-top:76px; }}
-        .section > h2 {{ font-size:clamp(1.6rem, 3vw, 2.2rem); margin:0 0 10px; }}
+        .section > h2 {{ font-size:clamp(1.5rem, 3vw, 2.1rem); margin:0 0 10px; max-width:24ch; }}
         .section > p.intro {{ color:var(--ink-2); font-size:1.05rem; max-width:70ch; margin:0 0 24px; }}
+        .section > p.nachtrag {{ color:var(--ink-2); max-width:70ch; margin:24px 0 0; }}
+
+        /* Der Beleg-Auszug: nachgebaut aus dem Beispiel-Report, damit man
+           die Form eines Befundes sieht, ohne die Seite zu verlassen. */
+        .excerpt {{ margin-top:24px; background:var(--surface); border:1px solid var(--line);
+                    border-radius:16px; overflow:hidden; max-width:70ch; }}
+        .excerpt-head {{ display:flex; flex-wrap:wrap; gap:6px 16px; align-items:baseline;
+                         padding:14px 20px; border-bottom:1px solid var(--line);
+                         background:var(--surface-2); font-size:0.9rem; color:var(--ink-3); }}
+        .excerpt-head b {{ color:var(--ink); font-size:1rem; }}
+        .excerpt-body {{ padding:18px 20px; }}
+        .excerpt-body h3 {{ margin:10px 0 6px; font-size:1.05rem; }}
+        .excerpt-body p {{ margin:0; }}
+        .badge {{ display:inline-block; border-radius:999px; padding:3px 11px; font-size:0.74rem;
+                  font-weight:700; letter-spacing:0.05em; text-transform:uppercase;
+                  background:var(--err-bg); color:var(--err-ink); border:1px solid var(--err-line); }}
+        .excerpt dl {{ margin:16px 0 0; }}
+        .excerpt dt {{ font-size:0.72rem; letter-spacing:0.09em; text-transform:uppercase;
+                       color:var(--ink-3); margin-top:14px; }}
+        .excerpt dd {{ margin:4px 0 0; color:var(--ink-2); }}
+        .excerpt-meta {{ margin:18px 0 0; padding-top:12px; border-top:1px solid var(--line);
+                         color:var(--ink-3); font-size:0.84rem; }}
+
+        /* Aufklappbar statt weggelassen: Was unten steht, ist belegpflichtig
+           und darf nicht verschwinden – es muss nur nicht sofort im Weg
+           stehen. Die Zusammenfassung ist ein Touch-Ziel von 46 px. */
+        details.mehr {{ margin-top:18px; }}
+        details.mehr > summary {{ cursor:pointer; font-weight:700; color:var(--link);
+                                  list-style:none; padding:10px 0; }}
+        details.mehr > summary::-webkit-details-marker {{ display:none; }}
+        details.mehr > summary::before {{ content:"+ "; }}
+        details.mehr[open] > summary::before {{ content:"– "; }}
+        details.mehr[open] > summary {{ margin-bottom:4px; }}
+        details.mehr ul {{ margin:0 0 0 18px; padding:0; line-height:1.7; max-width:70ch; }}
+        details.mehr li {{ margin:6px 0; }}
+
         .phases {{ display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:12px; }}
         .phase {{ background:var(--surface); border:1px solid var(--line); border-radius:14px;
                   padding:16px; font-size:0.86rem; }}
         .phase h3 {{ margin:0; font-size:0.98rem; }}
         .phase .window {{ margin:4px 0 10px; color:var(--link); font-size:0.82rem; }}
-        .phase .goal {{ color:var(--ink-2); line-height:1.55; margin:0 0 14px; }}
-        .phase h4 {{ margin:14px 0 5px; font-size:0.72rem; letter-spacing:0.09em;
-                     text-transform:uppercase; color:var(--ink-3); }}
+        .phase .goal {{ color:var(--ink-2); line-height:1.55; margin:0 0 10px; }}
         .phase .items {{ margin:6px 0 0 16px; padding:0; line-height:1.5; }}
         .phase .items li {{ margin-bottom:6px; }}
-        .phase .hint {{ margin:6px 0 0; }}
+        .phase .hint {{ margin:0; }}
+        .phase details.mehr {{ margin-top:6px; }}
+        .phase details.mehr > summary {{ font-size:0.86rem; padding:9px 0; }}
         .calc {{ margin-top:22px; background:var(--surface); border:1px solid var(--line);
-                 border-radius:14px; padding:18px 20px; color:var(--ink-2); }}
+                 border-radius:14px; padding:18px 20px; color:var(--ink-2); max-width:70ch; }}
         .calc strong {{ color:var(--ink); }}
+        .calc p {{ margin:0 0 10px; }}
+        .calc p:last-child {{ margin-bottom:0; }}
 
         .steps {{ display:grid; grid-template-columns:repeat(auto-fit, minmax(230px,1fr));
                   gap:16px; list-style:none; margin:0; padding:0; }}
@@ -984,20 +1050,28 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         code {{ background:var(--surface-2); border:1px solid var(--line);
                 border-radius:5px; padding:1px 5px; font-size:0.92em; }}
         .honest {{ margin-top:20px; border-left:3px solid var(--link); padding:4px 0 4px 16px;
-                   color:var(--ink-2); }}
+                   color:var(--ink-2); max-width:70ch; }}
 
         footer.legal {{ margin-top:72px; border-top:1px solid var(--line); padding-top:20px;
                         color:var(--ink-3); font-size:0.92rem; }}
+        footer.legal p {{ max-width:70ch; }}
+        footer.legal .spende {{ margin-top:22px; }}
 
         a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
-        select:focus-visible {{ outline:3px solid var(--link); outline-offset:2px; }}
+        select:focus-visible, summary:focus-visible {{ outline:3px solid var(--link); outline-offset:2px; }}
         .skip {{ position:absolute; left:-9999px; top:0; background:var(--ink); color:var(--plane);
                  padding:12px 18px; border-radius:0 0 12px 0; font-weight:700; z-index:30; }}
         .skip:focus {{ left:0; }}
         @media (prefers-reduced-motion: reduce) {{ * {{ animation:none !important;
                  transition:none !important; scroll-behavior:auto !important; }} }}
         @media (max-width: 1100px) {{ .phases {{ grid-template-columns:repeat(2, minmax(0,1fr)); }} }}
-        @media (max-width: 900px) {{ .hero, .grid-3, .audit-grid {{ grid-template-columns:1fr; }} }}
+        @media (max-width: 900px) {{
+          .hero, .grid-3 {{ grid-template-columns:1fr; }}
+          /* Auf schmalen Geraeten kommt das Formular vor die Aufzaehlung der
+             Zusicherungen – oben soll der Scan stehen, nicht die Erklaerung. */
+          .hero {{ gap:24px; }}
+          h1 {{ max-width:none; }}
+        }}
         @media (max-width: 640px) {{
           .phases {{ grid-template-columns:1fr; }}
           .container {{ padding:30px 16px 56px; }}
@@ -1009,7 +1083,9 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           .cta-row {{ flex-direction:column; }}
           .cta-row .btn {{ width:100%; }}
           p.lead {{ font-size:1rem; }}
-          .mini, .audit-grid section, .steps li {{ padding:18px 16px; }}
+          .mini, .steps li {{ padding:18px 16px; }}
+          .excerpt-body {{ padding:16px; }}
+          .excerpt-head {{ padding:12px 16px; }}
           footer.legal {{ margin-top:48px; }}
         }}
         @media (max-width: 380px) {{
@@ -1024,31 +1100,30 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
       <main class="container" id="inhalt">
         <div class="hero">
           <div>
-            <h1>Aus dem Befund wird ein Plan – mit Phasen und Kostenrahmen.</h1>
-            <p class="lead">Passive Prüfung ohne Eingriff in Ihr System. Sie bekommen ein
-              Freigabeurteil, einen Phasenplan mit Kostenindikation und fertige
-              Aufgabenpakete, die Claude abarbeiten kann.</p>
-
-            <div class="cta-row">
-              <a class="btn primary" href="{BEISPIEL_REPORT}">Beispiel-Report</a>
-              <a class="btn secondary" href="#wege">Was kostet was?</a>
-            </div>
+            <p class="eyebrow">Kostenloser Website-Scan</p>
+            <h1>Wie sicher und zukunftsfähig ist deine Website?</h1>
+            <p class="lead">Prüfe deine Website auf Sicherheit, Datenschutz, SEO,
+              KI-Sichtbarkeit und Performance. Du erhältst einen verständlichen
+              Report mit Prioritäten, Belegen und konkreten nächsten Schritten.</p>
           </div>
-          <div class="card" id="anfrage">
-            <h2 class="ohne-abstand">Audit anfragen</h2>
+          <div class="hero-scan">
+          <div class="card scan" id="anfrage">
+            <h2 class="ohne-abstand">Deine Website kostenlos prüfen</h2>
+            <p class="field-hint oben">Ein kostenloser Scan je Domain innerhalb
+              von 24 Stunden.</p>
             <form method="post" action="/">
               {_csrf_feld()}
               <div class="form-grid">
                 <div>
-                  <label for="domain">Domain</label>
+                  <label for="domain">Deine Domain</label>
                   <input id="domain" name="domain" type="text" placeholder="beispiel.de" required>
                 </div>
                 <div>
-                  <label for="email">E-Mail</label>
-                  <input id="email" name="email" type="email" placeholder="sie@beispiel.de"
+                  <label for="email">Deine E-Mail-Adresse</label>
+                  <input id="email" name="email" type="email" placeholder="du@beispiel.de"
                          aria-describedby="email-hint" required>
-                  <p class="field-hint" id="email-hint">Muss zur geprüften Domain gehören –
-                    wir schicken den Bericht nur an ein Postfach dieser Domain.</p>
+                  <p class="field-hint" id="email-hint">Den Report senden wir nur an eine
+                    E-Mail-Adresse, die zu deiner Domain gehört.</p>
                 </div>
                 <div class="consent">
                   <input id="consent" name="consent" type="checkbox" value="ja" required>
@@ -1057,190 +1132,221 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                     damit einverstanden, dass meine Domain geprüft und der Bericht an
                     meine E-Mail-Adresse geschickt wird.</label>
                 </div>
-                <button type="submit">Audit anfragen</button>
+                <button type="submit">Website kostenlos scannen</button>
               </div>
             </form>
             {error_box}
             {success_box}
-            <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank" rel="noopener noreferrer">PayPal spenden</a>
+          </div>
+          <p class="reassure"><b>Kein Konto nötig</b> · Passiver Scan ·
+            Kein Eingriff in deine Website</p>
+          <div class="cta-row">
+            <a class="btn secondary" href="{BEISPIEL_REPORT}">Beispiel-Report ansehen</a>
+          </div>
           </div>
         </div>
 
-        <section class="section" id="umsetzung">
-          <h2>So läuft die Behebung</h2>
-          <p class="intro">Der Report endet nicht mit einer Liste, sondern mit Aufgaben,
-            die jemand abarbeiten kann – und mit einem Lauf, der prüft, ob es gewirkt hat.</p>
+        <p class="honest">Der Scan ruft deine Website so ab, wie es auch ein Besucher
+          tut: lesend, ohne Anmeldung, ohne Änderung. Bis zu {AUDIT_MAX_PAGES} Seiten,
+          17 Prüfbereiche, Ergebnis in wenigen Minuten als PDF per E-Mail.</p>
+
+        <section class="section" id="report">
+          <h2>Du bekommst nicht nur eine Fehlerliste.</h2>
+          <p class="intro">Der Report zeigt nicht nur, was auffällig ist, sondern auch,
+            wie relevant ein Befund ist, warum er wichtig ist, wie er sich beheben lässt,
+            was zuerst dran ist und welchen Aufwand die Behebung ungefähr verursacht.</p>
+          <div class="grid-3">
+            <div class="mini">
+              <h3>Klarer Status</h3>
+              <p>Du erkennst sofort, wo deine Website steht und welche Punkte
+                wirklich kritisch sind.</p>
+            </div>
+            <div class="mini">
+              <h3>Klare Prioritäten</h3>
+              <p>Befunde werden nach Dringlichkeit und sinnvollen
+                Umsetzungsphasen sortiert.</p>
+            </div>
+            <div class="mini">
+              <h3>Konkrete Maßnahmen</h3>
+              <p>Du erhältst Belege, Empfehlungen und konkrete nächste Schritte
+                statt einer bloßen Fehlerliste.</p>
+            </div>
+          </div>
+          <details class="mehr">
+            <summary>Was im Report im Einzelnen steht</summary>
+            <ul>
+              <li>Gesamtbewertung und Freigabeurteil: freigegeben, Prüfung nötig
+                oder blockiert</li>
+              <li>Einzelne Befunde mit Kritikalität und technischem Beleg</li>
+              <li>Empfehlung und Aufwandsschätzung je Befund</li>
+              <li>Maßnahmen, sortiert nach Umsetzungsphasen</li>
+              <li>Punkte, die ein automatischer Scan nicht beurteilen kann, und
+                Nachweise, die dafür fehlen</li>
+              <li>Performance-Daten aus Lighthouse und den Core Web Vitals</li>
+              <li>Sicherheits-, Datenschutz- und Consent-Indikatoren</li>
+              <li>SEO, GEO und die Sichtbarkeit in KI-Systemen</li>
+            </ul>
+          </details>
+        </section>
+
+        <section class="section" id="beispiel">
+          <h2>Sieh dir an, was du bekommst</h2>
+          <p class="intro">Der Beispiel-Report zeigt dir den vollständigen Aufbau
+            einer Prüfung – inklusive Bewertung, Befunden, Belegen, Prioritäten
+            und Maßnahmen.</p>
+          <div class="excerpt">
+            <p class="excerpt-head"><b>16 von 100 · Note E</b> Freigabe blockiert ·
+              15 Blocker · 34 hohe Befunde · Auszug aus dem Beispiel-Report</p>
+            <div class="excerpt-body">
+              <p class="badge">Blocker</p>
+              <h3>.env-Datei öffentlich erreichbar</h3>
+              <p>Produktive Geheimnisse bzw. Quellcode sind öffentlich abrufbar;
+                Zugangsdaten müssen rotiert werden.</p>
+              <dl>
+                <dt>Beleg</dt>
+                <dd><code>/.env</code> → HTTP 200 (49 Bytes)</dd>
+                <dt>Empfehlung</dt>
+                <dd>.env aus dem Webroot nehmen, Zugriff sperren und alle darin
+                  enthaltenen Zugangsdaten sofort rotieren.</dd>
+              </dl>
+              <p class="excerpt-meta">Aufwand 0,3–2,0 h · OBSERVED · technisch
+                beobachtet · Behebung automatisierbar</p>
+            </div>
+          </div>
+          <div class="cta-row">
+            <a class="btn secondary" href="{BEISPIEL_REPORT}">Beispiel-Report ansehen</a>
+          </div>
+        </section>
+
+        <section class="section" id="pruefung">
+          <h2>Was der Scan prüft</h2>
+          <p class="intro">17 Prüfbereiche, gruppiert nach dem, was sie dir sagen.</p>
+          <div class="grid-3">
+            <div class="mini">
+              <h3>Sicherheit</h3>
+              <p>HTTPS, Zertifikate, Security Header, Cookies und öffentlich
+                erreichbare sensible Dateien.</p>
+            </div>
+            <div class="mini">
+              <h3>Datenschutz</h3>
+              <p>Consent-Mechanismen, Tracking vor Einwilligung, technische
+                Hinweise zu Datenschutzanforderungen.</p>
+            </div>
+            <div class="mini">
+              <h3>SEO &amp; technische Qualität</h3>
+              <p>Title, Description, Canonical, Sitemap, strukturierte Daten,
+                technische Auffindbarkeit.</p>
+            </div>
+            <div class="mini">
+              <h3>KI-Sichtbarkeit</h3>
+              <p>llms.txt, KI-Crawler, technische Blockaden, Voraussetzungen für
+                Sichtbarkeit in KI-Systemen.</p>
+            </div>
+            <div class="mini">
+              <h3>Performance</h3>
+              <p>Lighthouse, Core Web Vitals, konkrete Hinweise auf
+                Performance-Probleme.</p>
+            </div>
+          </div>
+          <p class="honest"><strong>Jeder Befund sagt dazu, worauf er beruht.</strong>
+            <em>Technisch beobachtet</em> heißt: der Scan hat es selbst gemessen.
+            Andere Punkte lassen sich nur organisatorisch belegen – etwa ein
+            Löschkonzept oder ein Verzeichnis der Verarbeitungstätigkeiten; dort
+            weist der Report aus, welcher Nachweis fehlt. Rechtliche Einordnungen
+            sind technische Indikatoren und ersetzen keine Rechtsberatung.</p>
+          <details class="mehr">
+            <summary>Wie die Ladezeit gemessen wird</summary>
+            <p class="intro">Die Ladezeit wird nicht geschätzt, sondern bei Google
+              gemessen – über dieselbe Schnittstelle, aus der PageSpeed Insights
+              seine Werte bezieht. Der Bericht zeigt beides getrennt: den
+              <b>Laborwert</b>, der unter genormten Bedingungen entsteht und
+              Vergleiche erlaubt, und die <b>Felddaten</b> echter Besucher der
+              letzten 28 Tage – den Wert, nach dem Google tatsächlich rankt.
+              Weichen beide auseinander, gilt das Feld.</p>
+          </details>
+        </section>
+
+        <section class="section" id="ablauf">
+          <h2>So funktioniert der Scan</h2>
           <ol class="steps">
             <li>
               <span class="step" aria-hidden="true">1</span>
-              <h3>Scan</h3>
-              <p>Passiver Abruf der Seite. Kein Eingriff, keine Last, kein Login nötig.</p>
+              <h3>Domain eingeben</h3>
+              <p>Du gibst deine Website und deine E-Mail-Adresse ein.</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">2</span>
-              <h3>Report mit Freigabeurteil</h3>
-              <p>Freigegeben, Prüfung nötig oder blockiert – mit Beleg zu jedem Befund.</p>
+              <h3>Website wird geprüft</h3>
+              <p>Der Scan analysiert passiv die von außen sichtbaren Bereiche
+                deiner Website.</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">3</span>
-              <h3>Aufgabenpakete für Claude</h3>
-              <p>Ein Ordner <code>claude-fixes/</code> mit Projektplan, Prompts,
-                Dateilisten und <code>run.sh</code>.</p>
+              <h3>Report erhalten</h3>
+              <p>Du bekommst Bewertung, Befunde, Prioritäten und konkrete
+                Empfehlungen.</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">4</span>
-              <h3>Verifikationslauf</h3>
-              <p>Erneuter Scan mit <code>--expect-resolved</code>: Er bestätigt technisch,
-                dass der Befund weg ist.</p>
+              <h3>Verbesserungen prüfen</h3>
+              <p>Nach Änderungen kannst du erneut scannen und sehen, ob die
+                Befunde behoben sind.</p>
             </li>
           </ol>
-          <p class="honest" id="backend-hinweis"><strong>Was von außen sichtbar ist, hat
-            eine Grenze.</strong> Die kostenlose Prüfung sieht nur, was ein Besucher auch
-            sieht – Seiten, Header, Zertifikat, ausgelieferte Skripte. Alles hinter einer
-            Anmeldung bleibt zu: Benutzerkonten, Plugin-Stände, Datenbank,
-            Server-Konfiguration. Dafür gibt es das
-            <a href="#backend">Backend-Audit</a>.</p>
-          <p class="honest"><strong>Automatisierbar heißt „Claude erstellt den Entwurf",
-            nicht „läuft ohne Aufsicht durch".</strong> Rechtliche Einordnungen, Nachweise
-            und Freigaben bleiben beim Menschen. Die 94 % im Beispiel sind der Anteil der
-            Befunde, für die ein Aufgabenpaket erzeugt wird – nicht der Anteil, der sich
-            von selbst erledigt.</p>
         </section>
 
-        <div class="grid-3">
-          <div class="mini">
-            <h3>Was wird gecrawlt?</h3>
-            <ul>
-              <li>HTTPS/TLS und SSL-Zertifikat</li>
-              <li>Security Headers, CSP, Cookies, CORS</li>
-              <li>Open Graph, Canonical, Sitemap, Robots</li>
-              <li>llms.txt + KI-Crawler-Sichtbarkeit</li>
-              <li>Datenschutz- und Consent-Prüfung</li>
-            </ul>
-          </div>
-          <div class="mini">
-            <h3>Was bekommt der Kunde?</h3>
-            <ul>
-              <li>Audit-Freigabe, Review oder Blocker</li>
-              <li>Maßnahmen mit Aufwandsschätzung</li>
-              <li>Technische Belege und Empfehlungen</li>
-              <li>Phasenplan und Kostenindikator</li>
-              <li>E-Mail mit Ergebnis und PayPal-Link</li>
-            </ul>
-          </div>
-          <div class="mini">
-            <h3>Warum wichtig?</h3>
-            <ul>
-              <li>Wiederkehrende Prüfung für neue Projekte</li>
-              <li>DSGVO- und TDDDG-Compliance</li>
-              <li>SEO/GEO-Performance im Blick</li>
-              <li>KI/AI-Act und technische Sicherheit</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="audit-section">
-          <h2>Beispiel-Inhalt des Audit-Reports</h2>
-          <div class="audit-grid">
-            <section>
-              <h3>Sicherheit</h3>
-              <ul>
-                <li>HSTS, X-Frame-Options und CSP-Prüfung</li>
-                <li>Cookie-Sicherheit, Mixed Content und CSRF</li>
-                <li>Offene Dateien wie .env, .git, .bak und Debug-Logs</li>
-              </ul>
-            </section>
-            <section>
-              <h3>SEO &amp; GEO</h3>
-              <ul>
-                <li>Title, Description, Canonical und Open Graph</li>
-                <li>hreflang, strukturierte Daten und Sitemap</li>
-                <li>llms.txt, KI-Crawler-Blockaden und Sichtbarkeit</li>
-              </ul>
-            </section>
-            <section>
-              <h3>Datenschutz &amp; DSGVO</h3>
-              <ul>
-                <li>Consent-Mechanik, Tracking vor Einwilligung</li>
-                <li>Impressum, Kontaktwege und Datenschutzhinweise</li>
-                <li>Nachweise für Aufzeichnungen und Rechteeinsicht</li>
-              </ul>
-            </section>
-            <section>
-              <h3>Ladezeit &amp; Core Web Vitals</h3>
-              <ul>
-                <li>Google Lighthouse: Punktestand und alle Laborwerte</li>
-                <li>Core Web Vitals aus echtem Nutzerverkehr, als Tortendiagramm
-                  je Metrik</li>
-                <li>Einzelmaßnahmen mit beziffertem Zeitgewinn in Sekunden</li>
-              </ul>
-            </section>
-          </div>
-          <p class="intro">Die Ladezeit wird nicht geschätzt, sondern bei Google
-            gemessen – über dieselbe Schnittstelle, aus der PageSpeed Insights
-            seine Werte bezieht. Der Bericht zeigt beides getrennt: den
-            <b>Laborwert</b>, der unter genormten Bedingungen entsteht und
-            Vergleiche erlaubt, und die <b>Felddaten</b> echter Besucher der
-            letzten 28 Tage – den Wert, nach dem Google tatsächlich rankt.
-            Weichen beide auseinander, gilt das Feld.</p>
-        </div>
-
         <section class="section" id="wege">
-          <h2>Zwei Wege – von aussen oder von innen</h2>
-          <p class="intro">Der Unterschied ist nicht der Preis, sondern was die
-            Prüfung sehen kann. Von aussen sieht sie, was jeder Besucher sieht.
-            Mit einem Zugang sieht sie, was hinter der Anmeldung liegt: genaue
-            Erweiterungsversionen, ausstehende Updates, Benutzerrollen.</p>
+          <h2>Einmal prüfen oder dauerhaft im Blick behalten</h2>
           <div class="grid-3 zwei">
             <div class="mini">
-              <h3>Ohne Konto</h3>
-              <p><b>Prüfung von aussen.</b> Domain und E-Mail eintragen, Bericht
-                kommt als PDF. Keine Anmeldung, keine Daten von Ihnen ausser der
-                Adresse, an die der Bericht geht.</p>
-              <ul>
-                <li><b>Eine Prüfung je Domain und 24 Stunden – kostenlos.</b></li>
-                <li>Mehr im selben Zeitraum: {bezahlung.PRUEFUNGEN_JE_KAUF} weitere
-                  für {html.escape(bezahlung.preis_text())}, einmalig und ohne Abo.</li>
-                <li>17 Prüfbereiche, Freigabeurteil, Phasenplan, Kostenindikation.</li>
-              </ul>
-              <a class="btn secondary" href="#anfrage">Jetzt prüfen lassen</a>
+              <h3>Einmal prüfen – ohne Konto</h3>
+              <p><b>Ein Scan reicht dir? Dann brauchst du kein Konto.</b> Domain
+                und E-Mail-Adresse eingeben, der Report kommt als PDF. Wir
+                speichern nichts von dir außer der Adresse, an die er geht.</p>
+              <a class="btn secondary" href="#anfrage">Scan starten</a>
             </div>
             <div class="mini">
-              <h3>Mit Konto</h3>
-              <p><b>Zusätzlich die Innenansicht.</b> Im Portal hinterlegen Sie
-                nach einem Domain-Nachweis einen Lesezugang zu Ihrem
-                Redaktionssystem oder Shop. Erst damit wird sichtbar, was von
-                aussen prinzipiell unsichtbar bleibt.</p>
+              <h3>Dauerhaft im Blick behalten</h3>
+              <p><b>Du möchtest deine Website dauerhaft im Blick behalten?</b>
+                Mit einem kostenlosen Konto bleiben deine Reports gespeichert.
+                Du kannst Ergebnisse vergleichen und deine Website regelmäßig
+                erneut prüfen.</p>
               <ul>
-                <li><b>Ebenfalls eine Prüfung je Domain und 24 Stunden –
-                  kostenlos.</b> Darüber hinaus derselbe Preis wie oben.</li>
-                <li>Berichte bleiben gespeichert, mit Verlauf und Vergleich
-                  zweier Läufe.</li>
-                <li>Wiederholte Prüfungen nach Plan, wöchentlich oder monatlich.</li>
+                <li>Reports dauerhaft speichern</li>
+                <li>Entwicklung über mehrere Läufe verfolgen</li>
+                <li>Zwei Scans miteinander vergleichen</li>
+                <li>Wiederkehrende Prüfungen, wöchentlich oder monatlich</li>
+                <li>Mehrere Domains in einem Konto verwalten</li>
+                <li>Lesezugang für den <a href="#backend">Backend-Audit</a> hinterlegen</li>
               </ul>
-              <a class="btn primary" href="{PORTAL_URL}/registrieren">Konto anlegen</a>
+              <a class="btn primary" href="{PORTAL_URL}/registrieren">Kostenloses Konto anlegen</a>
             </div>
           </div>
-          <p class="intro">Das Kontingent hängt an der Domain, nicht am Konto –
-            eine bezahlte Prüfung gilt also auf beiden Wegen. Warum überhaupt
-            eine Grenze: Jede Prüfung erzeugt Last auf einer fremden Seite und
-            Rechenzeit bei uns, und dieselbe Domain fünfmal am Tag zu prüfen
-            liefert fünfmal fast dasselbe Ergebnis.</p>
+        </section>
+
+        <section class="section" id="umsetzung">
+          <h2>Vom Befund zur Umsetzung</h2>
+          <p class="intro">Viele technische Befunde lassen sich direkt in
+            strukturierte Aufgaben für Claude überführen. Du erhältst
+            Projektinformationen, Prompts und Dateihinweise als Grundlage für die
+            Umsetzung – als Ordner <code>claude-fixes/</code> neben dem Report.</p>
+          <p class="honest"><strong>Claude erstellt die technische Grundlage.
+            Prüfung, Freigabe und rechtliche Bewertung bleiben beim Menschen.</strong>
+            Die 94 % im Beispiel sind der Anteil der Befunde, für die ein
+            Aufgabenpaket erzeugt wird – nicht der Anteil, der sich von selbst
+            erledigt.</p>
+          <p class="nachtrag">Ob es gewirkt hat, sagt dir ein erneuter Scan: Er
+            prüft gezielt nach, ob der Befund verschwunden ist.</p>
         </section>
 
         <section class="section" id="backend">
-          <h2>Backend-Audit – was dabei zusätzlich sichtbar wird</h2>
-          <p class="intro">Die Prüfung von außen ist passiv: Sie meldet sich nirgends
-            an und sieht deshalb nur die Außenseite. Wer wissen will, wie es hinter
-            der Anmeldung aussieht, hinterlegt im
+          <h2>Noch tiefer prüfen</h2>
+          <p class="intro">Der normale Scan sieht deine Website so, wie sie auch ein
+            Besucher sieht. Für Bereiche hinter einer Anmeldung gibt es zusätzlich
+            den Backend-Audit. Dafür hinterlegst du im
             <a href="{PORTAL_URL}">Portal</a> einen Lesezugang – nach einem
-            Domain-Nachweis, damit niemand fremde Systeme prüfen lässt. Dafür
-            brauchen Sie ein Konto; die Prüfung selbst starten Sie dann
-            selbst.</p>
-          <p class="intro">Für alles, was darüber hinausgeht – manuelle Prüfung,
-            Code-Analyse, eigene Webanwendungen – gibt es das
-            <a href="/system-audit">System-Audit auf Anfrage</a>. Das ist eine
-            gesonderte Vereinbarung mit Angebot, kein Selbstbedienungsknopf.</p>
+            Domain-Nachweis, damit niemand fremde Systeme prüfen lässt. Du brauchst
+            dafür ein Konto; die Prüfung selbst startest du dann selbst.</p>
           <div class="grid-3">
             <div class="mini">
               <h3>Was dabei zusätzlich geprüft wird</h3>
@@ -1269,28 +1375,54 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <div class="mini">
               <h3>Wie wir damit umgehen</h3>
               <ul>
-                <li>Zugang nur für den vereinbarten Zeitraum, danach von Ihnen entzogen</li>
-                <li>Eigenes Konto für die Prüfung, kein geteiltes Admin-Passwort</li>
-                <li>Zugangsdaten kommen nie über dieses Formular</li>
+                <li>Zugang nur für den vereinbarten Zeitraum, danach entziehst du ihn wieder</li>
+                <li>Eigenes Konto mit Leserechten für die Prüfung, kein geteiltes
+                  Admin-Passwort</li>
+                <li>Keine unnötigen Rechte; es wird nichts installiert, nichts
+                  geändert, nichts gelöscht</li>
+                <li>Zugangsdaten kommen nie über das öffentliche Formular</li>
                 <li>Umfang, Aufwand und Preis werden vorher schriftlich vereinbart</li>
               </ul>
             </div>
           </div>
-          <p class="calc">
-            <strong>Anfragen:</strong> Schreiben Sie an
-            <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a> mit der Domain und
-            dem eingesetzten System. Sie bekommen einen Vorschlag über Umfang und Preis;
-            der Zugang wird erst danach eingerichtet.
-            <strong>Kostenpflichtig, keine Selbstbedienung.</strong>
-          </p>
+          <div class="calc">
+            <p><strong>Noch weiter: das System-Audit auf Anfrage.</strong> Für alles,
+            was über den Backend-Audit hinausgeht – manuelle Prüfung, Code-Analyse,
+            eigene Webanwendungen – schreib an
+            <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a> mit der Domain
+            und dem eingesetzten System. Du bekommst einen Vorschlag über Umfang und
+            Preis; der Zugang wird erst danach eingerichtet. Das ist eine gesonderte,
+            <strong>kostenpflichtige</strong> Vereinbarung, kein Selbstbedienungsknopf.
+            <a href="/system-audit">System-Audit anfragen</a></p>
+          </div>
         </section>
 
         <section class="section" id="phasen">
-          <h2>Die fünf Phasen</h2>
-          <p class="intro">Jeder Befund landet in genau einer Phase. Die Fenster und Ziele
-            stammen aus dem Werkzeug selbst, die Zahlen aus dem
+          <h2>Was solltest du zuerst beheben?</h2>
+          <p class="intro">Nicht jeder Befund ist gleich wichtig. Deshalb ordnet der
+            Report Maßnahmen nach Dringlichkeit und sinnvoller Reihenfolge. Jeder
+            Befund landet in genau einer Phase; die Fenster und Ziele stammen aus dem
+            Werkzeug selbst, die Zahlen aus dem
             <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
           <div class="phases">{phase_cards}</div>
+        </section>
+
+        <section class="section" id="preise">
+          <h2>Was kostet ein Scan?</h2>
+          <p class="intro">Ein Scan je Domain und 24 Stunden ist kostenlos. Brauchst
+            du im selben Zeitraum mehr, gibt es {bezahlung.PRUEFUNGEN_JE_KAUF} weitere
+            Prüfungen für {html.escape(bezahlung.preis_text())} – einmalig, kein Abo,
+            keine Anmeldung.</p>
+          <div class="calc">
+            <p>Das Kontingent hängt an der Domain, nicht am Konto – eine bezahlte
+              Prüfung gilt also mit und ohne Konto.</p>
+            <p><strong>Warum überhaupt eine Grenze:</strong> Jede Prüfung erzeugt Last
+              auf einer fremden Seite und Rechenzeit bei uns, und dieselbe Domain
+              fünfmal am Tag zu prüfen liefert fünfmal fast dasselbe Ergebnis.</p>
+          </div>
+          <div class="cta-row">
+            <a class="btn secondary" href="#anfrage">Scan starten</a>
+          </div>
         </section>
 
         <footer class="legal">
@@ -1301,7 +1433,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a>. Aufwände und Kosten sind
             Spannen zur Budgetplanung, kein Angebot.</p>
           <p><a href="{PORTAL_URL}">Portal</a> ·
-            <a href="/system-audit">System Audit</a> · <a href="/hilfe">Hilfe</a> ·
+            <a href="/system-audit">System-Audit</a> · <a href="/hilfe">Hilfe</a> ·
             <a href="/kontakt">Kontakt</a> ·
             <a href="/datenschutz">Datenschutz</a> ·
             <a href="/nutzungsbedingungen">Nutzungsbedingungen</a> ·
@@ -1310,6 +1442,10 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <a href="{BEISPIEL_REPORT}">Beispiel-Report</a></p>
           <p>{ANBIETER["name"]} · {ANBIETER["strasse"]} · {ANBIETER["ort"]} ·
             <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a></p>
+          <p class="spende">Der Scan ist kostenlos. Wenn du das Projekt
+            unterstützen möchtest:<br>
+            <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank"
+               rel="noopener noreferrer">PayPal spenden</a></p>
         </footer>
       </main>
       {theme_script}
@@ -1342,12 +1478,17 @@ THEME_JS = """
 """
 THEME_SCRIPT = f"<script>{THEME_JS}</script>"
 
+# Beschriftet aus der Sicht dessen, der die Seite zum ersten Mal sieht:
+# „Scan starten" statt „Audit anfragen", „Der Report" statt der internen
+# Produktsprache. Die Sprungmarken #anfrage und #backend bleiben, weil das
+# Portal und die Hilfeseite darauf verweisen.
 MENU = [
-    ("/#anfrage", "Audit anfragen"),
-    ("/#umsetzung", "Ablauf"),
-    ("/#wege", "Preise"),
+    ("/#anfrage", "Scan starten"),
+    ("/#report", "Der Report"),
+    ("/#ablauf", "Ablauf"),
+    ("/#wege", "Mit oder ohne Konto"),
+    ("/#preise", "Preise"),
     ("/#backend", "Backend-Audit"),
-    ("/#phasen", "Phasen"),
     ("/beispiel-report", "Beispiel-Report"),
     ("/hilfe", "Hilfe"),
     ("/kontakt", "Kontakt"),
@@ -1362,6 +1503,10 @@ def _topbar(aktiv: str = "") -> str:
     selbstbedient läuft – wer ein Konto anlegt, kommt direkt daran. Zwei
     Knöpfe statt einem: Anmelden für alle, die schon ein Konto haben, und
     Konto anlegen als der Weg, der die Backend-Prüfung freischaltet.
+
+    Beide zweitrangig, seit dem 2026-08-23: Als primäre Knöpfe standen sie
+    in derselben Farbe wie der Scan-Knopf und nahmen ihm die erste
+    Bildschirmhöhe. Das Konto ist der zweite Schritt, nicht der erste.
     """
 
     punkte = "".join(
@@ -1374,8 +1519,8 @@ def _topbar(aktiv: str = "") -> str:
         <div class="topbar-inner">
           <a class="brand" href="/">websecureaudit</a>
           <nav class="topnav" aria-label="Hauptmenü">{punkte}</nav>
-          <a class="btn primary small" href="{PORTAL_URL}/anmelden">Anmelden</a>
-          <a class="btn primary small" href="{PORTAL_URL}/registrieren">Konto anlegen</a>
+          <a class="btn secondary small" href="{PORTAL_URL}/anmelden">Anmelden</a>
+          <a class="btn secondary small" href="{PORTAL_URL}/registrieren">Konto anlegen</a>
           <button class="theme-toggle" id="theme-toggle" type="button"
                   aria-pressed="false">Dunkel</button>
         </div>
@@ -1410,7 +1555,9 @@ SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
 SITEMAP_STAND = "2026-08-16"
 DATENSCHUTZ_STAND = "22. August 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
-META_BESCHREIBUNG = ("Automatisiertes Website-Audit: Sicherheit, Datenschutz, SEO, KI-Sichtbarkeit und Pflichtangaben. Domain eingeben, Bericht als PDF per E-Mail.")
+META_BESCHREIBUNG = ("Prüfe deine Website kostenlos auf Sicherheit, Datenschutz, SEO "
+                    "und KI-Sichtbarkeit. Du bekommst einen Report mit Prioritäten, "
+                    "Belegen und nächsten Schritten.")
 
 FAVICON_LINKS = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
                  '<link rel="apple-touch-icon" href="/favicon.svg">')
@@ -1657,24 +1804,7 @@ def _doc_page(title: str, body: str, aktiv: str = "",
       {FAVICON_LINKS}
       {_head_meta(title + " – websecureaudit", beschreibung or META_BESCHREIBUNG, pfad or aktiv or "/")}
       <style>
-        :root {{
-          --plane:#ffffff; --surface:#f8fafc; --surface-2:#eef2f7;
-          --ink:#0b0b0b; --ink-2:#41464d; --ink-3:#6b7280;
-          --line:#e2e8f0; --line-strong:#cbd5e1;
-          --link:#0369a1; --link-hover:#075985;
-          --cta:#0369a1; --cta-ink:#ffffff;
-          --ok-bg:#e7f6e7; --ok-ink:#0a5c0a; --ok-line:#8fd08f;
-          --err-bg:#fbeceb; --err-ink:#a02020; --err-line:#e8a3a0;
-        }}
-        :root[data-theme="dark"] {{
-          --plane:#0f172a; --surface:#141d33; --surface-2:#1c2540;
-          --ink:#f1f5f9; --ink-2:#cbd5e1; --ink-3:#94a3b8;
-          --line:#243049; --line-strong:#33415c;
-          --link:#7dd3fc; --link-hover:#bae6fd;
-          --cta:#0284c7; --cta-ink:#ffffff;
-          --ok-bg:#0d2a16; --ok-ink:#b7f0c2; --ok-line:#1f5c33;
-          --err-bg:#2c1214; --err-ink:#fecaca; --err-line:#7f2a2a;
-        }}
+        {TOKENS_CSS}
         * {{ box-sizing:border-box; }}
         body {{ margin:0; font-family:Arial, Helvetica, sans-serif; background:var(--plane);
                 color:var(--ink-2); line-height:1.7; }}
@@ -1695,6 +1825,9 @@ def _doc_page(title: str, body: str, aktiv: str = "",
                 background:var(--cta); color:var(--cta-ink); }}
         .btn:hover {{ background:var(--link-hover); color:var(--cta-ink); }}
         .btn.small {{ padding:7px 14px; font-size:0.9rem; }}
+        .btn.secondary {{ background:var(--surface); border:1px solid var(--line-strong);
+                          color:var(--link); }}
+        .btn.secondary:hover {{ background:var(--surface-2); color:var(--link-hover); }}
         .theme-toggle {{ border:1px solid var(--line-strong); background:var(--surface);
                          color:var(--ink-2); border-radius:999px; padding:6px 13px;
                          font:inherit; font-size:0.88rem; cursor:pointer; }}
