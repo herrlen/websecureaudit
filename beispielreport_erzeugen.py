@@ -30,6 +30,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "webaudit"))
 PORT = 8099
 ZIEL = Path(__file__).resolve().parent / "beispielreport.html"
 
+# Geprueft wird ein Mock-Server auf localhost. In den Belegen stuende damit
+# ueberall "http://127.0.0.1:8099" - eine Adresse, die im Beispiel-Report
+# niemandem etwas sagt und wie ein Versehen aussieht. Vor dem Schreiben
+# wird der Host deshalb durch eine erfundene Beispieldomain ersetzt. Das
+# aendert nur die Anzeige: Gescannt wurde der Mock, jeder Befund und jede
+# Zahl stammt von dort.
+ANZEIGE_HOST = "mustersecurereport.de"
+
 
 def _beispiel_antwort() -> dict:
     """Eine nachgebaute PageSpeed-Antwort für den Mustershop.
@@ -142,6 +150,8 @@ def main() -> int:
         plan = build_roadmap(result, config.rates)
         info = claudeplan.generate(result, plan, Path(tempfile.mkdtemp()))
         html = render_html(result, summary, plan, info, "1.12.0")
+        html = (html.replace(f"127.0.0.1:{PORT}", ANZEIGE_HOST)
+                    .replace("127.0.0.1", ANZEIGE_HOST))
         ZIEL.write_text(html, encoding="utf-8")
         print(f"{ZIEL.name}: {len(html)} Zeichen, {len(result.findings)} Befunde, "
               f"Note {summary['grade']} ({summary['overall']}/100)")

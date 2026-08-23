@@ -12,7 +12,12 @@
   <a class="skip" href="#inhalt">Direkt zum Inhalt</a>
   <div class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="/">websecureaudit<span> · Portal</span></a>
+      {# Der Markenname fuehrt auf die Hauptseite, der Zusatz auf die
+         Portaluebersicht. Vorher fuehrte beides auf "/" - also nie zurueck
+         nach websecureaudit.de, weil das Portal eine eigene Subdomain ist
+         und "/" hier die Uebersicht meint. #}
+      <span class="brand"><a href="{{ seite_url }}">websecureaudit</a><a
+        class="brand-zusatz" href="/"> · Portal</a></span>
       <nav class="topnav" aria-label="Portalmenü">
         {# Einmal hier statt in jeder Vorlage: Ein Menuepunkt, der auf einer
            Seite fehlt, ist sonst nicht zu bemerken. #}
@@ -28,13 +33,16 @@
           {% endif %}
         {% endblock %}
       </nav>
+      {# Der Weg zurueck zur Hauptseite stand bis zum 2026-08-23 nur fuer
+         Abgemeldete in der Kopfleiste. Wer angemeldet war, kam von hier aus
+         gar nicht mehr auf websecureaudit.de - das Portal liegt auf einer
+         eigenen Subdomain, das Logo fuehrt also nur auf die Portaluebersicht. #}
+      <a class="btn small zweitrangig-link" href="{{ seite_url }}">Zur Website</a>
       {% if konto %}
         <form method="post" action="/abmelden" class="topform">
           <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
           <button type="submit" class="btn small zweitrangig">Abmelden</button>
         </form>
-      {% else %}
-        <a class="btn small" href="{{ seite_url }}">Zur Website</a>
       {% endif %}
     </div>
   </div>
@@ -43,6 +51,7 @@
   </main>
   <footer class="fuss">
     <p>
+      <a href="{{ seite_url }}">websecureaudit.de</a> ·
       <a href="{{ seite_url }}/hilfe">Hilfe</a> ·
       <a href="{{ seite_url }}/kontakt">Kontakt</a> ·
       <a href="{{ seite_url }}/datenschutz">Datenschutz</a> ·

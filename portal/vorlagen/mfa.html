@@ -4,8 +4,8 @@
    Seiten, die ohnehin wieder hierher zurückschicken. #}{% endblock %}
 {% block inhalt %}
   <h1>Noch ein Schritt</h1>
-  <p class="lead">Angemeldet als <b>{{ konto_mail }}</b>. Bitte bestätigen Sie
-    mit Ihrem zweiten Faktor.</p>
+  <p class="lead">Angemeldet als <b>{{ konto_mail }}</b>. Bitte bestätige
+    mit deinem zweiten Faktor.</p>
 
   {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
 
@@ -36,7 +36,7 @@
 
     <details class="nav-klapp">
       <summary>Kein Gerät zur Hand?</summary>
-      <p class="klein">Verwenden Sie einen Ihrer Wiederherstellungscodes. Jeder
+      <p class="klein">Verwende einen deiner Wiederherstellungscodes. Jeder
         gilt genau einmal.</p>
       <form method="post" action="/mfa">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">

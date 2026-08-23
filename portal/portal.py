@@ -264,7 +264,7 @@ def registrieren_absenden():
                                **werte), 400
     if request.form.get("einverstanden") != "ja":
         return render_template("registrieren.html", fehler=(
-            "Bitte bestätigen Sie, dass Sie die Datenschutzerklärung gelesen "
+            "Bitte bestätige, dass du die Datenschutzerklärung gelesen "
             "haben."), **werte), 400
     try:
         anmeldung.registrieren(werte["email"], werte["benutzername"],
@@ -274,7 +274,7 @@ def registrieren_absenden():
     except Exception:  # noqa: BLE001
         _LOG.exception("Registrierung fehlgeschlagen")
         return render_template("registrieren.html", fehler=(
-            "Das hat gerade nicht geklappt. Bitte versuchen Sie es in ein paar "
+            "Das hat gerade nicht geklappt. Bitte versuch es in ein paar "
             "Minuten erneut."), **werte), 500
     return render_template("registrieren.html", gesendet=True,
                            email=werte["email"])
@@ -321,7 +321,7 @@ def anmelden_absenden():
     except Exception:  # noqa: BLE001
         _LOG.exception("Anmeldung fehlgeschlagen")
         return render_template("anmelden.html", fehler=(
-            "Die Anmeldung hat gerade nicht geklappt. Bitte versuchen Sie es "
+            "Die Anmeldung hat gerade nicht geklappt. Bitte versuch es "
             "in ein paar Minuten erneut.")), 500
     return _sitzung_setzen(sitzungstoken, url_for("start"))
 
@@ -574,7 +574,7 @@ def zugang_speichern(domain_id: int):
     _anmeldung_noetig()
     if request.form.get("verstanden") != "ja":
         return _domain_seite(domain_id, zugang_fehler=(
-            "Bitte bestätigen Sie, dass Sie zur Hinterlegung berechtigt "
+            "Bitte bestätige, dass du zur Hinterlegung berechtigt "
             "sind.")), 400
     try:
         zugaenge.speichern(g.konto.id, domain_id, request.form.get("art", ""),
@@ -587,7 +587,7 @@ def zugang_speichern(domain_id: int):
         # oder den Schluesselzustand beschreibt, ist selbst eine Auskunft.
         _LOG.exception("Zugang konnte nicht gespeichert werden")
         return _domain_seite(domain_id, zugang_fehler=(
-            "Der Zugang konnte nicht gespeichert werden. Bitte versuchen Sie "
+            "Der Zugang konnte nicht gespeichert werden. Bitte versuch es "
             "es später erneut.")), 500
     return _domain_seite(domain_id, zugang_gespeichert=True)
 

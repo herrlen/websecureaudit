@@ -1,21 +1,24 @@
 {% extends "grundgeruest.html" %}
 {% block titel %}Registrieren{% endblock %}
 {% block inhalt %}
-  <h1>Konto anlegen</h1>
+  <h1>{{ 'Konto anlegen' if gesendet else 'Behalte deine Website im Blick' }}</h1>
   {% if gesendet %}
     <div class="karte ok-karte schmal">
-      <h2>Bitte sehen Sie in Ihr Postfach</h2>
+      <h2>Sieh bitte in dein Postfach</h2>
       <p>An <strong>{{ email }}</strong> ist eine Nachricht unterwegs. Mit dem
-        Link darin bestätigen Sie Ihre Adresse und sind gleich angemeldet.</p>
+        Link darin bestätigst du deine Adresse und bist gleich angemeldet.</p>
       <p class="klein">Der Link gilt 24 Stunden und genau einmal. Nichts
-        angekommen? Sehen Sie im Spam-Ordner nach – Absender ist
+        angekommen? Sieh im Spam-Ordner nach – Absender ist
         <code>info@websecureaudit.de</code>.</p>
       <p class="klein">Besteht zu dieser Adresse bereits ein Konto, haben wir
         kein zweites angelegt und stattdessen einen Hinweis geschickt.</p>
     </div>
   {% else %}
-    <p class="lead">Mit einem Konto prüfen Sie Ihre Website wiederholt, sehen
-      den Verlauf und vergleichen zwei Läufe miteinander.</p>
+    <p class="lead">Mit deinem kostenlosen Konto bleiben deine Reports
+      gespeichert. Du kannst Veränderungen verfolgen, Scans vergleichen und
+      deine Website regelmäßig erneut prüfen.</p>
+    <p class="nutzen">Reports speichern · Ergebnisse vergleichen ·
+      Wiederkehrend prüfen</p>
     {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
     <div class="karte schmal">
       <form method="post" action="/registrieren">
@@ -40,14 +43,14 @@
                    placeholder="beispiel.de" autocomplete="url"
                    value="{{ domain or '' }}">
             <p class="klein">Ohne <code>https://</code> und ohne Pfad. Weitere
-              Domains können Sie später hinzufügen.</p>
+              Domains kannst du später hinzufügen.</p>
           </div>
           <div>
             <label for="passwort">Passwort</label>
             <input id="passwort" name="passwort" type="password" required
                    minlength="10" autocomplete="new-password">
-            <p class="klein">Mindestens 10 Zeichen. Ein Satz, den nur Sie
-              kennen, ist sicherer und leichter zu merken als ein kurzes
+            <p class="klein">Mindestens 10 Zeichen. Ein Satz, den nur du
+              kennst, ist sicherer und leichter zu merken als ein kurzes
               Kunstwort.</p>
           </div>
           <div>
@@ -66,7 +69,7 @@
       </form>
     </div>
     <p class="nebenweg schmal">
-      <a href="/anmelden">Sie haben schon ein Konto? Hier anmelden</a>
+      <a href="/anmelden">Du hast schon ein Konto? Hier anmelden</a>
     </p>
   {% endif %}
 {% endblock %}

@@ -516,7 +516,7 @@ footer p { max-width: 90ch; }
   <div class="eyebrow">Website-Audit · Prüfbericht</div>
   <h1>Mustershop</h1>
   <div class="meta-row">
-    <span><b>http://127.0.0.1:8099/</b></span>
+    <span><b>http://mustersecurereport.de/</b></span>
     <span>2026-08-22, 09:36 Uhr</span>
     <span>4 Seiten · 77 Requests</span>
     <span>Rechtsstand 2026-08-16</span>
@@ -906,7 +906,7 @@ ausgeführt und keine Zugangsdaten geraten.</p>
       <div class="fbody">
         <p><span class="mono">/.env</span> liefert HTTP 200 mit erwartetem Inhalt.</p>
         <h4>Belege</h4>
-<div class="evidence">Blocker: Produktive Geheimnisse bzw. Quellcode sind öffentlich abrufbar; Zugangsdaten müssen rotiert werden.</div><div class="evidence">http://127.0.0.1:8099/.env → 200 (49 Bytes)</div><div class="evidence">APP_KEY=base64:geheim
+<div class="evidence">Blocker: Produktive Geheimnisse bzw. Quellcode sind öffentlich abrufbar; Zugangsdaten müssen rotiert werden.</div><div class="evidence">http://mustersecurereport.de/.env → 200 (49 Bytes)</div><div class="evidence">APP_KEY=base64:geheim
 DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
         <p><span class="mono">.env</span> aus dem Webroot nehmen, Zugriff sperren und <strong>alle</strong> darin enthaltenen Zugangsdaten sofort rotieren.</p>
         <div class="tagrow">
@@ -916,7 +916,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">expo.env</span>
-<span><a href="http://127.0.0.1:8099/.env">http://127.0.0.1:8099/.env</a></span>        </p>
+<span><a href="http://mustersecurereport.de/.env">http://mustersecurereport.de/.env</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="blocker" open>
@@ -928,7 +928,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Zugangsdaten werden unverschlüsselt übertragen.</p>
         <h4>Belege</h4>
-<div class="evidence">Blocker: Zugangsdaten werden unverschlüsselt übertragen.</div><div class="evidence">http://127.0.0.1:8099/: Passwortfeld an http://example.org/anmelden</div>        <h4>Empfehlung</h4>
+<div class="evidence">Blocker: Zugangsdaten werden unverschlüsselt übertragen.</div><div class="evidence">http://mustersecurereport.de/: Passwortfeld an http://example.org/anmelden</div>        <h4>Empfehlung</h4>
         <p>Form-Action sofort auf HTTPS umstellen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32</span><span class="tag">OWASP-ASVS-5.0-V13</span>        </div>
@@ -949,7 +949,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Ohne TLS sind alle Inhalte und Eingaben mitlesbar und manipulierbar.</p>
         <h4>Belege</h4>
-<div class="evidence">Blocker: Ohne Transportverschlüsselung sind alle Eingaben mitlesbar.</div><div class="evidence">http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">Blocker: Ohne Transportverschlüsselung sind alle Eingaben mitlesbar.</div><div class="evidence">http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p>TLS-Zertifikat einrichten (Let&#x27;s Encrypt) und alles auf HTTPS erzwingen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32</span><span class="tag">RFC-9325</span><span class="tag">OWASP-ASVS-5.0-V13</span>        </div>
@@ -970,7 +970,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p><span class="mono">/wp-content/debug.log</span> liefert HTTP 200 mit erwartetem Inhalt.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/wp-content/debug.log → 200 (50 Bytes)</div><div class="evidence">PHP Notice: Undefined index in /var/www/html/x.php</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/wp-content/debug.log → 200 (50 Bytes)</div><div class="evidence">PHP Notice: Undefined index in /var/www/html/x.php</div>        <h4>Empfehlung</h4>
         <p><span class="mono">WP_DEBUG_LOG</span> deaktivieren bzw. Logdatei außerhalb des Webroots ablegen und die alte Datei löschen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">NIS2-§30-BSIG</span>        </div>
@@ -979,7 +979,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">expo.debuglog</span>
-<span><a href="http://127.0.0.1:8099/wp-content/debug.log">http://127.0.0.1:8099/wp-content/debug.log</a></span>        </p>
+<span><a href="http://mustersecurereport.de/wp-content/debug.log">http://mustersecurereport.de/wp-content/debug.log</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="high" open>
@@ -1012,7 +1012,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Ohne CSP kann eingeschleustes JavaScript (XSS, kompromittiertes Third-Party-Skript, Magecart-Skimmer im Checkout) ungehindert laufen.</p>
         <h4>Belege</h4>
-<div class="evidence">Antwort-Header `content-security-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">Antwort-Header `content-security-policy` nicht vorhanden auf http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p>CSP zunächst im Report-Only-Modus ausrollen, Verstöße sammeln, dann scharf schalten. Für Shops besonders wichtig, da Kreditkarten-Skimmer genau hier ansetzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">OWASP-ASVS-5.0-V14</span>        </div>
@@ -1021,7 +1021,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.csp</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/content-security-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/content-security-policy</a></p>
       </div>
@@ -1035,7 +1035,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Ohne Strict-Transport-Security kann ein Angreifer im selben Netz die erste Verbindung auf HTTP downgraden (SSL-Stripping).</p>
         <h4>Belege</h4>
-<div class="evidence">Antwort-Header `strict-transport-security` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">Antwort-Header `strict-transport-security` nicht vorhanden auf http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p>Header setzen: <span class="mono">Strict-Transport-Security: max-age=31536000; includeSubDomains; preload</span></p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">RFC-6797</span><span class="tag">OWASP-ASVS-5.0-V13</span>        </div>
@@ -1044,7 +1044,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.hsts</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/strict-transport-security">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/strict-transport-security</a></p>
       </div>
@@ -1058,7 +1058,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p><span class="mono">/xmlrpc.php</span> liefert HTTP 200 mit erwartetem Inhalt.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/xmlrpc.php → 200 (42 Bytes)</div><div class="evidence">XML-RPC server accepts POST requests only.</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/xmlrpc.php → 200 (42 Bytes)</div><div class="evidence">XML-RPC server accepts POST requests only.</div>        <h4>Empfehlung</h4>
         <p>xmlrpc.php sperren, sofern nicht für Jetpack/App benötigt.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">NIS2-§30-BSIG</span>        </div>
@@ -1067,7 +1067,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">expo.xmlrpc</span>
-<span><a href="http://127.0.0.1:8099/xmlrpc.php">http://127.0.0.1:8099/xmlrpc.php</a></span>        </p>
+<span><a href="http://mustersecurereport.de/xmlrpc.php">http://mustersecurereport.de/xmlrpc.php</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="medium" >
@@ -1088,7 +1088,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.clickjacking</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="medium" >
@@ -1121,7 +1121,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Ohne CSRF-Token können Aktionen im Namen eingeloggter Nutzer ausgelöst werden. Hinweis: manche Frameworks setzen den Token per JavaScript – bitte manuell gegenprüfen.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: &lt;form action=http://example.org/anmelden&gt; (http://example.org/anmelden)</div><div class="evidence">http://127.0.0.1:8099/login: &lt;form action=/login&gt; (/login)</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/: &lt;form action=http://example.org/anmelden&gt; (http://example.org/anmelden)</div><div class="evidence">http://mustersecurereport.de/login: &lt;form action=/login&gt; (/login)</div>        <h4>Empfehlung</h4>
         <p>CSRF-Token serverseitig erzeugen und validieren (WordPress: <span class="mono">wp_nonce_field()</span> / <span class="mono">check_admin_referer()</span>).</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-ASVS-5.0-V4</span><span class="tag">OWASP-Top10-2025-A01</span>        </div>
@@ -1142,7 +1142,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Unverschlüsselt geladene Ressourcen werden von Browsern blockiert oder als unsicher markiert.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/ → http://example.org/anmelden</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/ → http://example.org/anmelden</div>        <h4>Empfehlung</h4>
         <p>Alle Ressourcen auf https:// umstellen; <span class="mono">upgrade-insecure-requests</span> in der CSP ergänzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-ASVS-5.0-V13</span>        </div>
@@ -1163,7 +1163,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Browser dürfen den Content-Type erraten (MIME-Sniffing).</p>
         <h4>Belege</h4>
-<div class="evidence">Antwort-Header `x-content-type-options` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">Antwort-Header `x-content-type-options` nicht vorhanden auf http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p><span class="mono">X-Content-Type-Options: nosniff</span> setzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">OWASP-ASVS-5.0-V14</span>        </div>
@@ -1172,7 +1172,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.xcto</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/x-content-type-options">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/x-content-type-options</a></p>
       </div>
@@ -1194,7 +1194,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">expo.securitytxt.missing</span>
-<span><a href="http://127.0.0.1:8099/.well-known/security.txt">http://127.0.0.1:8099/.well-known/security.txt</a></span>        </p>
+<span><a href="http://mustersecurereport.de/.well-known/security.txt">http://mustersecurereport.de/.well-known/security.txt</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://securitytxt.org/">https://securitytxt.org/</a></p>
       </div>
@@ -1208,7 +1208,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p><span class="mono">/readme.html</span> liefert HTTP 200 mit erwartetem Inhalt.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/readme.html → 200 (18 Bytes)</div><div class="evidence">&lt;h1&gt;WordPress&lt;/h1&gt;</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/readme.html → 200 (18 Bytes)</div><div class="evidence">&lt;h1&gt;WordPress&lt;/h1&gt;</div>        <h4>Empfehlung</h4>
         <p>Zugriff auf <span class="mono">/readme.html</span> serverseitig unterbinden oder die Datei entfernen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">GDPR-Art-32</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">NIS2-§30-BSIG</span>        </div>
@@ -1217,7 +1217,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">expo.wp_readme</span>
-<span><a href="http://127.0.0.1:8099/readme.html">http://127.0.0.1:8099/readme.html</a></span>        </p>
+<span><a href="http://mustersecurereport.de/readme.html">http://mustersecurereport.de/readme.html</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="low" >
@@ -1259,7 +1259,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.info_leak</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="low" >
@@ -1271,7 +1271,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Eingebettete Skripte/Iframes dürfen Kamera, Mikrofon, Geolocation etc. anfragen.</p>
         <h4>Belege</h4>
-<div class="evidence">Antwort-Header `permissions-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">Antwort-Header `permissions-policy` nicht vorhanden auf http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p><span class="mono">Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=(self)</span> setzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">OWASP-ASVS-5.0-V14</span>        </div>
@@ -1280,7 +1280,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.permissions</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/permissions-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/permissions-policy</a></p>
       </div>
@@ -1294,7 +1294,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Vollständige URLs (inkl. Suchbegriffen, Token in Query-Strings) werden an Drittseiten weitergegeben.</p>
         <h4>Belege</h4>
-<div class="evidence">Antwort-Header `referrer-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">Antwort-Header `referrer-policy` nicht vorhanden auf http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p><span class="mono">Referrer-Policy: strict-origin-when-cross-origin</span> setzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">OWASP-ASVS-5.0-V14</span>        </div>
@@ -1303,7 +1303,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.referrer</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/referrer-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/referrer-policy</a></p>
       </div>
@@ -1334,7 +1334,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>COOP isoliert den Browsing-Context gegen Cross-Origin-Angriffe.</p>
         <h4>Belege</h4>
-<div class="evidence">Antwort-Header `cross-origin-opener-policy` nicht vorhanden auf http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">Antwort-Header `cross-origin-opener-policy` nicht vorhanden auf http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p><span class="mono">Cross-Origin-Opener-Policy: same-origin</span> prüfen (Achtung bei OAuth-Popups und Payment-Iframes).</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-Top10-2025-A02</span><span class="tag">OWASP-ASVS-5.0-V14</span>        </div>
@@ -1343,7 +1343,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">sec.coop</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/cross-origin-opener-policy">https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/cross-origin-opener-policy</a></p>
       </div>
@@ -1360,7 +1360,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>RFC 9700 (OAuth 2.0 Security Best Current Practice) verlangt Authorization Code mit PKCE, state, exakte Redirect-URIs und verzichtet auf Implicit- und Password-Grant.</p>
         <h4>Belege</h4>
-<div class="evidence">response_type=token (Implicit/Hybrid – nach RFC 9700 nicht mehr empfohlen): https://idp.example/oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://127.0.0.1/cb</div><div class="evidence">state-Parameter fehlt (CSRF-Schutz): https://idp.example/oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://127.0.0.1/cb</div>        <h4>Empfehlung</h4>
+<div class="evidence">response_type=token (Implicit/Hybrid – nach RFC 9700 nicht mehr empfohlen): https://idp.example/oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://mustersecurereport.de/cb</div><div class="evidence">state-Parameter fehlt (CSRF-Schutz): https://idp.example/oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://mustersecurereport.de/cb</div>        <h4>Empfehlung</h4>
         <p>Authorization Code Flow mit PKCE, state und – bei OIDC – nonce; Tokens niemals in der URL; kurze Token-Laufzeiten; Redirect-URIs exakt matchen.</p>
         <div class="callout"><b>Manuell zu prüfen:</b> Client-Konfiguration im IdP gegenprüfen – die vollständige Bewertung braucht Einblick in die Server-seitige Konfiguration (White-Box).</div>
         <div class="tagrow">
@@ -1384,7 +1384,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Session-Cookies ohne diese Attribute sind bei XSS oder Cross-Site-Requests direkt angreifbar.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/login: PHPSESSID – fehlend: Secure, HttpOnly, SameSite</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/login: PHPSESSID – fehlend: Secure, HttpOnly, SameSite</div>        <h4>Empfehlung</h4>
         <p>Secure, HttpOnly und SameSite=Lax setzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-ASVS-5.0-V3</span><span class="tag">OWASP-Top10-2025-A07</span>        </div>
@@ -1393,7 +1393,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">auth.session.cookie_flags</span>
-<span><a href="http://127.0.0.1:8099/login">http://127.0.0.1:8099/login</a></span>        </p>
+<span><a href="http://mustersecurereport.de/login">http://mustersecurereport.de/login</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="medium" >
@@ -1405,7 +1405,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Kurze Maximallängen verhindern Passphrasen und deuten häufig auf unsichere Speicherung hin.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/login: maxlength=20</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/login: maxlength=20</div>        <h4>Empfehlung</h4>
         <p>Mindestens 64 Zeichen zulassen, keine künstlichen Zeichenklassenregeln.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-ASVS-5.0-V6</span><span class="tag">OWASP-Top10-2025-A07</span>        </div>
@@ -1414,7 +1414,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">auth.password.maxlength</span>
-<span><a href="http://127.0.0.1:8099/login">http://127.0.0.1:8099/login</a></span>        </p>
+<span><a href="http://mustersecurereport.de/login">http://mustersecurereport.de/login</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="medium" >
@@ -1446,7 +1446,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p><span class="mono">autocomplete=&quot;off&quot;</span> erschwert die Nutzung von Passwortmanagern und führt in der Praxis zu schwächeren, wiederverwendeten Passwörtern.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/login</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/login</div>        <h4>Empfehlung</h4>
         <p><span class="mono">autocomplete=&quot;current-password&quot;</span> bzw. <span class="mono">new-password</span> verwenden.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">OWASP-ASVS-5.0-V6</span><span class="tag">OWASP-Top10-2025-A07</span>        </div>
@@ -1455,7 +1455,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">auth.password.autocomplete_off</span>
-<span><a href="http://127.0.0.1:8099/login">http://127.0.0.1:8099/login</a></span>        </p>
+<span><a href="http://mustersecurereport.de/login">http://mustersecurereport.de/login</a></span>        </p>
       </div>
     </details>
     <details class="finding" data-sev="conditional" >
@@ -1467,7 +1467,7 @@ DB_PASSWORD=supersecret123</div>        <h4>Empfehlung</h4>
       <div class="fbody">
         <p>Auf den gefundenen Anmeldeseiten deutet nichts auf einen zweiten Faktor hin. Eine pauschale 2FA-Pflicht für Kundenkonten gibt es nicht – für NIS2-pflichtige Einrichtungen nennt § 30 BSIG Multi-Faktor- bzw. kontinuierliche Authentifizierung dagegen ausdrücklich. Für privilegierte Zugänge ist MFA in jedem Fall Stand der Technik.</p>
         <h4>Belege</h4>
-<div class="evidence">Geprüfte Anmeldeseiten: http://127.0.0.1:8099/login</div>        <h4>Empfehlung</h4>
+<div class="evidence">Geprüfte Anmeldeseiten: http://mustersecurereport.de/login</div>        <h4>Empfehlung</h4>
         <p>Phishingresistente MFA (WebAuthn/Passkey) mindestens für Administratoren und privilegierte Rollen verpflichtend machen; TOTP als Fallback.</p>
         <div class="callout"><b>Manuell zu prüfen:</b> Prüfen, ob MFA erst nach dem ersten Faktor abgefragt wird – dann ist sie im HTML nicht sichtbar. Ebenso prüfen, ob Recovery den zweiten Faktor aushebelt.</div>
         <div class="tagrow">
@@ -1968,7 +1968,7 @@ Disallow: /
       <div class="fbody">
         <p>Ohne Viewport-Meta ist die Seite auf Mobilgeräten nicht korrekt nutzbar – Google indexiert mobile-first.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/</div><div class="evidence">http://127.0.0.1:8099/kontakt</div><div class="evidence">http://127.0.0.1:8099/login</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/</div><div class="evidence">http://mustersecurereport.de/kontakt</div><div class="evidence">http://mustersecurereport.de/login</div>        <h4>Empfehlung</h4>
         <p><span class="mono">&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;</span> ergänzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -1989,7 +1989,7 @@ Disallow: /
       <div class="fbody">
         <p>Ohne Canonical entstehen bei Filter-/Parameter-URLs Duplicate-Content-Probleme – im Shop besonders häufig.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/</div><div class="evidence">http://127.0.0.1:8099/kontakt</div><div class="evidence">http://127.0.0.1:8099/login</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/</div><div class="evidence">http://mustersecurereport.de/kontakt</div><div class="evidence">http://mustersecurereport.de/login</div>        <h4>Empfehlung</h4>
         <p>Selbstreferenzierendes <span class="mono">&lt;link rel=&quot;canonical&quot;&gt;</span> mit absoluter URL ausgeben.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2010,7 +2010,7 @@ Disallow: /
       <div class="fbody">
         <p>Ohne Description generiert Google ein beliebiges Snippet – die Klickrate leidet.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/</div><div class="evidence">http://127.0.0.1:8099/kontakt</div><div class="evidence">http://127.0.0.1:8099/login</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/</div><div class="evidence">http://mustersecurereport.de/kontakt</div><div class="evidence">http://mustersecurereport.de/login</div>        <h4>Empfehlung</h4>
         <p>Pro Seite eine 120–155 Zeichen lange Description mit Nutzenversprechen und Handlungsaufruf schreiben.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2052,7 +2052,7 @@ Disallow: /
       <div class="fbody">
         <p>Sprachauszeichnung fehlt – relevant für Suchmaschinen, Screenreader und KI-Systeme.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/</div>        <h4>Empfehlung</h4>
         <p><span class="mono">&lt;html lang=&quot;de&quot;&gt;</span> (bzw. <span class="mono">de-DE</span>) setzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2073,7 +2073,7 @@ Disallow: /
       <div class="fbody">
         <p>Ohne Sitemap werden neue und tief verlinkte Seiten deutlich langsamer erfasst.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/sitemap.xml</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/sitemap.xml</div>        <h4>Empfehlung</h4>
         <p>XML-Sitemap generieren (Yoast/RankMath/Shopify erzeugt sie automatisch) und in der Search Console einreichen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2094,7 +2094,7 @@ Disallow: /
       <div class="fbody">
         <p>Dünne Seiten ranken schlecht und liefern KI-Systemen nichts Zitierfähiges.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: ~11 Wörter</div><div class="evidence">http://127.0.0.1:8099/kontakt: ~1 Wörter</div><div class="evidence">http://127.0.0.1:8099/login: ~7 Wörter</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/: ~11 Wörter</div><div class="evidence">http://mustersecurereport.de/kontakt: ~1 Wörter</div><div class="evidence">http://mustersecurereport.de/login: ~7 Wörter</div>        <h4>Empfehlung</h4>
         <p>Inhaltstiefe erhöhen: Anwendungsfälle, FAQ, Spezifikationen, Ratgeberinhalte.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2115,7 +2115,7 @@ Disallow: /
       <div class="fbody">
         <p>Verweise auf fremde Seiten, die nicht mehr erreichbar sind. Kein Fehler der eigenen Website, aber sichtbar für jeden Besucher.</p>
         <h4>Belege</h4>
-<div class="evidence">https://idp.example/oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://127.0.0.1/cb → HTTPSConnectionPool(host=&#39;idp.example&#39;, port=443): Max retries exceeded with url: /oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://127.0.0.1/cb (Caused by NameResolutionError(&#34;HTTPSConnection(host=&#39;idp.example&#39;, port=443): Failed to resolve &#39;idp.example&#39; ([Errno 8] nodename nor servname provided, or not known)&#34;)) (verlinkt auf http://127.0.0.1:8099/login)</div>        <h4>Empfehlung</h4>
+<div class="evidence">https://idp.example/oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://mustersecurereport.de/cb → HTTPSConnectionPool(host=&#39;idp.example&#39;, port=443): Max retries exceeded with url: /oauth2/authorize?response_type=token&amp;client_id=x&amp;redirect_uri=https://mustersecurereport.de/cb (Caused by NameResolutionError(&#34;HTTPSConnection(host=&#39;idp.example&#39;, port=443): Failed to resolve &#39;idp.example&#39; ([Errno 8] nodename nor servname provided, or not known)&#34;)) (verlinkt auf http://mustersecurereport.de/login)</div>        <h4>Empfehlung</h4>
         <p>Ziel aktualisieren, auf eine Archivfassung verweisen oder den Link entfernen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2136,7 +2136,7 @@ Disallow: /
       <div class="fbody">
         <p>Unklare Dokumenthierarchie.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: 2× H1</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/: 2× H1</div>        <h4>Empfehlung</h4>
         <p>Nur eine H1 je Seite, weitere Ebenen als H2/H3.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2157,7 +2157,7 @@ Disallow: /
       <div class="fbody">
         <p>Jeder Aufruf läuft erst unverschlüsselt und wird dann umgeleitet. Das kostet einen Sprung und öffnet ein Zeitfenster, in dem sich die Anfrage umbiegen lässt.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/produkte (verlinkt auf http://127.0.0.1:8099/)</div><div class="evidence">http://127.0.0.1:8099/kontakt (verlinkt auf http://127.0.0.1:8099/)</div><div class="evidence">http://127.0.0.1:8099/login (verlinkt auf http://127.0.0.1:8099/)</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/produkte (verlinkt auf http://mustersecurereport.de/)</div><div class="evidence">http://mustersecurereport.de/kontakt (verlinkt auf http://mustersecurereport.de/)</div><div class="evidence">http://mustersecurereport.de/login (verlinkt auf http://mustersecurereport.de/)</div>        <h4>Empfehlung</h4>
         <p>Interne Verweise auf https:// umstellen oder relativ notieren.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2219,7 +2219,7 @@ Disallow: /
       <div class="fbody">
         <p>Zu kurze Titles verschenken Relevanz, zu lange werden in den SERPs abgeschnitten.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: 10 Zeichen – „Mustershop“</div><div class="evidence">http://127.0.0.1:8099/produkte: 21 Zeichen – „Produkte – Mustershop“</div><div class="evidence">http://127.0.0.1:8099/kontakt: 7 Zeichen – „Kontakt“</div><div class="evidence">http://127.0.0.1:8099/login: 8 Zeichen – „Anmelden“</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/: 10 Zeichen – „Mustershop“</div><div class="evidence">http://mustersecurereport.de/produkte: 21 Zeichen – „Produkte – Mustershop“</div><div class="evidence">http://mustersecurereport.de/kontakt: 7 Zeichen – „Kontakt“</div><div class="evidence">http://mustersecurereport.de/login: 8 Zeichen – „Anmelden“</div>        <h4>Empfehlung</h4>
         <p>Auf 50–60 Zeichen optimieren.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span>        </div>
@@ -2335,7 +2335,7 @@ Disallow: /
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 90 %</span>
           <span class="mono">geo.ai.llms_txt</span>
-<span><a href="http://127.0.0.1:8099/llms.txt">http://127.0.0.1:8099/llms.txt</a></span>        </p>
+<span><a href="http://mustersecurereport.de/llms.txt">http://mustersecurereport.de/llms.txt</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://llmstxt.org/">https://llmstxt.org/</a></p>
       </div>
@@ -2582,7 +2582,7 @@ Disallow: /
       <div class="fbody">
         <p>Wiederkehrende Besucher laden CSS/JS bei jedem Aufruf neu.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/wp-content/themes/mustertheme/style.css?ver=1.2.0 → Cache-Control: fehlt</div>        <h4>Empfehlung</h4>
+<div class="evidence">http://mustersecurereport.de/wp-content/themes/mustertheme/style.css?ver=1.2.0 → Cache-Control: fehlt</div>        <h4>Empfehlung</h4>
         <p><span class="mono">Cache-Control: public, max-age=31536000, immutable</span> für versionierte Assets setzen.</p>
         <div class="tagrow">
 <span class="tag auto">Behebung automatisierbar</span><span class="tag">Core-Web-Vitals</span>        </div>
@@ -2603,7 +2603,7 @@ Disallow: /
       <div class="fbody">
         <p>Serverantwortzeit im guten Bereich.</p>
         <h4>Belege</h4>
-<div class="evidence">http://127.0.0.1:8099/: 16 ms, 2 KB HTML</div>        <div class="tagrow">
+<div class="evidence">http://mustersecurereport.de/: 16 ms, 2 KB HTML</div>        <div class="tagrow">
 <span class="tag">Core-Web-Vitals</span>        </div>
         <p class="metaline">
           <span>Aufwand 0–0 h</span>
@@ -2665,7 +2665,7 @@ Browser-Gegenprüfung.</p>
           <span>OBSERVED · technisch beobachtet</span>
           <span>Beobachtungssicherheit 95 %</span>
           <span class="mono">consent.pre_consent_tracking</span>
-<span><a href="http://127.0.0.1:8099/">http://127.0.0.1:8099/</a></span>        </p>
+<span><a href="http://mustersecurereport.de/">http://mustersecurereport.de/</a></span>        </p>
         <h4>Referenzen</h4>
         <p class="sub"><a href="https://www.gesetze-im-internet.de/tddg/__25.html">https://www.gesetze-im-internet.de/tddg/__25.html</a></p>
       </div>
@@ -5501,7 +5501,7 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
   <div class="scope-item inferred">
     <span class="k">accounts · 90 % sicher</span>
     <div class="v">yes</div>
-    <div class="why">Anmeldeflächen: http://127.0.0.1:8099/login</div>
+    <div class="why">Anmeldeflächen: http://mustersecurereport.de/login</div>
   </div>
   <div class="scope-item inferred">
     <span class="k">admin_zugang_oeffentlich · 60 % sicher</span>
@@ -5579,7 +5579,7 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 <ul class="sub"><li>Die ePrivacy-Verordnung (Vorschlag 2017/0003/COD) wurde zurückgezogen – maßgeblich sind ePrivacy-Richtlinie und § 25 TDDDG.</li><li>NIS2 ist in Deutschland seit dem 06.12.2025 über das BSIG umgesetzt.</li><li>Der AI Omnibus (VO 2026/1744) hat die High-Risk-Fristen auf den 02.12.2027 (Annex III) bzw. 02.08.2028 (Annex I) verschoben.</li><li>Eine pauschale 2FA-Pflicht für Kundenkonten besteht nicht; für NIS2-pflichtige Einrichtungen ist MFA dagegen ausdrücklich Teil des Maßnahmenkatalogs.</li></ul>
 
 <h3>Geprüfte Seiten</h3>
-<div class="pillrow"><span class="pill mono">http://127.0.0.1:8099/</span><span class="pill mono">http://127.0.0.1:8099/produkte</span><span class="pill mono">http://127.0.0.1:8099/kontakt</span><span class="pill mono">http://127.0.0.1:8099/login</span></div>
+<div class="pillrow"><span class="pill mono">http://mustersecurereport.de/</span><span class="pill mono">http://mustersecurereport.de/produkte</span><span class="pill mono">http://mustersecurereport.de/kontakt</span><span class="pill mono">http://mustersecurereport.de/login</span></div>
 </section>
 
 <footer>

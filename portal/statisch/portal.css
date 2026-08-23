@@ -21,9 +21,10 @@ h2 { font-size:1.2rem; margin:0 0 10px; }
           border-bottom:1px solid var(--line); }
 .topbar-inner { max-width:1080px; margin:0 auto; padding:10px 20px; display:flex;
                 align-items:center; gap:14px; flex-wrap:wrap; }
-.brand { font-weight:700; color:var(--ink); text-decoration:none; font-size:1.02rem;
-         margin-right:auto; }
-.brand span { color:var(--ink-3); font-weight:400; }
+.brand { font-weight:700; font-size:1.02rem; margin-right:auto; }
+.brand a { color:var(--ink); text-decoration:none; }
+.brand a:hover { text-decoration:underline; }
+.brand .brand-zusatz { color:var(--ink-3); font-weight:400; }
 .topnav { display:flex; gap:2px; flex-wrap:wrap; }
 .topnav a { font-size:0.9rem; text-decoration:none; color:var(--ink-2);
             padding:6px 10px; border-radius:999px; }
@@ -75,6 +76,9 @@ button.zweitrangig { background:var(--surface-2); color:var(--link);
   border:1px solid var(--line-strong); }
 .reihe { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
 .klein { font-size:0.86rem; color:var(--ink-3); }
+/* Die drei Punkte unter der Einleitung der Registrierung: Was ein Konto
+   bringt, bevor das Formular kommt. Kein Marketingblock, eine Zeile. */
+.nutzen { color:var(--ink-3); font-size:0.94rem; margin:-2px 0 22px; max-width:70ch; }
 .fehler { background:#fbeceb; color:#a02020; border:1px solid #e8a3a0;
   border-radius:11px; padding:13px 15px; margin:18px 0; }
 .ok-karte { border-left:3px solid var(--ok-ink); }

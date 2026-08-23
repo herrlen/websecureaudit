@@ -67,7 +67,7 @@ def verfuegbar() -> bool:
 def _domain_pruefen(sitzung, konto_id: int, domain_id: int):
     domain = sitzung.get(datenbank.Domain, domain_id)
     if domain is None or domain.konto_id != konto_id:
-        raise ZugangFehler("Diese Domain gehört nicht zu Ihrem Konto.")
+        raise ZugangFehler("Diese Domain gehört nicht zu deinem Konto.")
     if domain.nachweis_bestaetigt_am is None:
         raise ZugangFehler(
             "Für diese Domain ist der Nachweis noch nicht bestätigt. Ein "
@@ -119,7 +119,7 @@ def speichern(konto_id: int, domain_id: int, art: str, benutzer: str,
     if not verfuegbar():
         raise ZugangFehler(
             "Die Zugangsverwaltung ist derzeit nicht verfügbar. Bitte wenden "
-            "Sie sich an den Kontakt auf der Website.")
+            "dich an den Kontakt auf der Website.")
     benutzer, geheim = _eingaben_pruefen(art, benutzer, geheim)
     chiffre = geheimnis.verschluesseln(geheim)
 
@@ -167,7 +167,7 @@ def entfernen(konto_id: int, domain_id: int) -> None:
     with datenbank.sitzung() as sitzung:
         domain = sitzung.get(datenbank.Domain, domain_id)
         if domain is None or domain.konto_id != konto_id:
-            raise ZugangFehler("Diese Domain gehört nicht zu Ihrem Konto.")
+            raise ZugangFehler("Diese Domain gehört nicht zu deinem Konto.")
         (sitzung.query(datenbank.Zugang)
          .filter(datenbank.Zugang.domain_id == domain_id).delete())
         sitzung.commit()

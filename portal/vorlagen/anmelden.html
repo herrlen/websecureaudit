@@ -13,7 +13,7 @@
     {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
     {% if unbestaetigt %}
       <div class="karte schmal">
-        <p>Ihr Passwort stimmt – es fehlt nur noch die Bestätigung Ihrer
+        <p>Dein Passwort stimmt – es fehlt nur noch die Bestätigung deiner
           Adresse.</p>
         <form method="post" action="/bestaetigung">
           <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
