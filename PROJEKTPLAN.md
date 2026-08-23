@@ -302,6 +302,11 @@ uns genau die Checkliste, die der Report ausgibt.
       `/auftragsverarbeitung`; Zustimmung hängt an der Zugangs-Bestätigung
 - [x] **AV-Vertrag mit mittwald** abgeschlossen (bestätigt am 2026-08-21).
       Abschnitt 11 der Datenschutzerklärung stimmt damit
+- [x] **Zweiter Faktor** (2026-08-23): Passkeys als Hauptweg, TOTP als
+      Rückfall, Wiederherstellungscodes beim ersten Faktor automatisch dazu.
+      Der Faktor hängt an der **Sitzung**, nicht am Anmeldeweg – sonst wäre
+      „Passwort vergessen" ein Weg an ihm vorbei. `webauthn` muss unter 3.0
+      bleiben, siehe mittwald-deploy.md 7c
 - [ ] Protokollierung ohne personenbezogene Daten, Überwachung, Alarm bei Fehlern
 
 ### Offene Entscheidungen
