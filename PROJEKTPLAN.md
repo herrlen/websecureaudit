@@ -25,6 +25,7 @@ für die Planung, kein Festpreis.
 | Lighthouse und Core Web Vitals über PageSpeed Insights | live |
 | Cookiefreie Reichweitenmessung mit Matomo über die eigene Domain | live |
 | Kontingent 1/24 h, Guthaben je Domain, Widerrufsbelehrung | live |
+| Zweiter Faktor: Passkeys, Authenticator-App, Notfallcodes | live |
 | Bezahlung über PayPal | im Code, wartet auf Zugangsdaten |
 | Ladezeit-Auswertung mit Torten in Bericht, PDF, Mail und Portal | live |
 
