@@ -92,7 +92,9 @@ def test_registrierung_legt_konto_und_domain_an(a, db, postfach):
         assert domain.name == "beispiel.de"
         assert domain.nachweis_bestaetigt_am is None
     assert len(postfach) == 1
-    assert "bestätigen" in postfach[0]["betreff"].lower()
+    # Wortstamm statt konjugierter Form: Das Portal duzt, der Betreff
+    # heisst "Bitte bestätige ..." - die Beugung ist nicht der Punkt.
+    assert "bestätig" in postfach[0]["betreff"].lower()
 
 
 def test_domain_wird_normalisiert(a, db):
