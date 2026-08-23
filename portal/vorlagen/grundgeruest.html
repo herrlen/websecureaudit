@@ -28,13 +28,16 @@
           {% endif %}
         {% endblock %}
       </nav>
+      {# Der Weg zurueck zur Hauptseite stand bis zum 2026-08-23 nur fuer
+         Abgemeldete in der Kopfleiste. Wer angemeldet war, kam von hier aus
+         gar nicht mehr auf websecureaudit.de - das Portal liegt auf einer
+         eigenen Subdomain, das Logo fuehrt also nur auf die Portaluebersicht. #}
+      <a class="btn small zweitrangig-link" href="{{ seite_url }}">Zur Website</a>
       {% if konto %}
         <form method="post" action="/abmelden" class="topform">
           <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
           <button type="submit" class="btn small zweitrangig">Abmelden</button>
         </form>
-      {% else %}
-        <a class="btn small" href="{{ seite_url }}">Zur Website</a>
       {% endif %}
     </div>
   </div>
@@ -43,6 +46,7 @@
   </main>
   <footer class="fuss">
     <p>
+      <a href="{{ seite_url }}">websecureaudit.de</a> ·
       <a href="{{ seite_url }}/hilfe">Hilfe</a> ·
       <a href="{{ seite_url }}/kontakt">Kontakt</a> ·
       <a href="{{ seite_url }}/datenschutz">Datenschutz</a> ·

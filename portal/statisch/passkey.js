@@ -59,7 +59,7 @@
         form.submit();
       } catch (e) {
         melden('passkey-fehler', 'Der Passkey wurde nicht bestätigt. ' +
-               'Sie können stattdessen den Code aus der App verwenden.');
+               'Du kannst stattdessen den Code aus der App verwenden.');
       }
     });
   } else if (knopf) {

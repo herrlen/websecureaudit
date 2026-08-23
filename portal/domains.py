@@ -44,7 +44,7 @@ def namen_pruefen(name: str) -> str:
     name = re.sub(r"^https?://", "", name).split("/")[0].split(":")[0]
     name = name.removeprefix("www.").strip(".")
     if not name or len(name) > 253:
-        raise DomainFehler("Bitte geben Sie eine Domain ein.")
+        raise DomainFehler("Bitte gib eine Domain ein.")
     if re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+",
                     name) is None:
         raise DomainFehler("Das sieht nicht nach einer Domain aus. Erwartet wird "
@@ -79,12 +79,12 @@ def hinzufuegen(konto_id: int, name: str, verfahren: str = "dns") -> dict:
                      .filter(datenbank.Domain.konto_id == konto_id,
                              datenbank.Domain.name == name).first())
         if vorhanden is not None:
-            raise DomainFehler("Diese Domain ist in Ihrem Konto schon hinterlegt.")
+            raise DomainFehler("Diese Domain ist in deinem Konto schon hinterlegt.")
         anzahl = (sitzung.query(datenbank.Domain)
                   .filter(datenbank.Domain.konto_id == konto_id).count())
         if anzahl >= MAX_DOMAINS:
             raise DomainFehler(f"Mehr als {MAX_DOMAINS} Domains sind derzeit "
-                               f"nicht möglich. Bitte melden Sie sich bei uns.")
+                               f"nicht möglich. Bitte meld dich bei uns.")
         domain = datenbank.Domain(
             konto_id=konto_id, name=name, nachweis_verfahren=verfahren,
             # Der Wert ist das Geheimnis des Nachweises; er wird nicht neu
@@ -124,7 +124,7 @@ def holen(konto_id: int, domain_id: int) -> dict:
                   .filter(datenbank.Domain.id == domain_id,
                           datenbank.Domain.konto_id == konto_id).first())
         if domain is None:
-            raise DomainFehler("Diese Domain gehört nicht zu Ihrem Konto.")
+            raise DomainFehler("Diese Domain gehört nicht zu deinem Konto.")
         return _als_dict(domain)
 
 
@@ -155,7 +155,7 @@ def intervall_setzen(konto_id: int, domain_id: int, intervall: str) -> None:
                   .filter(datenbank.Domain.id == domain_id,
                           datenbank.Domain.konto_id == konto_id).first())
         if domain is None:
-            raise DomainFehler("Diese Domain gehört nicht zu Ihrem Konto.")
+            raise DomainFehler("Diese Domain gehört nicht zu deinem Konto.")
         if intervall != "aus" and domain.nachweis_bestaetigt_am is None:
             raise DomainFehler("Erst der Nachweis, dann die Wiederholung.")
         domain.intervall = intervall

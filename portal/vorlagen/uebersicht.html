@@ -5,7 +5,7 @@
   <p class="lead">Angemeldet als {{ konto.email }}.</p>
 
   <div class="karte">
-    <h2>Ihre Domains</h2>
+    <h2>Deine Domains</h2>
     {% if domains %}
       <ul class="liste">
         {% for d in domains %}
@@ -18,12 +18,12 @@
     {% else %}
       <p>Noch keine Domain hinterlegt.
         <a href="/domains">Domain hinzufügen und nachweisen</a> – danach gehören
-        alle Berichte dieser Domain zu Ihrem Konto.</p>
+        alle Berichte dieser Domain zu deinem Konto.</p>
     {% endif %}
   </div>
 
   <div class="karte">
-    <h2>Ihre Berichte</h2>
+    <h2>Deine Berichte</h2>
     {% if laeufe %}
       <table class="tabelle">
         <thead><tr><th>Domain</th><th>Zeitpunkt</th><th>Punkte</th>

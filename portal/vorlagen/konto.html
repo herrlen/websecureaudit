@@ -47,9 +47,9 @@
 
     {% if codes %}
       <div class="hinweis">
-        <p><b>Ihre Wiederherstellungscodes.</b> Sie sehen sie <b>jetzt und nie
-          wieder</b> – wir speichern nur Prüfwerte. Bewahren Sie sie dort auf,
-          wo Sie auch ohne Ihr Telefon herankommen. Jeder gilt einmal.</p>
+        <p><b>Deine Wiederherstellungscodes.</b> Du siehst sie <b>jetzt und nie
+          wieder</b> – wir speichern nur Prüfwerte. Bewahr sie dort auf, wo du
+          auch ohne dein Telefon herankommst. Jeder gilt einmal.</p>
         <ul class="codes">
           {% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}
         </ul>
@@ -103,12 +103,12 @@
 
     <h3>Authenticator-App einrichten</h3>
     {% if totp_qr %}
-      <p class="klein">Scannen Sie den Code mit Ihrer App und geben Sie danach
+      <p class="klein">Scann den Code mit deiner App und gib danach
         den angezeigten sechsstelligen Code ein. Erst dann ist der Faktor
         aktiv – so sperrt sich niemand aus, bei dem die Übertragung
         schiefging.</p>
       <div class="qr">{{ totp_qr|safe }}</div>
-      <p class="klein">Geht das Scannen nicht, tragen Sie diesen Schlüssel von
+      <p class="klein">Geht das Scannen nicht, trag diesen Schlüssel von
         Hand ein: <code>{{ totp_geheim }}</code></p>
       <form method="post" action="/konto/mfa/totp/bestaetigen">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
@@ -148,7 +148,7 @@
   </div>
 
   <div class="karte">
-    <h2>Ihre Daten</h2>
+    <h2>Deine Daten</h2>
     <p>Alles, was zu diesem Konto gespeichert ist – Benutzername, Adresse, Domains, Berichte
       und angemeldete Geräte – als JSON-Datei.</p>
     <p><a class="btn" href="/konto/export">Daten herunterladen</a></p>
@@ -158,7 +158,7 @@
     <h2>Konto löschen</h2>
     <p>Löscht Benutzername, Adresse, Passwort, Domains und alle Anmeldungen unwiderruflich. Die
       Prüfberichte bleiben ohne Personenbezug erhalten: Sie hängen an einer
-      Domain, nicht an Ihnen.</p>
+      Domain, nicht an dir.</p>
     <form method="post" action="/konto/loeschen">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
       <label class="zustimmung">

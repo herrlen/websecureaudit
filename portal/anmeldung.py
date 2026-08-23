@@ -86,14 +86,14 @@ def _hash(token: str) -> str:
 def adresse_pruefen(email: str) -> str:
     email = (email or "").strip().lower()
     if email.count("@") != 1 or "." not in email.split("@")[1] or len(email) > 254:
-        raise AnmeldeFehler("Bitte geben Sie eine gültige E-Mail-Adresse ein.")
+        raise AnmeldeFehler("Bitte gib eine gültige E-Mail-Adresse ein.")
     return email
 
 
 def benutzername_pruefen(name: str) -> str:
     name = " ".join((name or "").split())
     if len(name) < 2:
-        raise AnmeldeFehler("Bitte geben Sie einen Benutzernamen mit mindestens "
+        raise AnmeldeFehler("Bitte gib einen Benutzernamen mit mindestens "
                             "zwei Zeichen ein.")
     if len(name) > 64:
         raise AnmeldeFehler("Der Benutzername darf höchstens 64 Zeichen lang sein.")
@@ -113,7 +113,7 @@ def passwort_pruefen(passwort: str, email: str = "", benutzername: str = "") -> 
     passwort = passwort or ""
     if len(passwort) < PASSWORT_MIN:
         raise AnmeldeFehler(f"Das Passwort muss mindestens {PASSWORT_MIN} Zeichen "
-                            f"lang sein. Ein Satz, den nur Sie kennen, ist "
+                            f"lang sein. Ein Satz, den nur du kennst, ist "
                             f"sicherer und leichter zu merken als ein kurzes "
                             f"Kunstwort.")
     if len(passwort) > PASSWORT_MAX:
@@ -122,15 +122,15 @@ def passwort_pruefen(passwort: str, email: str = "", benutzername: str = "") -> 
     klein = passwort.lower()
     if klein in _ZU_HAEUFIG:
         raise AnmeldeFehler("Dieses Passwort steht in jeder Liste geknackter "
-                            "Passwörter. Bitte wählen Sie ein anderes.")
+                            "Passwörter. Bitte wähl ein anderes.")
     if len(set(passwort)) < 4:
         raise AnmeldeFehler("Das Passwort besteht aus zu wenigen verschiedenen "
                             "Zeichen.")
     ort = (email or "").split("@")[0].lower()
     for teil in (ort, (benutzername or "").lower()):
         if teil and len(teil) >= 4 and teil in klein:
-            raise AnmeldeFehler("Das Passwort darf nicht Ihren Namen oder Ihre "
-                                "E-Mail-Adresse enthalten.")
+            raise AnmeldeFehler("Das Passwort darf nicht deinen Namen oder "
+                                "deine E-Mail-Adresse enthalten.")
     return passwort
 
 
@@ -171,7 +171,7 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
 
     if not post.konfiguriert():
         raise AnmeldeFehler("Der Versand ist derzeit nicht möglich. "
-                            "Bitte versuchen Sie es später erneut.")
+                            "Bitte versuch es später erneut.")
 
     with datenbank.sitzung() as sitzung:
         konto = (sitzung.query(datenbank.Konto)
@@ -192,8 +192,8 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
             sitzung.add(konto)
             sitzung.flush()
         elif konto.gesperrt:
-            raise AnmeldeFehler("Dieses Konto ist gesperrt. Bitte wenden Sie "
-                                "sich an den Kontakt auf der Website.")
+            raise AnmeldeFehler("Dieses Konto ist gesperrt. Bitte wende "
+                                "dich an den Kontakt auf der Website.")
 
         # Noch unbestaetigt: Die Angaben duerfen ueberschrieben werden – das
         # Konto gehoert bislang niemandem, und die Bestaetigung geht an das
@@ -211,7 +211,7 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
         if _mails_zu_haeufig(sitzung, konto.id):
             raise AnmeldeFehler(
                 f"Es wurden bereits {MAILS_PRO_STUNDE} Mails an diese Adresse "
-                f"geschickt. Bitte sehen Sie im Postfach nach oder warten Sie "
+                f"geschickt. Bitte sieh im Postfach nach oder warte "
                 f"eine Stunde.")
 
         vorhanden = (sitzung.query(datenbank.Domain)
@@ -245,7 +245,7 @@ def bestaetigung_erneut(email: str, portal_url: str) -> None:
     email = adresse_pruefen(email)
     if not post.konfiguriert():
         raise AnmeldeFehler("Der Versand ist derzeit nicht möglich. "
-                            "Bitte versuchen Sie es später erneut.")
+                            "Bitte versuch es später erneut.")
     with datenbank.sitzung() as sitzung:
         konto = (sitzung.query(datenbank.Konto)
                  .filter(datenbank.Konto.email == email).first())
@@ -294,14 +294,14 @@ def anmelden(email: str, passwort: str) -> str:
             raise falsch
 
         if konto.gesperrt:
-            raise AnmeldeFehler("Dieses Konto ist gesperrt. Bitte wenden Sie "
-                                "sich an den Kontakt auf der Website.")
+            raise AnmeldeFehler("Dieses Konto ist gesperrt. Bitte wende "
+                                "dich an den Kontakt auf der Website.")
 
         if konto.gesperrt_bis is not None and konto.gesperrt_bis > _jetzt():
             rest = int((konto.gesperrt_bis - _jetzt()).total_seconds() // 60) + 1
             raise AnmeldeFehler(
-                f"Zu viele Fehlversuche. Bitte warten Sie {rest} Minuten – "
-                f"oder setzen Sie Ihr Passwort neu.")
+                f"Zu viele Fehlversuche. Bitte warte {rest} Minuten – "
+                f"oder setz dein Passwort neu.")
 
         if not check_password_hash(konto.passwort_hash, passwort):
             konto.fehlversuche = (konto.fehlversuche or 0) + 1
@@ -315,8 +315,8 @@ def anmelden(email: str, passwort: str) -> str:
             konto.fehlversuche = 0
             sitzung.commit()
             raise NichtBestaetigt(
-                "Bitte bestätigen Sie zuerst Ihre E-Mail-Adresse. Den Link "
-                "haben wir Ihnen nach der Registrierung geschickt.")
+                "Bitte bestätige zuerst deine E-Mail-Adresse. Den Link "
+                "haben wir dir nach der Registrierung geschickt.")
 
         konto.fehlversuche = 0
         konto.gesperrt_bis = None
@@ -343,7 +343,7 @@ def passwort_vergessen(email: str, portal_url: str) -> None:
     email = adresse_pruefen(email)
     if not post.konfiguriert():
         raise AnmeldeFehler("Der Versand ist derzeit nicht möglich. "
-                            "Bitte versuchen Sie es später erneut.")
+                            "Bitte versuch es später erneut.")
     with datenbank.sitzung() as sitzung:
         konto = (sitzung.query(datenbank.Konto)
                  .filter(datenbank.Konto.email == email).first())
@@ -375,9 +375,9 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None) -> str:
                         datenbank.Anmeldelink.zweck == zweck).first())
         if link is None or link.verbraucht_am is not None:
             raise AnmeldeFehler("Dieser Link wurde bereits benutzt oder ist "
-                                "ungültig. Bitte fordern Sie einen neuen an.")
+                                "ungültig. Bitte forder einen neuen an.")
         if link.gueltig_bis < _jetzt():
-            raise AnmeldeFehler("Dieser Link ist abgelaufen. Bitte fordern Sie "
+            raise AnmeldeFehler("Dieser Link ist abgelaufen. Bitte forder "
                                 "einen neuen an.")
 
         konto = sitzung.get(datenbank.Konto, link.konto_id)
@@ -596,26 +596,26 @@ _ROH = 'color:#6b7280;font-size:13px;word-break:break-all;'
 
 
 def _mail_bestaetigung(email: str, benutzername: str, domain: str, ziel: str) -> None:
-    anrede = f"Guten Tag {benutzername}," if benutzername else "Guten Tag,"
+    anrede = f"Hallo {benutzername}," if benutzername else "Hallo,"
     zur_domain = f" für {domain}" if domain else ""
     post.senden(
         email,
-        "Bitte bestätigen Sie Ihre Anmeldung bei websecureaudit",
+        "Bitte bestätige deine Anmeldung bei websecureaudit",
         f"{anrede}\n\n"
-        f"Ihr Konto{zur_domain} ist angelegt. Bitte bestätigen Sie noch Ihre "
+        f"Dein Konto{zur_domain} ist angelegt. Bitte bestätige noch deine "
         f"E-Mail-Adresse:\n\n{ziel}\n\n"
         f"Der Link gilt {BESTAETIGUNG_GUELTIG_STUNDEN} Stunden und genau einmal. "
-        f"Danach sind Sie angemeldet.\n\n"
-        f"Falls Sie sich nicht registriert haben, können Sie diese Nachricht "
+        f"Danach bist du angemeldet.\n\n"
+        f"Falls du dich nicht registriert hast, kannst du diese Nachricht "
         f"ignorieren – ohne den Link entsteht kein nutzbares Konto.",
         html=f"""<html><body style="{_RAHMEN}">
         <p>{anrede}</p>
-        <p>Ihr Konto{zur_domain} ist angelegt. Bitte bestätigen Sie noch Ihre
+        <p>Dein Konto{zur_domain} ist angelegt. Bitte bestätige noch deine
         E-Mail-Adresse:</p>
         <p><a href="{ziel}" style="{_KNOPF}">E-Mail-Adresse bestätigen</a></p>
         <p style="{_KLEIN}">Der Link gilt {BESTAETIGUNG_GUELTIG_STUNDEN} Stunden
-        und genau einmal. Danach sind Sie angemeldet. Falls Sie sich nicht
-        registriert haben, können Sie diese Nachricht ignorieren – ohne den
+        und genau einmal. Danach bist du angemeldet. Falls du dich nicht
+        registriert hast, kannst du diese Nachricht ignorieren – ohne den
         Link entsteht kein nutzbares Konto.</p>
         <p style="{_ROH}">{ziel}</p>
         </body></html>""")
@@ -625,21 +625,21 @@ def _mail_passwort(email: str, ziel: str) -> None:
     post.senden(
         email,
         "Neues Passwort für websecureaudit",
-        f"Sie haben ein neues Passwort angefordert. Hier ist der Link:\n\n"
+        f"Du hast ein neues Passwort angefordert. Hier ist der Link:\n\n"
         f"{ziel}\n\n"
         f"Er gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten und genau einmal. "
-        f"Sobald Sie das neue Passwort gesetzt haben, werden alle offenen "
+        f"Sobald du das neue Passwort gesetzt hast, werden alle offenen "
         f"Anmeldungen beendet.\n\n"
-        f"Falls Sie das nicht waren, können Sie diese Nachricht ignorieren – "
-        f"Ihr bisheriges Passwort gilt unverändert weiter.",
+        f"Falls du das nicht warst, kannst du diese Nachricht ignorieren – "
+        f"dein bisheriges Passwort gilt unverändert weiter.",
         html=f"""<html><body style="{_RAHMEN}">
-        <p>Sie haben ein neues Passwort für <strong>websecureaudit</strong>
+        <p>Du hast ein neues Passwort für <strong>websecureaudit</strong>
         angefordert.</p>
         <p><a href="{ziel}" style="{_KNOPF}">Neues Passwort setzen</a></p>
         <p style="{_KLEIN}">Der Link gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten
-        und genau einmal. Sobald Sie das neue Passwort gesetzt haben, werden
-        alle offenen Anmeldungen beendet. Falls Sie das nicht waren, können Sie
-        diese Nachricht ignorieren – Ihr bisheriges Passwort gilt unverändert
+        und genau einmal. Sobald du das neue Passwort gesetzt hast, werden
+        alle offenen Anmeldungen beendet. Falls du das nicht warst, kannst du
+        diese Nachricht ignorieren – dein bisheriges Passwort gilt unverändert
         weiter.</p>
         <p style="{_ROH}">{ziel}</p>
         </body></html>""")
@@ -654,22 +654,22 @@ def _mail_konto_besteht(email: str, ziel: str) -> None:
     """
     post.senden(
         email,
-        "Sie haben bereits ein Konto bei websecureaudit",
+        "Du hast bereits ein Konto bei websecureaudit",
         f"Für diese Adresse besteht bereits ein Konto. Deshalb haben wir kein "
         f"zweites angelegt.\n\n"
-        f"Falls Sie Ihr Passwort nicht mehr wissen, setzen Sie hier ein neues:\n\n"
+        f"Falls du dein Passwort nicht mehr weißt, setz hier ein neues:\n\n"
         f"{ziel}\n\n"
         f"Der Link gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten und genau einmal.\n\n"
-        f"Falls Sie das nicht waren, können Sie diese Nachricht ignorieren – an "
-        f"Ihrem Konto hat sich nichts geändert.",
+        f"Falls du das nicht warst, kannst du diese Nachricht ignorieren – an "
+        f"deinem Konto hat sich nichts geändert.",
         html=f"""<html><body style="{_RAHMEN}">
         <p>Für diese Adresse besteht bereits ein Konto bei
         <strong>websecureaudit</strong>. Deshalb haben wir kein zweites
         angelegt.</p>
-        <p>Falls Sie Ihr Passwort nicht mehr wissen:</p>
+        <p>Falls du dein Passwort nicht mehr weißt:</p>
         <p><a href="{ziel}" style="{_KNOPF}">Neues Passwort setzen</a></p>
         <p style="{_KLEIN}">Der Link gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten
-        und genau einmal. Falls Sie das nicht waren, können Sie diese Nachricht
-        ignorieren – an Ihrem Konto hat sich nichts geändert.</p>
+        und genau einmal. Falls du das nicht warst, kannst du diese Nachricht
+        ignorieren – an deinem Konto hat sich nichts geändert.</p>
         <p style="{_ROH}">{ziel}</p>
         </body></html>""")

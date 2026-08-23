@@ -111,7 +111,7 @@ def faktor_entfernen(konto_id: int, faktor_id: int) -> None:
                   .filter(datenbank.MfaFaktor.id == faktor_id,
                           datenbank.MfaFaktor.konto_id == konto_id).first())
         if faktor is None:
-            raise MfaFehler("Dieser Faktor gehört nicht zu Ihrem Konto.")
+            raise MfaFehler("Dieser Faktor gehört nicht zu deinem Konto.")
         sitzung.delete(faktor)
         sitzung.commit()
 

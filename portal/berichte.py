@@ -31,7 +31,7 @@ def zugriff_pruefen(konto_id: int, lauf_id: str) -> dict:
                 .filter(datenbank.Lauf.lauf_id == lauf_id,
                         datenbank.Lauf.konto_id == konto_id).first())
         if lauf is None:
-            raise PermissionError("Dieser Bericht gehört nicht zu Ihrem Konto.")
+            raise PermissionError("Dieser Bericht gehört nicht zu deinem Konto.")
         return {"lauf_id": lauf.lauf_id, "domain": lauf.domain_name,
                 "zeitpunkt": lauf.zeitpunkt, "punkte": lauf.punkte,
                 "note": lauf.note, "urteil": lauf.urteil}

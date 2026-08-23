@@ -7,7 +7,7 @@
       Nachweis bestätigt am {{ domain.bestaetigt_am.strftime('%d.%m.%Y um %H:%M') }} Uhr.
     {% else %}
       Der Nachweis fehlt noch. Danach gehören alle Berichte dieser Domain zu
-      Ihrem Konto.
+      deinem Konto.
     {% endif %}
   </p>
 
@@ -15,7 +15,7 @@
   {% if kauf_hinweis %}
     <div class="hinweis">
       Für heute ist die kostenlose Prüfung dieser Domain aufgebraucht.
-      Weitere Prüfungen können Sie auf
+      Weitere Prüfungen kannst du auf
       <a href="{{ kauf_hinweis }}">websecureaudit.de</a> freischalten – das
       Guthaben hängt an der Domain und gilt hier genauso.
     </div>
@@ -25,8 +25,8 @@
     <div class="karte ok-karte">
       <h2>Prüfung eingereiht</h2>
       <p>Der Auftrag steht in der Warteschlange und wird in den nächsten
-        Minuten abgearbeitet. Den Bericht bekommen Sie per E-Mail, und er
-        erscheint danach in Ihrer Übersicht.</p>
+        Minuten abgearbeitet. Den Bericht bekommst du per E-Mail, und er
+        erscheint danach in deiner Übersicht.</p>
     </div>
   {% endif %}
 
@@ -38,7 +38,7 @@
         {% if ergebnis.zugeordnete_laeufe %}
           <p>{{ ergebnis.zugeordnete_laeufe }} bereits vorhandene
             {{ 'Bericht' if ergebnis.zugeordnete_laeufe == 1 else 'Berichte' }}
-            dieser Domain wurden Ihrem Konto zugeordnet.</p>
+            dieser Domain wurden deinem Konto zugeordnet.</p>
         {% endif %}
       </div>
     {% else %}
@@ -58,9 +58,9 @@
   {% endif %}
 
   <div class="karte">
-    <h2>So weisen Sie die Domain nach</h2>
+    <h2>So weist du die Domain nach</h2>
     {% if domain.verfahren == 'dns' %}
-      <p>Legen Sie in der DNS-Verwaltung Ihrer Domain diesen TXT-Eintrag an:</p>
+      <p>Leg in der DNS-Verwaltung deiner Domain diesen TXT-Eintrag an:</p>
       <table class="tabelle">
         <tbody>
           <tr><th>Typ</th><td><code>TXT</code></td></tr>
@@ -72,7 +72,7 @@
         <code>{{ '_websecureaudit' }}</code> ohne die Domain dahinter. Beides
         führt zum selben Eintrag.</p>
     {% else %}
-      <p>Legen Sie auf Ihrem Server diese Datei ab:</p>
+      <p>Leg auf deinem Server diese Datei ab:</p>
       <table class="tabelle">
         <tbody>
           <tr><th>Adresse</th>
@@ -93,7 +93,7 @@
   {% if domain.nachgewiesen %}
     <div class="karte">
       <h2>Prüfen</h2>
-      <p>Eine Prüfung dauert unter einer Minute. Den Bericht bekommen Sie per
+      <p>Eine Prüfung dauert unter einer Minute. Den Bericht bekommst du per
         E-Mail als PDF.</p>
       <form method="post" action="/domains/{{ domain.id }}/pruefung" class="reihe">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
@@ -133,7 +133,7 @@
 
       {% if not zugang_moeglich %}
         <div class="hinweis">Die Zugangsverwaltung ist derzeit nicht
-          verfügbar. Bitte wenden Sie sich an den Kontakt auf der Website.</div>
+          verfügbar. Bitte wende dich an den Kontakt auf der Website.</div>
       {% else %}
         {% if zugang_fehler %}
           <div class="fehler" role="alert">{{ zugang_fehler }}</div>
@@ -169,8 +169,7 @@
             <button type="submit" class="zweitrangig">Zugang löschen</button>
           </form>
           <p class="klein">Das Geheimnis selbst wird nie wieder angezeigt –
-            auch uns gegenüber nicht. Zum Ändern tragen Sie unten ein neues
-            ein.</p>
+            auch uns gegenüber nicht. Zum Ändern trag unten ein neues ein.</p>
         {% endif %}
 
         <h3>{{ 'Zugang ersetzen' if zugang else 'Zugang hinterlegen' }}</h3>
@@ -209,26 +208,26 @@
           </div>
         </form>
 
-        <h3>Welchen Zugang Sie anlegen sollten</h3>
+        <h3>Welchen Zugang du anlegen solltest</h3>
         <p><strong>WordPress:</strong> Bitte ein <em>Anwendungspasswort</em>,
-          nicht Ihr Admin-Passwort. Sie finden es unter
+          nicht dein Admin-Passwort. Du findest es unter
           <code>Benutzer → Profil → Anwendungspasswörter</code>. Es lässt sich
           einzeln widerrufen, öffnet nur die REST-Schnittstelle und nicht das
-          wp-admin, und es funktioniert neben Ihrer Zwei-Faktor-Anmeldung.
-          Läuft etwas schief, widerrufen Sie genau diesen einen Schlüssel –
-          Ihr eigenes Passwort bleibt davon unberührt.</p>
+          wp-admin, und es funktioniert neben deiner Zwei-Faktor-Anmeldung.
+          Läuft etwas schief, widerrufst du genau diesen einen Schlüssel –
+          dein eigenes Passwort bleibt davon unberührt.</p>
         <p class="klein">Das Admin-Passwort bleibt als Weg für ältere
           Installationen, die noch keine Anwendungspasswörter kennen
           (vor WordPress 5.6). Es ist der schlechtere Weg: Es ist voll nutzbar,
           lässt sich nicht einzeln zurücknehmen und bricht bei
           Zwei-Faktor-Anmeldung.</p>
-        <p><strong>Shopify:</strong> Legen Sie im Adminbereich unter
+        <p><strong>Shopify:</strong> Leg im Adminbereich unter
           <code>Einstellungen → Apps → App entwickeln</code> eine eigene App
           mit <em>Lesezugriff</em> an. Gebraucht wird das Admin-API-Token, das
           mit <code>shpat_</code> beginnt.</p>
         <p class="klein">Gespeichert wird verschlüsselt; der Schlüssel dazu
           liegt getrennt von der Datenbank. Verwendet wird der Zugang
-          ausschließlich für Prüfläufe dieser Domain. Sie können ihn hier
+          ausschließlich für Prüfläufe dieser Domain. Du kannst ihn hier
           jederzeit löschen, und beim Löschen der Domain oder des Kontos
           verschwindet er mit.</p>
       {% endif %}
@@ -237,7 +236,7 @@
 
   <div class="karte gefahr">
     <h2>Domain entfernen</h2>
-    <p>Entfernt die Domain aus Ihrem Konto. Die Berichte bleiben gespeichert,
+    <p>Entfernt die Domain aus deinem Konto. Die Berichte bleiben gespeichert,
       verlieren aber die Zuordnung – ein neuer Nachweis stellt sie wieder her.</p>
     <form method="post" action="/domains/{{ domain.id }}/entfernen">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">

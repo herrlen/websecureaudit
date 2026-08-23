@@ -75,6 +75,9 @@ button.zweitrangig { background:var(--surface-2); color:var(--link);
   border:1px solid var(--line-strong); }
 .reihe { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
 .klein { font-size:0.86rem; color:var(--ink-3); }
+/* Die drei Punkte unter der Einleitung der Registrierung: Was ein Konto
+   bringt, bevor das Formular kommt. Kein Marketingblock, eine Zeile. */
+.nutzen { color:var(--ink-3); font-size:0.94rem; margin:-2px 0 22px; max-width:70ch; }
 .fehler { background:#fbeceb; color:#a02020; border:1px solid #e8a3a0;
   border-radius:11px; padding:13px 15px; margin:18px 0; }
 .ok-karte { border-left:3px solid var(--ok-ink); }

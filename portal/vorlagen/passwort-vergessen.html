@@ -8,14 +8,14 @@
       <p>Wir schreiben nicht, ob zu dieser Adresse ein Konto besteht – sonst
         wäre dieses Formular eine Auskunft für jeden, der eine Adresse
         eintippt.</p>
-      <p class="klein">Der Link gilt 60 Minuten und genau einmal. Sobald Sie
+      <p class="klein">Der Link gilt 60 Minuten und genau einmal. Sobald du
         das neue Passwort gesetzt haben, werden alle offenen Anmeldungen
         beendet.</p>
       <p class="klein"><a href="/anmelden">Zurück zur Anmeldung</a></p>
     </div>
   {% else %}
-    <p class="lead">Geben Sie Ihre E-Mail-Adresse ein. Sie bekommen einen Link,
-      mit dem Sie ein neues Passwort setzen.</p>
+    <p class="lead">Gib deine E-Mail-Adresse ein. Du bekommst einen Link, mit
+      dem du ein neues Passwort setzt.</p>
     {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
     <div class="karte schmal">
       <form method="post" action="/passwort-vergessen">
