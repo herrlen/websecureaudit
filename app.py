@@ -1371,7 +1371,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
               <p class="hint abstand-oben">Gut für die einmalige
                 Bestandsaufnahme – vor einem Relaunch, nach einer Übergabe oder
                 wenn du wissen willst, wo eine Website gerade steht.</p>
-              <a class="btn secondary" href="#anfrage">Scan starten</a>
+              <a class="btn secondary" href="#anfrage">Audit Start</a>
             </div>
             <div class="mini">
               <h3>Dauerhaft im Blick behalten</h3>
@@ -1504,7 +1504,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
               fünfmal am Tag zu prüfen liefert fünfmal fast dasselbe Ergebnis.</p>
           </div>
           <div class="cta-row">
-            <a class="btn secondary" href="#anfrage">Scan starten</a>
+            <a class="btn secondary" href="#anfrage">Audit Start</a>
           </div>
         </section>
 
@@ -1562,11 +1562,11 @@ THEME_JS = """
 THEME_SCRIPT = f"<script>{THEME_JS}</script>"
 
 # Beschriftet aus der Sicht dessen, der die Seite zum ersten Mal sieht:
-# „Scan starten" statt „Audit anfragen", „Der Report" statt der internen
+# „Audit Start" als Beschriftung, „Der Report" statt der internen
 # Produktsprache. Die Sprungmarken #anfrage und #backend bleiben, weil das
 # Portal und die Hilfeseite darauf verweisen.
 MENU = [
-    ("/#anfrage", "Scan starten"),
+    ("/#anfrage", "Audit Start"),
     ("/#report", "Der Report"),
     ("/#ablauf", "Ablauf"),
     ("/#wege", "Mit oder ohne Konto"),
@@ -2887,7 +2887,7 @@ def _kontakt_html() -> str:
           {html.escape(a["land"])}
         </address>
 
-        <h2>Scan starten</h2>
+        <h2>Audit Start</h2>
         <p>Einen Scan startest du direkt über das
            <a href="/#anfrage">Formular auf der Startseite</a>. Dafür brauchst du
            kein Konto; die E-Mail-Adresse muss lediglich zur geprüften Domain
