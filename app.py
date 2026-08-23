@@ -1035,7 +1035,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             </div>
           </div>
           <div class="card" id="anfrage">
-            <h2 class="ohne-abstand">Audit anfragen</h2>
+            <h2 class="ohne-abstand">Audit Start</h2>
             <form method="post" action="/">
               {_csrf_feld()}
               <div class="form-grid">
@@ -1057,7 +1057,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                     damit einverstanden, dass meine Domain geprüft und der Bericht an
                     meine E-Mail-Adresse geschickt wird.</label>
                 </div>
-                <button type="submit">Audit anfragen</button>
+                <button type="submit">Audit Start</button>
               </div>
             </form>
             {error_box}
@@ -1343,7 +1343,7 @@ THEME_JS = """
 THEME_SCRIPT = f"<script>{THEME_JS}</script>"
 
 MENU = [
-    ("/#anfrage", "Audit anfragen"),
+    ("/#anfrage", "Audit Start"),
     ("/#umsetzung", "Ablauf"),
     ("/#wege", "Preise"),
     ("/#backend", "Backend-Audit"),
