@@ -21,8 +21,8 @@ import sys
 import time
 from pathlib import Path
 
-from flask import (Flask, abort, g, make_response, redirect, render_template,
-                   request, url_for)
+from flask import (Flask, abort, g, jsonify, make_response, redirect,
+                   render_template, request, url_for)
 
 # Gemeinsame Module liegen eine Ebene höher im Projekt.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -33,7 +33,8 @@ umgebung.laden()
 
 import anmeldung  # noqa: E402
 import auftraege  # noqa: E402
-import berichte  # noqa: E402
+import berichte
+import mfa  # noqa: E402
 import domains  # noqa: E402
 import datenbank  # noqa: E402
 import speicher  # noqa: E402
@@ -104,10 +105,16 @@ SITZUNGS_COOKIE = "wsa_sitzung"
 @app.before_request
 def _konto_ermitteln():
     g.konto = None
+    g.mfa_offen = False
     token = request.cookies.get(SITZUNGS_COOKIE)
     if token and datenbank.ist_konfiguriert():
         try:
             g.konto = anmeldung.konto_zur_sitzung(token)
+            if g.konto is None:
+                # Passwort stimmte, zweiter Faktor fehlt noch. Kein Zugriff,
+                # aber die Abfrageseite muss den Fall von "gar nicht
+                # angemeldet" unterscheiden koennen.
+                g.mfa_offen = anmeldung.sitzung_offen(token)
         except Exception:  # noqa: BLE001 - eine kaputte Sitzung sperrt nicht aus
             _LOG.exception("Sitzung konnte nicht geprueft werden")
 
@@ -161,6 +168,11 @@ def _anmeldung_noetig():
 
 @app.errorhandler(401)
 def _nicht_angemeldet(fehler):
+    # Wer auf halbem Weg steht, gehoert zur Faktorabfrage und nicht zurueck
+    # ans Anmeldeformular – dort stuende er vor demselben Passwort, das er
+    # gerade richtig eingegeben hat.
+    if getattr(g, "mfa_offen", False):
+        return redirect(url_for("mfa_abfrage"))
     return redirect(url_for("anmelden_formular"))
 
 
@@ -367,6 +379,147 @@ def passwort_aendern():
     except anmeldung.AnmeldeFehler as fehler:
         return _konto_seite(passwort_fehler=str(fehler)), 400
     return _konto_seite(passwort_ok=True)
+
+
+# --------------------------------------------------------------------------
+# Zweiter Faktor
+# --------------------------------------------------------------------------
+
+def _halbe_sitzung():
+    """Das Konto einer Sitzung, die noch vor dem zweiten Faktor steht."""
+    token = request.cookies.get(SITZUNGS_COOKIE)
+    konto = anmeldung.konto_zur_sitzung(token, auch_offene=True)
+    if konto is None or not anmeldung.sitzung_offen(token):
+        return None, None
+    return konto, anmeldung._hash(token)
+
+
+@app.route("/mfa")
+def mfa_abfrage():
+    konto, _ = _halbe_sitzung()
+    if konto is None:
+        return redirect(url_for("anmelden_formular"))
+    return render_template("mfa.html", konto_mail=konto.email,
+                           hat_passkey=any(f["art"] == "passkey"
+                                           for f in mfa.faktoren(konto.id)),
+                           hat_totp=any(f["art"] == "totp"
+                                        for f in mfa.faktoren(konto.id)))
+
+
+@app.route("/mfa/passkey-optionen", methods=["POST"])
+def mfa_passkey_optionen():
+    konto, token_hash = _halbe_sitzung()
+    if konto is None:
+        return jsonify({"fehler": "Sitzung abgelaufen"}), 401
+    csrf_pruefen()
+    try:
+        return app.response_class(
+            mfa.passkey_pruefung_vorbereiten(konto.id, token_hash),
+            mimetype="application/json")
+    except mfa.MfaFehler as fehler:
+        return jsonify({"fehler": str(fehler)}), 400
+
+
+@app.route("/mfa", methods=["POST"])
+def mfa_pruefen():
+    konto, token_hash = _halbe_sitzung()
+    if konto is None:
+        return redirect(url_for("anmelden_formular"))
+    csrf_pruefen()
+    try:
+        mfa.bestaetigen(konto.id, token_hash,
+                        totp=request.form.get("totp", ""),
+                        passkey=request.form.get("passkey", ""),
+                        code=request.form.get("code", ""))
+    except mfa.MfaFehler as fehler:
+        return render_template("mfa.html", konto_mail=konto.email,
+                               fehler=str(fehler),
+                               hat_passkey=any(f["art"] == "passkey"
+                                               for f in mfa.faktoren(konto.id)),
+                               hat_totp=any(f["art"] == "totp"
+                                            for f in mfa.faktoren(konto.id))), 400
+    return redirect(url_for("start"))
+
+
+# ---- Verwaltung im angemeldeten Konto
+
+@app.route("/konto/mfa/passkey-optionen", methods=["POST"])
+def mfa_passkey_anlegen_optionen():
+    _anmeldung_noetig()
+    csrf_pruefen()
+    token_hash = anmeldung._hash(request.cookies.get(SITZUNGS_COOKIE) or "")
+    return app.response_class(
+        mfa.passkey_anmeldung_vorbereiten(g.konto.id, g.konto.email, token_hash),
+        mimetype="application/json")
+
+
+@app.route("/konto/mfa/passkey", methods=["POST"])
+def mfa_passkey_speichern():
+    _anmeldung_noetig()
+    csrf_pruefen()
+    token_hash = anmeldung._hash(request.cookies.get(SITZUNGS_COOKIE) or "")
+    try:
+        mfa.passkey_speichern(g.konto.id, token_hash,
+                              request.form.get("antwort", ""),
+                              request.form.get("name", "Passkey"))
+    except mfa.MfaFehler as fehler:
+        return _konto_seite(mfa_fehler=str(fehler)), 400
+    return _konto_seite(mfa_meldung="Der Passkey ist hinterlegt.",
+                        codes=_codes_falls_erste(g.konto.id))
+
+
+@app.route("/konto/mfa/totp", methods=["POST"])
+def mfa_totp_beginnen():
+    _anmeldung_noetig()
+    csrf_pruefen()
+    try:
+        _, geheim, uri = mfa.totp_vorbereiten(g.konto.id, g.konto.email)
+    except mfa.MfaFehler as fehler:
+        return _konto_seite(mfa_fehler=str(fehler)), 400
+    return _konto_seite(totp_geheim=geheim, totp_qr=mfa.qr_svg(uri))
+
+
+@app.route("/konto/mfa/totp/bestaetigen", methods=["POST"])
+def mfa_totp_bestaetigen():
+    _anmeldung_noetig()
+    csrf_pruefen()
+    try:
+        mfa.totp_bestaetigen(g.konto.id, request.form.get("code", ""))
+    except mfa.MfaFehler as fehler:
+        return _konto_seite(mfa_fehler=str(fehler)), 400
+    return _konto_seite(mfa_meldung="Die Authenticator-App ist eingerichtet.",
+                        codes=_codes_falls_erste(g.konto.id))
+
+
+@app.route("/konto/mfa/entfernen", methods=["POST"])
+def mfa_entfernen():
+    _anmeldung_noetig()
+    csrf_pruefen()
+    try:
+        mfa.faktor_entfernen(g.konto.id, int(request.form.get("faktor", "0")))
+    except (mfa.MfaFehler, ValueError) as fehler:
+        return _konto_seite(mfa_fehler=str(fehler)), 400
+    return _konto_seite(mfa_meldung="Der Faktor wurde entfernt.")
+
+
+@app.route("/konto/mfa/codes", methods=["POST"])
+def mfa_codes_neu():
+    _anmeldung_noetig()
+    csrf_pruefen()
+    return _konto_seite(codes=mfa.codes_erzeugen(g.konto.id),
+                        mfa_meldung="Neue Wiederherstellungscodes erzeugt. Die "
+                                    "alten gelten nicht mehr.")
+
+
+def _codes_falls_erste(konto_id: int) -> list[str] | None:
+    """Beim ersten Faktor gleich Wiederherstellungscodes mitgeben.
+
+    Wer sie erst spaeter anlegt, legt sie meistens nie an – und steht dann
+    ohne Telefon vor einem Konto, in das er nicht mehr hineinkommt.
+    """
+    if mfa.offene_codes(konto_id):
+        return None
+    return mfa.codes_erzeugen(konto_id)
 
 
 @app.route("/abmelden", methods=["POST"])
@@ -625,9 +778,12 @@ def bericht_vergleich(alt_id: str, neu_id: str):
 
 
 def _konto_seite(**zusatz):
-    """Die Kontoseite. Eigene Funktion, weil der Passwortwechsel sie mit
-    seiner eigenen Meldung noch einmal ausgibt."""
-    return render_template("konto.html", sitzungen=anmeldung.sitzungen(g.konto.id),
+    """Die Kontoseite. Eigene Funktion, weil Passwortwechsel und die
+    Faktorverwaltung sie mit ihren eigenen Meldungen erneut ausgeben."""
+    return render_template("konto.html",
+                           sitzungen=anmeldung.sitzungen(g.konto.id),
+                           faktoren=mfa.faktoren(g.konto.id),
+                           offene_codes=mfa.offene_codes(g.konto.id),
                            **zusatz)
 
 

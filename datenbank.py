@@ -119,6 +119,14 @@ class Anmeldelink(Basis):
 
 
 class Sitzung(Basis):
+    """Eine Anmeldung.
+
+    `mfa_offen` ist der Zwischenstand: Das Passwort stimmte, der zweite
+    Faktor fehlt noch. Die Sitzung existiert dann schon – sie muss, denn der
+    WebAuthn-Ablauf braucht einen Ort für die Challenge –, gibt aber keinen
+    Zugriff. Ohne diesen Zwischenstand müsste man das Passwort im Browser
+    zwischenlagern, und das wäre schlechter.
+    """
     __tablename__ = "sitzung"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
@@ -127,6 +135,64 @@ class Sitzung(Basis):
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
     gueltig_bis: Mapped[datetime] = mapped_column(DateTime)
     letzter_zugriff: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    mfa_offen: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Die Challenge des laufenden WebAuthn-Vorgangs. Sie ist einmalig und
+    # kurzlebig; ohne Bindung an die Sitzung liesse sich eine abgefangene
+    # Antwort andernorts einspielen.
+    mfa_challenge: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class MfaFaktor(Basis):
+    """Ein zweiter Faktor eines Kontos – Passkey oder Authenticator-App.
+
+    Beide Arten in einer Tabelle: Sie werden an denselben Stellen abgefragt,
+    und getrennte Tabellen hiessen jede Abfrage zweimal zu schreiben.
+
+    Beim Passkey liegt nur der **öffentliche** Schlüssel hier. Er taugt zum
+    Prüfen einer Signatur und zu nichts sonst – wer die Tabelle liest, kann
+    sich damit nicht anmelden. Beim TOTP steht das gemeinsame Geheimnis
+    verschlüsselt (`geheimnis.py`), weil es dort anders nicht geht: Prüfen
+    und Erzeugen brauchen denselben Wert.
+    """
+    __tablename__ = "mfa_faktor"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    konto_id: Mapped[int] = mapped_column(ForeignKey("konto.id", ondelete="CASCADE"))
+    # passkey | totp
+    art: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(64))
+    # Passkey
+    credential_id: Mapped[str | None] = mapped_column(String(255), nullable=True,
+                                                      unique=True)
+    public_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Zaehlt der Authenticator mit, faellt ein geklonter Schluessel auf.
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    # TOTP
+    geheim_chiffre: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Erst nach einem erfolgreichen Probecode aktiv. Sonst sperrt sich aus,
+    # wer den QR-Code falsch abfotografiert hat.
+    bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    zuletzt_benutzt: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Wiederherstellungscode(Basis):
+    """Einmalcodes für den Fall, dass alle Faktoren weg sind.
+
+    Gespeichert wird nur der Prüfwert – wie bei Sitzungen und Anmeldelinks.
+    Wer die Tabelle liest, kann sich damit nicht anmelden.
+
+    Ohne diese Codes wäre ein verlorenes Telefon gleichbedeutend mit einem
+    verlorenen Konto, und die einzige Rettung wäre ein Weg, der den zweiten
+    Faktor aushebelt – also genau das, was er verhindern soll.
+    """
+    __tablename__ = "wiederherstellungscode"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    konto_id: Mapped[int] = mapped_column(ForeignKey("konto.id", ondelete="CASCADE"))
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
+    verbraucht_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Domain(Basis):

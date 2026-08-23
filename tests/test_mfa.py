@@ -1,0 +1,166 @@
+"""Der zweite Faktor.
+
+Der wichtigste Test steht ganz unten: Ein „Passwort vergessen", das danach
+ohne zweiten Faktor anmeldet, macht die ganze Sache wertlos. Genau daran
+scheitern MFA-Einführungen in der Praxis.
+
+WebAuthn lässt sich ohne Browser nicht durchspielen – ein Authenticator
+signiert mit einem privaten Schlüssel, den es hier nicht gibt. Getestet
+werden deshalb TOTP, die Wiederherstellungscodes und vor allem der
+Zustandsautomat der Sitzung: Wer ohne bestätigten Faktor weiterkommt, ist
+der Fehler, den es zu verhindern gilt.
+"""
+from __future__ import annotations
+
+import pytest
+
+import anmeldung
+import datenbank
+import mfa
+
+MAIL = "kunde@beispiel.de"
+GUT = "Sieben Kraniche im Hafen"
+
+
+PORTAL = "https://portal.test"
+
+
+def _link_aus(postfach, teil):
+    """Holt den Einmal-Link aus der zuletzt verschickten Mail."""
+    for stueck in postfach[-1]["text"].split():
+        if teil in stueck:
+            return stueck.rsplit("/", 1)[-1]
+    raise AssertionError(f"kein Link mit {teil!r} in {postfach[-1]['text']!r}")
+
+
+def _anlegen(postfach, email=MAIL, name="Lena"):
+    """Registriert und bestätigt ein Konto. Gibt die Konto-ID zurück."""
+    anmeldung.registrieren(email, name, "beispiel.de", GUT, PORTAL)
+    anmeldung.bestaetigen(_link_aus(postfach, "/bestaetigen/"))
+    with datenbank.sitzung() as s:
+        return s.query(datenbank.Konto).filter_by(email=email).first().id
+
+
+@pytest.fixture()
+def konto(db, postfach, offene_domain, monkeypatch):
+    # Das TOTP-Geheimnis wird verschlüsselt abgelegt – ohne Schlüssel geht
+    # die Einrichtung gar nicht erst los.
+    monkeypatch.setenv("ZUGANG_SCHLUESSEL",
+                       "S1YkTBIqK1RE_ZRVxLQeYRIQ0lLGuFYHtjZDGpGCBjs=")
+    return _anlegen(postfach)
+
+
+def _totp_einrichten(konto_id):
+    import pyotp
+    _, geheim, _ = mfa.totp_vorbereiten(konto_id, MAIL)
+    mfa.totp_bestaetigen(konto_id, pyotp.TOTP(geheim).now())
+    return geheim
+
+
+# ------------------------------------------------------------------ Grundlage
+def test_ohne_faktor_ist_die_sitzung_sofort_offen(konto):
+    token = anmeldung.anmelden(MAIL, GUT)
+    assert anmeldung.konto_zur_sitzung(token) is not None
+    assert anmeldung.sitzung_offen(token) is False
+
+
+def test_mit_faktor_gibt_das_passwort_allein_keinen_zugriff(konto):
+    _totp_einrichten(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    assert anmeldung.konto_zur_sitzung(token) is None, "Passwort allein reichte"
+    assert anmeldung.sitzung_offen(token) is True
+    # Die Abfrageseite muss das Konto trotzdem sehen.
+    assert anmeldung.konto_zur_sitzung(token, auch_offene=True) is not None
+
+
+# ----------------------------------------------------------------------- TOTP
+def test_richtiger_code_gibt_die_sitzung_frei(konto):
+    import pyotp
+    geheim = _totp_einrichten(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    mfa.bestaetigen(konto, anmeldung._hash(token), totp=pyotp.TOTP(geheim).now())
+    assert anmeldung.konto_zur_sitzung(token) is not None
+    assert anmeldung.sitzung_offen(token) is False
+
+
+def test_falscher_code_gibt_nichts_frei(konto):
+    _totp_einrichten(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    with pytest.raises(mfa.MfaFehler):
+        mfa.bestaetigen(konto, anmeldung._hash(token), totp="000000")
+    assert anmeldung.konto_zur_sitzung(token) is None
+
+
+def test_totp_wird_erst_nach_probecode_aktiv(konto):
+    """Sonst sperrt sich aus, wer den QR-Code falsch übertragen hat."""
+    mfa.totp_vorbereiten(konto, MAIL)
+    assert mfa.aktiv(konto) is False
+    assert anmeldung.konto_zur_sitzung(anmeldung.anmelden(MAIL, GUT)) is not None
+
+
+# ------------------------------------------------- Wiederherstellungscodes
+def test_code_gilt_genau_einmal(konto):
+    _totp_einrichten(konto)
+    codes = mfa.codes_erzeugen(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    mfa.bestaetigen(konto, anmeldung._hash(token), code=codes[0])
+    assert anmeldung.konto_zur_sitzung(token) is not None
+
+    zweiter = anmeldung.anmelden(MAIL, GUT)
+    with pytest.raises(mfa.MfaFehler):
+        mfa.bestaetigen(konto, anmeldung._hash(zweiter), code=codes[0])
+    assert anmeldung.konto_zur_sitzung(zweiter) is None
+
+
+def test_neue_codes_entwerten_die_alten(konto):
+    _totp_einrichten(konto)
+    alte = mfa.codes_erzeugen(konto)
+    mfa.codes_erzeugen(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    with pytest.raises(mfa.MfaFehler):
+        mfa.bestaetigen(konto, anmeldung._hash(token), code=alte[0])
+
+
+def test_code_eines_fremden_kontos_gilt_nicht(konto, postfach):
+    _totp_einrichten(konto)
+    codes = mfa.codes_erzeugen(konto)
+    fremd_id = _anlegen(postfach, "zweit@beispiel.de", "Max")
+    _totp_einrichten(fremd_id)
+    token = anmeldung.anmelden("zweit@beispiel.de", GUT)
+    with pytest.raises(mfa.MfaFehler):
+        mfa.bestaetigen(fremd_id, anmeldung._hash(token), code=codes[0])
+
+
+# ------------------------------------------------------- Der wunde Punkt
+def test_passwort_zuruecksetzen_umgeht_den_faktor_nicht(konto, postfach):
+    """Der Test, um den es hier eigentlich geht.
+
+    Ein Zurücksetzen, das danach ohne zweiten Faktor anmeldet, wäre ein Weg
+    an ihm vorbei – und damit wäre er wertlos. Wer das Postfach übernimmt,
+    käme sonst ins Konto.
+    """
+    _totp_einrichten(konto)
+    anmeldung.passwort_vergessen(MAIL, PORTAL)
+    marke = _link_aus(postfach, "/passwort-neu/")
+    token = anmeldung.passwort_setzen(marke, "Acht Fasane ueber dem Deich")
+    assert anmeldung.konto_zur_sitzung(token) is None, \
+        "Zuruecksetzen hat den zweiten Faktor uebersprungen"
+    assert anmeldung.sitzung_offen(token) is True
+
+
+def test_faktor_entfernen_gibt_das_konto_wieder_frei(konto):
+    _totp_einrichten(konto)
+    faktoren = mfa.faktoren(konto)
+    assert len(faktoren) == 1
+    mfa.faktor_entfernen(konto, faktoren[0]["id"])
+    assert mfa.aktiv(konto) is False
+    assert anmeldung.konto_zur_sitzung(anmeldung.anmelden(MAIL, GUT)) is not None
+
+
+def test_fremder_faktor_laesst_sich_nicht_entfernen(konto, postfach):
+    _totp_einrichten(konto)
+    eigener = mfa.faktoren(konto)[0]["id"]
+    fremd_id = _anlegen(postfach, "dritt@beispiel.de", "Mia")
+    with pytest.raises(mfa.MfaFehler):
+        mfa.faktor_entfernen(fremd_id, eigener)
+    assert mfa.aktiv(konto) is True

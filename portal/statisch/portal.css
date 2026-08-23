@@ -229,3 +229,11 @@ select { width:100%; border:1px solid var(--line-strong); background:var(--plane
 .torte figcaption { margin-top: 6px; font-size: 13px; line-height: 1.4; }
 .torte figcaption b { display: block; }
 .torte .wert { display: block; font-weight: 600; }
+
+/* ---- Zweiter Faktor ----------------------------------------------------- */
+.qr { max-width:220px; margin:12px 0; background:#fff; padding:10px;
+  border:1px solid var(--line); border-radius:12px; }
+.qr svg { width:100%; height:auto; display:block; }
+.codes { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr));
+  gap:6px; list-style:none; padding:0; margin:10px 0 0; }
+.codes code { font-size:0.95rem; letter-spacing:0.04em; }

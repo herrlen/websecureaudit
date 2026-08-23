@@ -37,6 +37,97 @@
   </div>
 
   <div class="karte">
+    <h2>Zweiter Faktor</h2>
+    <p class="klein">Hier liegen Prüfberichte – und ein Bericht zeigt, wo eine
+      Website angreifbar ist. Ein Passwort allein sollte dafür nicht genügen,
+      erst recht nicht eines, das anderswo geleakt sein könnte.</p>
+
+    {% if mfa_fehler %}<div class="fehler" role="alert">{{ mfa_fehler }}</div>{% endif %}
+    {% if mfa_meldung %}<div class="hinweis">{{ mfa_meldung }}</div>{% endif %}
+
+    {% if codes %}
+      <div class="hinweis">
+        <p><b>Ihre Wiederherstellungscodes.</b> Sie sehen sie <b>jetzt und nie
+          wieder</b> – wir speichern nur Prüfwerte. Bewahren Sie sie dort auf,
+          wo Sie auch ohne Ihr Telefon herankommen. Jeder gilt einmal.</p>
+        <ul class="codes">
+          {% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    {% if faktoren %}
+      <table class="tabelle">
+        <thead><tr><th>Faktor</th><th>Art</th><th>Zuletzt benutzt</th><th></th></tr></thead>
+        <tbody>
+          {% for f in faktoren %}
+            <tr>
+              <td>{{ f.name }}</td>
+              <td>{{ "Passkey" if f.art == "passkey" else "Authenticator-App" }}</td>
+              <td class="klein">{{ f.zuletzt_benutzt.strftime('%d.%m.%Y') if f.zuletzt_benutzt else "noch nie" }}</td>
+              <td>
+                <form method="post" action="/konto/mfa/entfernen"
+                      onsubmit="return confirm('Diesen Faktor wirklich entfernen?');">
+                  <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+                  <input type="hidden" name="faktor" value="{{ f.id }}">
+                  <button type="submit" class="btn small zweitrangig">Entfernen</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="klein">Noch {{ offene_codes }} unbenutzte Wiederherstellungscodes.</p>
+      <form method="post" action="/konto/mfa/codes">
+        <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <button type="submit" class="btn small zweitrangig">Neue Codes erzeugen</button>
+      </form>
+    {% else %}
+      <div class="hinweis">Für dieses Konto ist noch kein zweiter Faktor
+        hinterlegt. Die Anmeldung erfolgt allein mit dem Passwort.</div>
+    {% endif %}
+
+    <h3>Passkey hinzufügen</h3>
+    <p class="klein">Fingerabdruck, Gesicht oder Geräte-PIN. Ein Passkey ist an
+      diese Domain gebunden und funktioniert auf einer nachgebauten
+      Anmeldeseite nicht – das ist der Unterschied zur App.</p>
+    <form method="post" action="/konto/mfa/passkey" id="passkey-anlegen-form">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <input type="hidden" name="antwort" id="passkey-neu">
+      <label for="passkey-name">Name des Geräts</label>
+      <input id="passkey-name" name="name" type="text" value="Mein Gerät"
+             maxlength="64" required>
+      <button type="button" class="btn" id="passkey-anlegen">Passkey anlegen</button>
+    </form>
+    <p class="klein" id="passkey-anlegen-fehler" hidden></p>
+
+    <h3>Authenticator-App einrichten</h3>
+    {% if totp_qr %}
+      <p class="klein">Scannen Sie den Code mit Ihrer App und geben Sie danach
+        den angezeigten sechsstelligen Code ein. Erst dann ist der Faktor
+        aktiv – so sperrt sich niemand aus, bei dem die Übertragung
+        schiefging.</p>
+      <div class="qr">{{ totp_qr|safe }}</div>
+      <p class="klein">Geht das Scannen nicht, tragen Sie diesen Schlüssel von
+        Hand ein: <code>{{ totp_geheim }}</code></p>
+      <form method="post" action="/konto/mfa/totp/bestaetigen">
+        <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <label for="totp-probe">Code aus der App</label>
+        <input id="totp-probe" name="code" type="text" inputmode="numeric"
+               autocomplete="one-time-code" required>
+        <button type="submit">Einrichtung abschließen</button>
+      </form>
+    {% else %}
+      <p class="klein">Ein sechsstelliger Code, der alle 30 Sekunden wechselt.
+        Schützt gegen geleakte Passwörter – gegen eine gut nachgebaute
+        Anmeldeseite aber nicht, denn dort wird der Code gleich
+        mitabgefragt.</p>
+      <form method="post" action="/konto/mfa/totp">
+        <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <button type="submit" class="btn zweitrangig">App einrichten</button>
+      </form>
+    {% endif %}
+
     <h2>Angemeldete Geräte</h2>
     <table class="tabelle">
       <thead><tr><th>Angemeldet seit</th><th>Letzter Zugriff</th><th>Gültig bis</th></tr></thead>
@@ -77,4 +168,7 @@
       <button type="submit" class="gefahr-knopf">Konto löschen</button>
     </form>
   </div>
+{% endblock %}
+{% block skripte %}
+  <script src="{{ url_for('static', filename='passkey.js') }}"></script>
 {% endblock %}

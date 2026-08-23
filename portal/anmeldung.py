@@ -323,7 +323,13 @@ def anmelden(email: str, passwort: str) -> str:
         konto.letzte_anmeldung = _jetzt()
         sitzung.add(datenbank.Sitzung(
             konto_id=konto.id, token_hash=_hash(sitzungstoken),
-            gueltig_bis=_jetzt() + timedelta(days=SITZUNG_GUELTIG_TAGE)))
+            gueltig_bis=_jetzt() + timedelta(days=SITZUNG_GUELTIG_TAGE),
+            # Hier und nicht am Anmeldeweg: Egal ob Passwort,
+            # Bestaetigungslink oder Zuruecksetzen – wer Faktoren hinterlegt
+            # hat, kommt nur ueber die Bestaetigung weiter. Ein
+            # "Passwort vergessen", das den zweiten Faktor ueberspringt,
+            # macht ihn wertlos.
+            mfa_offen=_hat_faktoren(sitzung, konto.id)))
         sitzung.commit()
     return sitzungstoken
 
@@ -411,7 +417,13 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None) -> str:
         konto.letzte_anmeldung = _jetzt()
         sitzung.add(datenbank.Sitzung(
             konto_id=konto.id, token_hash=_hash(sitzungstoken),
-            gueltig_bis=_jetzt() + timedelta(days=SITZUNG_GUELTIG_TAGE)))
+            gueltig_bis=_jetzt() + timedelta(days=SITZUNG_GUELTIG_TAGE),
+            # Hier und nicht am Anmeldeweg: Egal ob Passwort,
+            # Bestaetigungslink oder Zuruecksetzen – wer Faktoren hinterlegt
+            # hat, kommt nur ueber die Bestaetigung weiter. Ein
+            # "Passwort vergessen", das den zweiten Faktor ueberspringt,
+            # macht ihn wertlos.
+            mfa_offen=_hat_faktoren(sitzung, konto.id)))
         sitzung.commit()
     return sitzungstoken
 
@@ -433,8 +445,25 @@ def passwort_aendern(konto_id: int, alt: str, neu: str) -> None:
 # Sitzungen
 # --------------------------------------------------------------------------
 
-def konto_zur_sitzung(token: str | None):
-    """Gibt das Konto zum Sitzungstoken zurück – oder None."""
+def _hat_faktoren(sitzung, konto_id: int) -> bool:
+    """Hat das Konto einen bestätigten zweiten Faktor?
+
+    Bewusst ohne Umweg über `mfa.py`: Die Abfrage läuft in der schon
+    offenen Sitzung, und ein zweiter Verbindungsaufbau mitten in der
+    Anmeldung wäre unnötig.
+    """
+    return bool(sitzung.query(datenbank.MfaFaktor)
+                .filter(datenbank.MfaFaktor.konto_id == konto_id,
+                        datenbank.MfaFaktor.bestaetigt_am.isnot(None)).first())
+
+
+def konto_zur_sitzung(token: str | None, auch_offene: bool = False):
+    """Gibt das Konto zum Sitzungstoken zurück – oder None.
+
+    Eine Sitzung mit offenem zweitem Faktor gilt **nicht** als angemeldet.
+    Nur die Seite, die den Faktor abfragt, ruft mit `auch_offene=True` auf –
+    sie muss wissen, wer da gerade auf halbem Weg steht.
+    """
     if not token:
         return None
     with datenbank.sitzung() as sitzung:
@@ -442,12 +471,25 @@ def konto_zur_sitzung(token: str | None):
                    .filter(datenbank.Sitzung.token_hash == _hash(token)).first())
         if eintrag is None or eintrag.gueltig_bis < _jetzt():
             return None
+        if eintrag.mfa_offen and not auch_offene:
+            return None
         eintrag.letzter_zugriff = _jetzt()
         konto = sitzung.get(datenbank.Konto, eintrag.konto_id)
         sitzung.commit()
         if konto is None or konto.gesperrt or konto.bestaetigt_am is None:
             return None
         return konto
+
+
+def sitzung_offen(token: str | None) -> bool:
+    """Steht diese Sitzung noch vor dem zweiten Faktor?"""
+    if not token:
+        return False
+    with datenbank.sitzung() as sitzung:
+        eintrag = (sitzung.query(datenbank.Sitzung)
+                   .filter(datenbank.Sitzung.token_hash == _hash(token)).first())
+        return bool(eintrag and eintrag.mfa_offen
+                    and eintrag.gueltig_bis >= _jetzt())
 
 
 def abmelden(token: str | None, alle: bool = False) -> None:

@@ -331,6 +331,34 @@ ssh -l len.messerschmidt@gmail.com@p-mdg6ae -i ~/.ssh/mittwald_vouchmi \
 Matomo hat **keinen** Archivierungs-Cronjob; die Berichte entstehen beim
 Aufruf im Browser. Für die bisherigen Datenmengen reicht das.
 
+## 7c) Zweiter Faktor: zusätzliche Pakete
+
+Das Portal braucht seit dem 2026-08-23 drei Pakete: `webauthn` für
+Passkeys, `pyotp` für die Authenticator-App, `qrcode` für den QR-Code.
+
+**`webauthn` muss unter 3.0 bleiben.** Ab 3.0 verlangt es ein
+`cryptography`, das ML-DSA kennt – auf diesem Hosting steht 44.0.0, und
+dieselbe Bibliothek verschlüsselt über `geheimnis.py` die hinterlegten
+Kundenzugänge. Ein Upgrade dort anzufassen, nur damit Passkeys laufen,
+wäre der falsche Tausch.
+
+```bash
+ZIEL=/home/p-apz27n/files/.mwsoftware/python/pip
+rm -rf "$ZIEL"/webauthn "$ZIEL"/webauthn-*.dist-info   # sonst bleibt 3.x liegen
+python -m pip install --upgrade --force-reinstall --no-deps "webauthn<3"
+python -m pip install pyotp qrcode
+```
+
+Das `rm -rf` ist nötig: `PIP_TARGET` räumt alte Dateien nicht weg, und ein
+`pip install "webauthn<3"` über eine liegengebliebene 3.0 hinweg ändert
+nichts – dieselbe Falle wie bei `webaudit`.
+
+`MFA_RP_ID` in der Umgebung überschreibt die Domain, an die Passkeys
+gebunden sind. Ohne die Variable wird sie aus `PORTAL_URL` abgeleitet, was
+im Normalfall richtig ist. Wichtig: Ändert sich die Portal-Domain, werden
+alle vorhandenen Passkeys ungültig – sie sind an die alte gebunden. Dann
+brauchen die Konten ihre Wiederherstellungscodes.
+
 ## 8) Cronjobs
 
 | Was | Intervall | Skript |
