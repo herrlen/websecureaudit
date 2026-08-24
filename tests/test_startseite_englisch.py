@@ -131,8 +131,9 @@ def test_sitemap_fuehrt_die_englische_startseite():
     xml = anwendung._sitemap_xml()
     assert "<loc>https://websecureaudit.de/</loc>" in xml
     assert "<loc>https://websecureaudit.de/en</loc>" in xml
-    # Nicht übersetzte Seiten stehen nur einmal drin.
-    assert "<loc>https://websecureaudit.de/en/hilfe</loc>" not in xml
+    # Nicht übersetzte Seiten stehen nur einmal drin – die Rechtstexte
+    # stehen hier stellvertretend, /hilfe ist seit dem 2026-08-24 zweisprachig.
+    assert "<loc>https://websecureaudit.de/en/widerruf</loc>" not in xml
 
 
 # ---------------------------------------------------------------------------

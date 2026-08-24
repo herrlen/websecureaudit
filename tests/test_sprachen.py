@@ -86,17 +86,18 @@ def test_t_setzt_platzhalter_ein():
 
 def test_englische_adresse_ohne_inhalt_ist_404():
     app = anwendung.create_app()
-    # Vorbedingung: /hilfe gilt als noch nicht übersetzt.
-    assert "/hilfe" not in anwendung.ENGLISCH_FERTIG
-    assert app.dispatch("GET", "/en/hilfe").status_code == 404
+    # Vorbedingung: die Rechtstexte sind noch nicht übersetzt. Sie stehen
+    # hier stellvertretend – /hilfe taugte dafür bis zum 2026-08-24.
+    assert "/widerruf" not in anwendung.ENGLISCH_FERTIG
+    assert app.dispatch("GET", "/en/widerruf").status_code == 404
     # Die deutsche Fassung bleibt davon unberührt.
-    assert app.dispatch("GET", "/hilfe").status_code == 200
+    assert app.dispatch("GET", "/widerruf").status_code == 200
 
 
 def test_freigegebene_seite_antwortet_englisch(monkeypatch):
     app = anwendung.create_app()
-    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/hilfe"})
-    antwort = app.dispatch("GET", "/en/hilfe")
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/widerruf"})
+    antwort = app.dispatch("GET", "/en/widerruf")
     assert antwort.status_code == 200
     seite = antwort.data.decode("utf-8")
     assert '<html lang="en">' in seite
@@ -105,16 +106,18 @@ def test_freigegebene_seite_antwortet_englisch(monkeypatch):
 
 def test_hreflang_nur_bei_zweisprachigen_seiten(monkeypatch):
     app = anwendung.create_app()
-    assert 'hreflang="en"' not in app.dispatch("GET", "/hilfe").data.decode("utf-8")
+    assert 'hreflang="en"' not in app.dispatch("GET", "/widerruf").data.decode("utf-8")
 
-    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/hilfe"})
-    seite = app.dispatch("GET", "/hilfe").data.decode("utf-8")
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/widerruf"})
+    seite = app.dispatch("GET", "/widerruf").data.decode("utf-8")
     assert 'hreflang="en"' in seite
     assert 'hreflang="x-default"' in seite
 
 
 def test_canonical_zeigt_auf_die_eigene_sprache(monkeypatch):
     monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/hilfe"})
+    # bewusst gepatcht statt auf den echten Stand verlassen: Der Test soll
+    # die Regel prüfen, nicht die Liste.
     app = anwendung.create_app()
     deutsch = app.dispatch("GET", "/hilfe").data.decode("utf-8")
     englisch = app.dispatch("GET", "/en/hilfe").data.decode("utf-8")
@@ -123,8 +126,9 @@ def test_canonical_zeigt_auf_die_eigene_sprache(monkeypatch):
 
 
 def test_sitemap_fuehrt_beide_fassungen(monkeypatch):
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", set())
     ohne = anwendung._sitemap_xml()
-    assert "/en/" not in ohne
+    assert "/en/" not in ohne and "/en<" not in ohne
 
     monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/hilfe"})
     mit = anwendung._sitemap_xml()
@@ -150,7 +154,7 @@ def test_formularfeld_kann_die_seitensprache_nicht_umschreiben():
 
 
 def test_umschalter_erscheint_nur_bei_uebersetzten_seiten(monkeypatch):
-    assert 'class="sprachwahl"' not in anwendung._topbar("/hilfe", "de")
+    assert 'class="sprachwahl"' not in anwendung._topbar("/widerruf", "de")
     monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/hilfe"})
     leiste = anwendung._topbar("/hilfe", "de")
     assert 'class="sprachwahl"' in leiste

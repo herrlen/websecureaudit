@@ -24,6 +24,7 @@ from typing import Callable
 import bezahlung
 import landingtexte
 import matomo
+import seitentexte
 import speicher
 import sprachen
 from urllib.parse import parse_qs, urlparse
@@ -1683,6 +1684,7 @@ ENGLISCH_FERTIG: set[str] = {
     # 404, weil der Riegel jede englische Adresse abweist, die hier fehlt.
     # Beide rendern die Startseite und sind mit ihr uebersetzt.
     "/", "/kaufen", "/bezahlt",
+    "/hilfe", "/kontakt",
 }
 
 # In welchen Sprachen der Report ausgeliefert werden kann. Noch nur Deutsch:
@@ -2981,17 +2983,17 @@ def _widerruf_html(sprache: str = sprachen.STANDARD) -> str:
 
 def _kontakt_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
-    return _doc_page("Kontakt", f"""
-        <p>Fragen zum Bericht, zu einem einzelnen Befund oder zur Zusammenarbeit
-           beantworten wir per E-Mail.</p>
+    T = seitentexte.texte(
+        seitentexte.KONTAKT, sprache, mail=a["mail"],
+        anfrage=sprachen.mit_praefix("/", sprache) + "#anfrage")
+    return _doc_page(T["titel"], f"""
+        <p>{T['einleitung']}</p>
 
-        <h2>E-Mail</h2>
+        <h2>{T['h_mail']}</h2>
         <p><a href="mailto:{a["mail"]}">{a["mail"]}</a></p>
-        <p>Wir antworten in der Regel innerhalb von zwei Werktagen. Wenn es um
-           einen konkreten Bericht geht, nenn bitte die geprüfte Domain und das
-           Datum der Prüfung – beides steht im Kopf des Berichts.</p>
+        <p>{T['antwortzeit']}</p>
 
-        <h2>Anschrift</h2>
+        <h2>{T['h_anschrift']}</h2>
         <address>
           {html.escape(a["name"])}<br>
           {html.escape(a["strasse"])}<br>
@@ -2999,221 +3001,114 @@ def _kontakt_html(sprache: str = sprachen.STANDARD) -> str:
           {html.escape(a["land"])}
         </address>
 
-        <h2>Audit Start</h2>
-        <p>Einen Scan startest du direkt über das
-           <a href="/#anfrage">Formular auf der Startseite</a>. Dafür brauchst du
-           kein Konto; die E-Mail-Adresse muss lediglich zur geprüften Domain
-           gehören.</p>
+        <h2>{T['h_start']}</h2>
+        <p>{T['start']}</p>
 
         <div class="note">
-          <p><strong>Sicherheitslücke gefunden?</strong> Wenn du ein Problem an
-             dieser Seite selbst entdeckst, schreib bitte an
-             <a href="mailto:{a["mail"]}">{a["mail"]}</a>, bevor du es
-             veröffentlichst. Wir melden uns zurück.</p>
+          <p>{T['luecke']}</p>
         </div>
     """, pfad="/kontakt", aktiv="/kontakt",
-        beschreibung="So erreichst du uns: E-Mail und Postanschrift für Fragen zur Prüfung, zum Portal, zu Rechnungen und für Anfragen zum System-Audit mit Zugang.",
-        seo_titel="Kontakt zum Website-Audit: E-Mail und Postanschrift", sprache=sprache)
+        beschreibung=T["beschreibung"],
+        seo_titel=T["seo_titel"], sprache=sprache)
 
 
 def _hilfe_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
-    bereiche = "".join(f"<li>{html.escape(b)}</li>" for b in [
-        "Sicherheit: Header, Cookies, Formulare, Mixed Content",
-        "Authentifizierung, Session und Zugriff",
-        "TLS und Zertifikat",
-        "Öffentlich erreichbare Pfade und Dateien",
-        "Aktualität von Core, Plugins und Bibliotheken",
-        "SEO",
-        "GEO – Sichtbarkeit in KI-Systemen",
-        "GEO – Geo-Targeting und Mehrsprachigkeit",
-        "Performance und Core Web Vitals – inklusive Google Lighthouse und den Felddaten echter Nutzer aus dem Chrome UX Report",
-        "Barrierefreiheit / BFSG",
-        "Backend und Betrieb",
-        "Datenschutz / DSGVO",
-        "Consent und § 25 TDDDG",
-        "Pflichtangaben und Informationspflichten",
-        "NIS2 / BSIG",
-        "Digital Services Act",
-        "KI-Governance nach AI Act und KI-Sicherheit",
-    ])
-    return _doc_page("Hilfe", f"""
-        <p>Diese Seite erklärt, was die Prüfung tut, was du bekommst und wo die
-           Grenzen liegen. Wenn eine Frage offenbleibt, schreib an
-           <a href="mailto:{a["mail"]}">{a["mail"]}</a>.</p>
+    T = seitentexte.texte(
+        seitentexte.HILFE, sprache, mail=a["mail"], stand=RECHTSSTAND,
+        beispiel=BEISPIEL_REPORT,
+        backend=sprachen.mit_praefix("/", sprache) + "#backend",
+        kontakt=sprachen.mit_praefix("/kontakt", sprache))
+    bereiche = "".join(f"<li>{html.escape(b)}</li>"
+                       for b in seitentexte.bereiche(sprache))
+    return _doc_page(T["titel"], f"""
+        <p>{T['einleitung']}</p>
 
-        <h2>In drei Sätzen</h2>
-        <p>Du gibst eine Domain und eine dazugehörige E-Mail-Adresse ein. Wir rufen
-           die Seite lesend ab, bewerten sie in 17 Prüfbereichen und erzeugen daraus
-           einen Bericht mit Freigabeurteil, Einzelbefunden, Phasenplan und
-           Kostenindikation. Den Bericht bekommst du als PDF per E-Mail.</p>
+        <h2>{T['h_kurz']}</h2>
+        <p>{T['kurz']}</p>
 
-        <h2>Ablauf</h2>
+        <h2>{T['h_ablauf']}</h2>
         <ol>
-          <li><strong>Formular absenden.</strong> Die Seite bestätigt sofort; die
-              Prüfung läuft im Hintergrund.</li>
-          <li><strong>Prüfung.</strong> Wir rufen bis zu acht Seiten der Domain ab.
-              Das dauert meist unter einer Minute.</li>
-          <li><strong>Bericht.</strong> Du bekommst eine E-Mail mit dem PDF im
-              Anhang. In der Mail stehen bereits Note, Freigabeurteil und die
-              dringendsten Punkte.</li>
+          <li>{T['ablauf.1']}</li>
+          <li>{T['ablauf.2']}</li>
+          <li>{T['ablauf.3']}</li>
         </ol>
 
-        <h2>Voraussetzungen</h2>
+        <h2>{T['h_voraussetzungen']}</h2>
         <ul>
-          <li><strong>Die E-Mail-Adresse muss zur Domain gehören.</strong> Für
-              <code>beispiel.de</code> also eine Adresse, die auf
-              <code>@beispiel.de</code> endet. Andernfalls bricht das Formular mit
-              einer Fehlermeldung ab. So geht ein Bericht über eine Domain nur an
-              jemanden, der ein Postfach dieser Domain lesen kann.</li>
-          <li><strong>Die Domain muss öffentlich erreichbar sein.</strong> Adressen
-              im lokalen Netz, <code>localhost</code> und interne IP-Bereiche werden
-              abgewiesen.</li>
-          <li><strong>Höchstens drei Prüfungen pro Stunde</strong> je Absender und
-              je Empfängeradresse.</li>
+          <li>{T['vor.1']}</li>
+          <li>{T['vor.2']}</li>
+          <li>{T['vor.3']}</li>
         </ul>
 
-        <h2>Was geprüft wird</h2>
+        <h2>{T['h_geprueft']}</h2>
         <ul>{bereiche}</ul>
-        <p>Wie das im Ergebnis aussieht, zeigt der
-           <a href="/beispiel-report">Beispiel-Report</a>.</p>
+        <p>{T['geprueft_ende']}</p>
 
-        <h2>Ladezeit: was die Zahlen bedeuten</h2>
-        <p>Die Ladezeit schätzen wir nicht, wir holen sie bei Google – über
-           dieselbe Schnittstelle, aus der auch PageSpeed Insights seine Werte
-           bezieht. Im Bericht stehen deshalb <strong>zwei Messungen, die nicht
-           dasselbe sind</strong>. Sie zu verwechseln ist der häufigste Fehler
-           beim Lesen solcher Berichte.</p>
+        <h2>{T['h_ladezeit']}</h2>
+        <p>{T['ladezeit.intro']}</p>
         <table>
-          <tr><th>Laborwert (Lighthouse)</th>
-              <td>Eine einzelne Messung unter genormten Bedingungen: gedrosseltes
-                  Mobilfunknetz, Mittelklassegerät, leerer Cache. Sie sagt nicht,
-                  wie schnell deine Seite für einen bestimmten Besucher ist –
-                  sondern wie schnell sie unter immer gleichen Bedingungen ist.
-                  Genau deshalb lässt sich damit vergleichen, ob eine Änderung
-                  etwas gebracht hat. Enthalten: LCP, FCP, Speed Index, Total
-                  Blocking Time und CLS.</td></tr>
-          <tr><th>Felddaten (Core Web Vitals)</th>
-              <td>Was echte Besucher in den letzten 28 Tagen erlebt haben,
-                  erhoben im Chrome UX Report. <strong>Das ist der Wert, nach dem
-                  Google rankt</strong> – der Laborwert ist nur die Simulation
-                  dazu. Weichen beide auseinander, gilt das Feld.</td></tr>
+          <tr><th>{T['ladezeit.labor_th']}</th>
+              <td>{T['ladezeit.labor_td']}</td></tr>
+          <tr><th>{T['ladezeit.feld_th']}</th>
+              <td>{T['ladezeit.feld_td']}</td></tr>
         </table>
-        <p>Die Felddaten erscheinen im Bericht als <strong>Tortendiagramm je
-           Metrik</strong>: wie viele Besucher gut, verbesserungswürdig oder
-           schlecht bedient wurden. Das ist die Information, die eine einzelne
-           Zahl unterschlägt. Ein mittelmäßiger Durchschnitt kann bedeuten, dass
-           alle mittelmäßig laden – oder dass die meisten sehr schnell laden und
-           eine Minderheit sehr langsam. Nur der zweite Fall hat eine klare
-           Ursache, und nur dann lohnt es, ihr nachzugehen.</p>
-        <p>Der ausgewiesene Wert ist immer das <strong>75. Perzentil</strong>:
-           drei von vier Aufrufen waren mindestens so schnell. Google nimmt
-           bewusst nicht den Durchschnitt, weil der genau die langsamen Aufrufe
-           verdeckt, um die es geht.</p>
-        <p><strong>Hat deine Seite zu wenig Verkehr, gibt es keine Felddaten.</strong>
-           Google veröffentlicht sie erst ab einer Mindestzahl von Aufrufen,
-           damit sich daraus keine einzelnen Personen ableiten lassen. Der
-           Bericht sagt das dann ausdrücklich. Es ist keine schlechte Note,
-           sondern eine Auskunft über die Datenlage – bewertet wird dann allein
-           nach dem Laborwert.</p>
-        <p>Dazu führt der Bericht die <strong>Einzelmaßnahmen</strong> auf, die
-           Lighthouse gefunden hat, jeweils mit dem bezifferten Zeitgewinn in
-           Sekunden und dem eingesparten Volumen. Sie sind danach sortiert. Die
-           Summe ist eine Obergrenze, keine Addition: Die Posten überschneiden
-           sich teilweise, weil dieselbe Datei in mehreren Zeilen auftauchen
-           kann.</p>
+        <p>{T['ladezeit.torte']}</p>
+        <p>{T['ladezeit.perzentil']}</p>
+        <p>{T['ladezeit.wenig_verkehr']}</p>
+        <p>{T['ladezeit.massnahmen']}</p>
 
-        <h2>Welche Systeme lassen sich prüfen?</h2>
-        <p><strong>Jede Website, die über HTTP oder HTTPS erreichbar ist</strong> – die
-           eingesetzte Technik spielt für den größten Teil der Prüfung keine Rolle.
-           Header, Zertifikat, Consent, Pflichtangaben, SEO und Barrierefreiheit werden
-           unabhängig davon bewertet, womit die Seite gebaut wurde.</p>
-        <p>Für Versions- und Aktualitätsprüfungen muss das System erkannt werden. Erkannt
-           werden derzeit unter anderem WordPress und WooCommerce, Shopify, Shopware,
-           TYPO3, Drupal, Joomla, Contao, PrestaShop und Laravel, dazu verbreitete
-           Frontend-Bibliotheken wie React, Vue, Nuxt, Alpine, htmx und jQuery sowie
-           vorgelagerte Dienste wie Cloudflare, Akamai oder Netlify. Wird nichts davon
-           erkannt, läuft die Prüfung trotzdem – nur die systemspezifischen Befunde
-           entfallen.</p>
+        <h2>{T['h_systeme']}</h2>
+        <p>{T['systeme.jede']}</p>
+        <p>{T['systeme.erkannt']}</p>
 
-        <h3>Was gelesen und ausgewertet wird</h3>
+        <h3>{T['h_gelesen']}</h3>
         <ul>
-          <li>HTML der abgerufenen Seiten</li>
-          <li>HTTP-Header und Cookies</li>
-          <li><code>robots.txt</code>, <code>sitemap.xml</code>, <code>llms.txt</code></li>
-          <li>Strukturierte Daten (JSON-LD) und Metaangaben</li>
-          <li>Eingebundene Skripte und deren Versionsangaben</li>
-          <li>TLS-Zertifikat und Verbindungsparameter</li>
+          <li>{T['gelesen.1']}</li>
+          <li>{T['gelesen.2']}</li>
+          <li>{T['gelesen.3']}</li>
+          <li>{T['gelesen.4']}</li>
+          <li>{T['gelesen.5']}</li>
+          <li>{T['gelesen.6']}</li>
         </ul>
 
-        <h3>Was von außen nicht geht</h3>
-        <p>Nicht jede Syntax lässt sich analysieren – ausgewertet wird, was der Server
-           ausliefert. <strong>Quelltext, der auf dem Server bleibt, ist unsichtbar:</strong>
-           PHP, Python, Java, Datenbankinhalte, Konfigurationsdateien. Ebenso alles hinter
-           einer Anmeldung: Benutzerkonten, Plugin-Stände, Systemdiagnose. Reine APIs ohne
-           HTML-Oberfläche und native Apps sind ebenfalls kein Ziel dieser Prüfung.</p>
-        <p>Genau dafür gibt es das <a href="/#backend">Backend-Audit</a>: mit einem
-           Lesezugang zum jeweiligen System – Shopsystem, CMS, CRM oder eigene
-           Webanwendung, gleich welcher Technik. Je nach System ist das ein Konto mit
-           Leserechten, ein API-Token, Basic-Auth oder ein Session-Cookie. Für WordPress,
-           WooCommerce und Shopify läuft ein Teil der Prüfung automatisiert; bei allen
-           anderen Systemen wird der Zugang für die manuelle Durchsicht genutzt. Das ist
-           <strong>kostenpflichtig und läuft nur über eine Anfrage</strong>, nicht über das
-           Formular auf der Startseite. Zugangsdaten schick bitte nie über das
-           Formular; Umfang und Preis werden vorher vereinbart, der Zugang gilt nur für
-           den vereinbarten Zeitraum und braucht lediglich Leserechte.</p>
+        <h3>{T['h_grenzen_aussen']}</h3>
+        <p>{T['aussen.1']}</p>
+        <p>{T['aussen.2']}</p>
 
-        <h2>Das Freigabeurteil verstehen</h2>
+        <h2>{T['h_freigabe']}</h2>
         <table>
-          <tr><th>Freigabe erteilt</th>
-              <td>Kein Befund steht der Freigabe entgegen.</td></tr>
-          <tr><th>Freigabe nach Prüfung</th>
-              <td>Keine Blocker, aber Punkte, die vor der Freigabe jemand bewerten
-                  muss.</td></tr>
-          <tr><th>Freigabe blockiert</th>
-              <td>Mindestens ein Befund verhindert die Freigabe – etwa ein
-                  fehlendes Impressum oder eine fehlende Datenschutzerklärung.</td></tr>
+          <tr><th>{T['freigabe.erteilt_th']}</th>
+              <td>{T['freigabe.erteilt_td']}</td></tr>
+          <tr><th>{T['freigabe.pruefung_th']}</th>
+              <td>{T['freigabe.pruefung_td']}</td></tr>
+          <tr><th>{T['freigabe.blockiert_th']}</th>
+              <td>{T['freigabe.blockiert_td']}</td></tr>
         </table>
 
-        <h2>Aufwände und Kosten im Bericht</h2>
-        <p>Jeder Befund bekommt eine Aufwandsspanne, die mit dem Stundensatz des
-           passenden Gewerks multipliziert wird – Backend 110 €, Frontend 100 €,
-           DevOps 125 €, SEO 95 €, Projektmanagement 115 €. Dazu kommen
-           Projektmanagement und ein Risikozuschlag von 15 %. Das Ergebnis ist eine
-           <strong>Indikation für die Budgetplanung, kein Angebot</strong>.</p>
+        <h2>{T['h_kosten']}</h2>
+        <p>{T['kosten']}</p>
 
-        <h2>Grenzen</h2>
+        <h2>{T['h_grenzen']}</h2>
         <ul>
-          <li>Die Prüfung ist <strong>passiv</strong>: lesender Abruf, keine
-              Anmeldung, kein Ausnutzen von Schwachstellen. Sie ersetzt keinen
-              Penetrationstest.</li>
-          <li>Rechtliche Einordnungen sind <strong>technische Indikatoren</strong>
-              und ersetzen keine Rechtsberatung.</li>
-          <li>Automatisierbar heißt: Für den Befund lässt sich ein Aufgabenpaket
-              erzeugen, das ein Entwurf ist. Freigaben, fachliche und rechtliche
-              Bewertungen bleiben beim Menschen.</li>
-          <li>Geprüft wird der Zustand zum Zeitpunkt des Abrufs. Rechtsstand der
-              hinterlegten Normen: {RECHTSSTAND}.</li>
+          <li>{T['grenzen.1']}</li>
+          <li>{T['grenzen.2']}</li>
+          <li>{T['grenzen.3']}</li>
+          <li>{T['grenzen.4']}</li>
         </ul>
 
-        <h2>Wenn etwas nicht klappt</h2>
-        <h3>Die E-Mail kommt nicht an</h3>
-        <p>Sieh zuerst im Spam-Ordner nach; der Absender ist
-           <code>{a["mail"]}</code>. Kommt nach 15 Minuten nichts an, schreib uns
-           mit der geprüften Domain.</p>
-        <h3>„Die E-Mail-Adresse muss zur geprüften Domain gehören"</h3>
-        <p>Das ist die Eigentumsprüfung. Nutz eine Adresse der Domain. Hast du
-           keine, meld dich per <a href="/kontakt">Kontakt</a>.</p>
-        <h3>„Diese Domain ist im DNS nicht auflösbar"</h3>
-        <p>Tippfehler oder die Domain ist nicht öffentlich erreichbar. Gib sie
-           ohne <code>https://</code> und ohne Pfad ein, also <code>beispiel.de</code>.</p>
-        <h3>Die Prüfung meldet, die Seite sei nicht erreichbar</h3>
-        <p>Häufig blockiert eine Firewall oder ein Bot-Schutz automatisierte
-           Zugriffe. Unser Abruf weist sich als <code>WebSecureAudit</code> aus und
-           kann in der Konfiguration zugelassen werden.</p>
+        <h2>{T['h_probleme']}</h2>
+        <h3>{T['problem.mail_h3']}</h3>
+        <p>{T['problem.mail']}</p>
+        <h3>{T['problem.adresse_h3']}</h3>
+        <p>{T['problem.adresse']}</p>
+        <h3>{T['problem.dns_h3']}</h3>
+        <p>{T['problem.dns']}</p>
+        <h3>{T['problem.blockiert_h3']}</h3>
+        <p>{T['problem.blockiert']}</p>
     """, pfad="/hilfe", aktiv="/hilfe",
-        beschreibung="Wie die Prüfung abläuft, welche 17 Bereiche geprüft werden, wie das Freigabeurteil zu lesen ist, was die Ladezeitwerte bedeuten und wo die Grenzen liegen.",
-        seo_titel="Hilfe: Ablauf, Prüfbereiche und Grenzen der Prüfung", sprache=sprache)
+        beschreibung=T["beschreibung"],
+        seo_titel=T["seo_titel"], sprache=sprache)
 
 
 def _system_audit_html(form: dict[str, str] | None = None,
