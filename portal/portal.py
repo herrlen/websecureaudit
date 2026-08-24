@@ -37,6 +37,7 @@ import berichte
 import mfa  # noqa: E402
 import domains  # noqa: E402
 import datenbank  # noqa: E402
+import meldungen  # noqa: E402
 import portaltexte  # noqa: E402
 import speicher  # noqa: E402
 import sprachen  # noqa: E402
@@ -123,14 +124,13 @@ def _konto_ermitteln():
 
 SPRACH_COOKIE = "wsa_sprache"
 
-# Ob die Sprachwahl im Portal angeboten wird. Der Mechanismus steht und
-# `?sprache=en` wirkt schon; angeboten wird er aber erst, wenn auch die
-# angemeldeten Seiten uebersetzt sind - Uebersicht, Domains, Berichte,
-# der zweite Faktor. Bis dahin bekaeme jemand englische Kopfleiste ueber
-# deutschem Inhalt, und das ist schlechter als eine einsprachige Seite.
-# Dieselbe Regel wie ENGLISCH_FERTIG auf der Verkaufsseite: Ein Schalter,
-# kein Halbzustand.
-PORTAL_ENGLISCH = False
+# Ob die Sprachwahl im Portal angeboten wird. Seit dem 2026-08-24 ja: Alle
+# Vorlagen und alle Meldungen sind uebersetzt. Was deutsch bleibt, ist der
+# Bericht selbst - seine 175 Befundtexte stehen im Pruefwerkzeug. Darauf
+# weist die Berichtsansicht ausdruecklich hin, statt es zu verschweigen.
+# Der Schalter bleibt stehen: Er ist der Weg zurueck, falls eine neue Seite
+# einsprachig dazukommt.
+PORTAL_ENGLISCH = True
 
 
 @app.before_request
@@ -185,7 +185,11 @@ def _vorlagenwerte():
             "t": lambda schluessel, **werte: portaltexte.t(
                 schluessel, sprache, **werte),
             "seite_pfad": lambda pfad: sprachen.seiten_link(pfad, sprache),
-            "portal_englisch": PORTAL_ENGLISCH}
+            "portal_englisch": PORTAL_ENGLISCH,
+            # Damit eine Vorlage fragen kann, ob es zu einem Schluessel
+            # ueberhaupt einen Text gibt - etwa fuer die Zugangsarten, deren
+            # deutsche Quelle in zugaenge.py steht.
+            "texte": portaltexte.TEXTE}
 
 
 def _csp_mit_hashes(seite: str) -> str:
@@ -322,7 +326,7 @@ def registrieren_absenden():
     passwort = request.form.get("passwort", "")
     if passwort != request.form.get("passwort2", ""):
         return render_template("registrieren.html",
-                               fehler="Die beiden Passwörter stimmen nicht überein.",
+                               fehler=portaltexte.t("m.pw_ungleich", g.sprache),
                                **werte), 400
     if request.form.get("einverstanden") != "ja":
         return render_template("registrieren.html", fehler=(
@@ -332,7 +336,7 @@ def registrieren_absenden():
         anmeldung.registrieren(werte["email"], werte["benutzername"],
                                werte["domain"], passwort, PORTAL_URL)
     except (anmeldung.AnmeldeFehler, domains.DomainFehler) as fehler:
-        return render_template("registrieren.html", fehler=str(fehler), **werte), 400
+        return render_template("registrieren.html", fehler=_text(fehler), **werte), 400
     except Exception:  # noqa: BLE001
         _LOG.exception("Registrierung fehlgeschlagen")
         return render_template("registrieren.html", fehler=(
@@ -347,7 +351,7 @@ def bestaetigen(token: str):
     try:
         sitzungstoken = anmeldung.bestaetigen(token)
     except anmeldung.AnmeldeFehler as fehler:
-        return render_template("anmelden.html", fehler=str(fehler)), 400
+        return render_template("anmelden.html", fehler=_text(fehler)), 400
     return _sitzung_setzen(sitzungstoken, url_for("domain_liste"))
 
 
@@ -357,7 +361,7 @@ def bestaetigung_erneut():
     try:
         anmeldung.bestaetigung_erneut(email, PORTAL_URL)
     except anmeldung.AnmeldeFehler as fehler:
-        return render_template("anmelden.html", fehler=str(fehler), email=email), 400
+        return render_template("anmelden.html", fehler=_text(fehler), email=email), 400
     except Exception:  # noqa: BLE001
         _LOG.exception("Bestaetigungsmail konnte nicht verschickt werden")
     return render_template("anmelden.html", bestaetigung_gesendet=True)
@@ -376,10 +380,10 @@ def anmelden_absenden():
     try:
         sitzungstoken = anmeldung.anmelden(email, request.form.get("passwort", ""))
     except anmeldung.NichtBestaetigt as fehler:
-        return render_template("anmelden.html", fehler=str(fehler),
+        return render_template("anmelden.html", fehler=_text(fehler),
                                email=email, unbestaetigt=True), 403
     except anmeldung.AnmeldeFehler as fehler:
-        return render_template("anmelden.html", fehler=str(fehler), email=email), 401
+        return render_template("anmelden.html", fehler=_text(fehler), email=email), 401
     except Exception:  # noqa: BLE001
         _LOG.exception("Anmeldung fehlgeschlagen")
         return render_template("anmelden.html", fehler=(
@@ -399,7 +403,7 @@ def passwort_vergessen_absenden():
     try:
         anmeldung.passwort_vergessen(email, PORTAL_URL)
     except anmeldung.AnmeldeFehler as fehler:
-        return render_template("passwort-vergessen.html", fehler=str(fehler),
+        return render_template("passwort-vergessen.html", fehler=_text(fehler),
                                email=email), 400
     except Exception:  # noqa: BLE001
         # Auch hier keine Auskunft: Der Fehler steht im Protokoll, nicht auf
@@ -419,13 +423,12 @@ def passwort_neu_absenden(token: str):
     passwort = request.form.get("passwort", "")
     if passwort != request.form.get("passwort2", ""):
         return render_template("passwort-neu.html", token=token,
-                               fehler="Die beiden Passwörter stimmen nicht "
-                                      "überein."), 400
+                               fehler=portaltexte.t("m.pw_ungleich", g.sprache)), 400
     try:
         sitzungstoken = anmeldung.passwort_setzen(token, passwort)
     except anmeldung.AnmeldeFehler as fehler:
         return render_template("passwort-neu.html", token=token,
-                               fehler=str(fehler)), 400
+                               fehler=_text(fehler)), 400
     return _sitzung_setzen(sitzungstoken, url_for("start"))
 
 
@@ -434,12 +437,12 @@ def passwort_aendern():
     _anmeldung_noetig()
     neu = request.form.get("neu", "")
     if neu != request.form.get("neu2", ""):
-        return _konto_seite(passwort_fehler="Die beiden Passwörter stimmen "
-                                            "nicht überein."), 400
+        return _konto_seite(
+            passwort_fehler=portaltexte.t("m.pw_ungleich", g.sprache)), 400
     try:
         anmeldung.passwort_aendern(g.konto.id, request.form.get("alt", ""), neu)
     except anmeldung.AnmeldeFehler as fehler:
-        return _konto_seite(passwort_fehler=str(fehler)), 400
+        return _konto_seite(passwort_fehler=_text(fehler)), 400
     return _konto_seite(passwort_ok=True)
 
 
@@ -479,7 +482,7 @@ def mfa_passkey_optionen():
             mfa.passkey_pruefung_vorbereiten(konto.id, token_hash),
             mimetype="application/json")
     except mfa.MfaFehler as fehler:
-        return jsonify({"fehler": str(fehler)}), 400
+        return jsonify({"fehler": _text(fehler)}), 400
 
 
 @app.route("/mfa", methods=["POST"])
@@ -495,7 +498,7 @@ def mfa_pruefen():
                         code=request.form.get("code", ""))
     except mfa.MfaFehler as fehler:
         return render_template("mfa.html", konto_mail=konto.email,
-                               fehler=str(fehler),
+                               fehler=_text(fehler),
                                hat_passkey=any(f["art"] == "passkey"
                                                for f in mfa.faktoren(konto.id)),
                                hat_totp=any(f["art"] == "totp"
@@ -525,8 +528,8 @@ def mfa_passkey_speichern():
                               request.form.get("antwort", ""),
                               request.form.get("name", "Passkey"))
     except mfa.MfaFehler as fehler:
-        return _konto_seite(mfa_fehler=str(fehler)), 400
-    return _konto_seite(mfa_meldung="Der Passkey ist hinterlegt.",
+        return _konto_seite(mfa_fehler=_text(fehler)), 400
+    return _konto_seite(mfa_meldung=portaltexte.t("m.passkey_hinterlegt", g.sprache),
                         codes=_codes_falls_erste(g.konto.id))
 
 
@@ -537,7 +540,7 @@ def mfa_totp_beginnen():
     try:
         _, geheim, uri = mfa.totp_vorbereiten(g.konto.id, g.konto.email)
     except mfa.MfaFehler as fehler:
-        return _konto_seite(mfa_fehler=str(fehler)), 400
+        return _konto_seite(mfa_fehler=_text(fehler)), 400
     return _konto_seite(totp_geheim=geheim, totp_qr=mfa.qr_svg(uri))
 
 
@@ -548,8 +551,8 @@ def mfa_totp_bestaetigen():
     try:
         mfa.totp_bestaetigen(g.konto.id, request.form.get("code", ""))
     except mfa.MfaFehler as fehler:
-        return _konto_seite(mfa_fehler=str(fehler)), 400
-    return _konto_seite(mfa_meldung="Die Authenticator-App ist eingerichtet.",
+        return _konto_seite(mfa_fehler=_text(fehler)), 400
+    return _konto_seite(mfa_meldung=portaltexte.t("m.app_eingerichtet", g.sprache),
                         codes=_codes_falls_erste(g.konto.id))
 
 
@@ -560,8 +563,8 @@ def mfa_entfernen():
     try:
         mfa.faktor_entfernen(g.konto.id, int(request.form.get("faktor", "0")))
     except (mfa.MfaFehler, ValueError) as fehler:
-        return _konto_seite(mfa_fehler=str(fehler)), 400
-    return _konto_seite(mfa_meldung="Der Faktor wurde entfernt.")
+        return _konto_seite(mfa_fehler=_text(fehler)), 400
+    return _konto_seite(mfa_meldung=portaltexte.t("m.faktor_entfernt", g.sprache))
 
 
 @app.route("/konto/mfa/codes", methods=["POST"])
@@ -607,7 +610,7 @@ def domain_hinzufuegen():
                                   request.form.get("verfahren", "dns"))
     except domains.DomainFehler as fehler:
         return render_template("domains.html", domains=domains.liste(g.konto.id),
-                               fehler=str(fehler),
+                               fehler=_text(fehler),
                                name=request.form.get("name", "")), 400
     return redirect(url_for("domain_zeigen", domain_id=neu["id"]))
 
@@ -643,7 +646,7 @@ def zugang_speichern(domain_id: int):
                            request.form.get("benutzer", ""),
                            request.form.get("geheim", ""))
     except zugaenge.ZugangFehler as fehler:
-        return _domain_seite(domain_id, zugang_fehler=str(fehler)), 400
+        return _domain_seite(domain_id, zugang_fehler=_text(fehler)), 400
     except Exception:  # noqa: BLE001
         # Bewusst ohne Einzelheiten: Eine Fehlermeldung, die den Chiffretext
         # oder den Schluesselzustand beschreibt, ist selbst eine Auskunft.
@@ -660,7 +663,7 @@ def zugang_entfernen(domain_id: int):
     try:
         zugaenge.entfernen(g.konto.id, domain_id)
     except zugaenge.ZugangFehler as fehler:
-        return _domain_seite(domain_id, zugang_fehler=str(fehler)), 400
+        return _domain_seite(domain_id, zugang_fehler=_text(fehler)), 400
     return redirect(url_for("domain_zeigen", domain_id=domain_id))
 
 
@@ -696,7 +699,7 @@ def domain_pruefung_starten(domain_id: int):
         # PayPal, und das Guthaben haengt ohnehin an der Domain - eine
         # zweite Kaufstrecke im Portal waere dieselbe Buchhaltung doppelt.
         return render_template(
-            "domain.html", domain=domain, fehler=str(fehler),
+            "domain.html", domain=domain, fehler=_text(fehler),
             kauf_hinweis=f"{SEITE_URL}/#anfrage"), 429
     return render_template("domain.html", domain=domain, auftrag_gestellt=True,
                            offene=auftraege.offene(g.konto.id))
@@ -837,6 +840,14 @@ def bericht_vergleich(alt_id: str, neu_id: str):
         abort(404)
     return render_template("vergleich.html", domain=alt["domain"], daten=daten,
                            alt=alt, neu=neu)
+
+
+def _text(fehler: Exception) -> str:
+    """Die Meldung einer Ausnahme in der Sprache der Seite.
+
+    Ohne Schluessel bleibt es beim deutschen Text - siehe meldungen.py.
+    """
+    return meldungen.uebersetzt(fehler, getattr(g, "sprache", sprachen.STANDARD))
 
 
 def _konto_seite(**zusatz):

@@ -4,247 +4,208 @@
   <h1>{{ domain.name }}</h1>
   <p class="lead">
     {% if domain.nachgewiesen %}
-      Nachweis bestätigt am {{ domain.bestaetigt_am.strftime('%d.%m.%Y um %H:%M') }} Uhr.
+      {{ t("domain.bestaetigt_am", datum=domain.bestaetigt_am.strftime('%d.%m.%Y %H:%M')) }}
     {% else %}
-      Der Nachweis fehlt noch. Danach gehören alle Berichte dieser Domain zu
-      deinem Konto.
+      {{ t("domain.nachweis_fehlt") }}
     {% endif %}
   </p>
 
   {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
   {% if kauf_hinweis %}
     <div class="hinweis">
-      Für heute ist die kostenlose Prüfung dieser Domain aufgebraucht.
-      Weitere Prüfungen kannst du auf
-      <a href="{{ kauf_hinweis }}">websecureaudit.de</a> freischalten – das
-      Guthaben hängt an der Domain und gilt hier genauso.
+      {{ t("domain.kauf_hinweis", ziel=kauf_hinweis)|safe }}
     </div>
   {% endif %}
 
   {% if auftrag_gestellt %}
     <div class="karte ok-karte">
-      <h2>Prüfung eingereiht</h2>
-      <p>Der Auftrag steht in der Warteschlange und wird in den nächsten
-        Minuten abgearbeitet. Den Bericht bekommst du per E-Mail, und er
-        erscheint danach in deiner Übersicht.</p>
+      <h2>{{ t("domain.eingereiht_h2") }}</h2>
+      <p>{{ t("domain.eingereiht_p") }}</p>
     </div>
   {% endif %}
 
   {% if ergebnis %}
     {% if ergebnis.bestaetigt %}
       <div class="karte ok-karte">
-        <h2>Nachweis bestätigt</h2>
-        <p>Gefunden unter <code>{{ ergebnis.wo }}</code>.</p>
+        <h2>{{ t("domain.nachweis_ok_h2") }}</h2>
+        <p>{{ t("domain.gefunden_unter", wo=ergebnis.wo)|safe }}</p>
         {% if ergebnis.zugeordnete_laeufe %}
-          <p>{{ ergebnis.zugeordnete_laeufe }} bereits vorhandene
-            {{ 'Bericht' if ergebnis.zugeordnete_laeufe == 1 else 'Berichte' }}
-            dieser Domain wurden deinem Konto zugeordnet.</p>
+          <p>{{ t("domain.zugeordnet_eins") if ergebnis.zugeordnete_laeufe == 1
+                else t("domain.zugeordnet", anzahl=ergebnis.zugeordnete_laeufe) }}</p>
         {% endif %}
       </div>
     {% else %}
       <div class="fehler" role="alert">
-        <p><strong>Noch nicht bestätigt.</strong> Geprüft wurde
-          <code>{{ ergebnis.wo }}</code>.</p>
+        <p>{{ t("domain.noch_nicht", wo=ergebnis.wo)|safe }}</p>
         {% if ergebnis.gefunden %}
-          <p>Gefunden wurde:</p>
+          <p>{{ t("domain.gefunden_wurde") }}</p>
           <ul>{% for g in ergebnis.gefunden %}<li><code>{{ g }}</code></li>{% endfor %}</ul>
-          <p>Erwartet wird genau: <code>{{ ergebnis.erwartet }}</code></p>
+          <p>{{ t("domain.erwartet", wert=ergebnis.erwartet)|safe }}</p>
         {% else %}
-          <p>Es war nichts zu finden. Bei DNS kann es bis zu einer Stunde
-            dauern, bis ein neuer Eintrag überall bekannt ist.</p>
+          <p>{{ t("domain.nichts_gefunden") }}</p>
         {% endif %}
       </div>
     {% endif %}
   {% endif %}
 
   <div class="karte">
-    <h2>So weist du die Domain nach</h2>
+    <h2>{{ t("domain.nachweis_h2") }}</h2>
     {% if domain.verfahren == 'dns' %}
-      <p>Leg in der DNS-Verwaltung deiner Domain diesen TXT-Eintrag an:</p>
+      <p>{{ t("domain.dns_p") }}</p>
       <table class="tabelle">
         <tbody>
-          <tr><th>Typ</th><td><code>TXT</code></td></tr>
-          <tr><th>Name</th><td><code>{{ domain.txt_name }}</code></td></tr>
-          <tr><th>Wert</th><td><code>{{ domain.wert }}</code></td></tr>
+          <tr><th>{{ t("domain.typ") }}</th><td><code>TXT</code></td></tr>
+          <tr><th>{{ t("domain.name") }}</th><td><code>{{ domain.txt_name }}</code></td></tr>
+          <tr><th>{{ t("domain.wert") }}</th><td><code>{{ domain.wert }}</code></td></tr>
         </tbody>
       </table>
-      <p class="klein">Manche Anbieter erwarten im Feld „Name" nur
-        <code>{{ '_websecureaudit' }}</code> ohne die Domain dahinter. Beides
-        führt zum selben Eintrag.</p>
+      <p class="klein">{{ t("domain.dns_klein")|safe }}</p>
     {% else %}
-      <p>Leg auf deinem Server diese Datei ab:</p>
+      <p>{{ t("domain.datei_p") }}</p>
       <table class="tabelle">
         <tbody>
-          <tr><th>Adresse</th>
+          <tr><th>{{ t("domain.adresse") }}</th>
             <td><code>https://{{ domain.name }}{{ domain.datei_pfad }}</code></td></tr>
-          <tr><th>Inhalt</th><td><code>{{ domain.wert }}</code></td></tr>
+          <tr><th>{{ t("domain.inhalt") }}</th><td><code>{{ domain.wert }}</code></td></tr>
         </tbody>
       </table>
-      <p class="klein">Die Datei muss ohne Weiterleitung mit Status 200
-        erreichbar sein und genau diesen einen Wert enthalten.</p>
+      <p class="klein">{{ t("domain.datei_klein") }}</p>
     {% endif %}
 
     <form method="post" action="/domains/{{ domain.id }}/pruefen" class="reihe">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-      <button type="submit">Jetzt prüfen</button>
+      <button type="submit">{{ t("domain.jetzt_pruefen") }}</button>
     </form>
   </div>
 
   {% if domain.nachgewiesen %}
     <div class="karte">
-      <h2>Prüfen</h2>
-      <p>Eine Prüfung dauert unter einer Minute. Den Bericht bekommst du per
-        E-Mail als PDF.</p>
+      <h2>{{ t("domain.pruefen_h2") }}</h2>
+      <p>{{ t("domain.pruefen_p") }}</p>
       <form method="post" action="/domains/{{ domain.id }}/pruefung" class="reihe">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-        <button type="submit">Jetzt prüfen</button>
+        <button type="submit">{{ t("domain.jetzt_pruefen") }}</button>
       </form>
 
-      <h3>Automatisch wiederholen</h3>
-      <p class="klein">Bei geplanten Prüfungen schicken wir nur dann eine
-        E-Mail, wenn sich etwas geändert hat – sonst liest sie nach dem
-        dritten Mal niemand mehr.</p>
+      <h3>{{ t("domain.wiederholen_h3") }}</h3>
+      <p class="klein">{{ t("domain.wiederholen_klein") }}</p>
       <form method="post" action="/domains/{{ domain.id }}/intervall" class="reihe">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-        <select name="intervall" aria-label="Wiederholung">
+        <select name="intervall" aria-label="{{ t('domains.wiederholung') }}">
           <option value="aus" {{ 'selected' if domain.intervall == 'aus' }}>
-            keine Wiederholung</option>
+            {{ t("domain.keine_wiederholung") }}</option>
           <option value="woechentlich" {{ 'selected' if domain.intervall == 'woechentlich' }}>
-            wöchentlich</option>
+            {{ t("domains.woechentlich") }}</option>
           <option value="monatlich" {{ 'selected' if domain.intervall == 'monatlich' }}>
-            monatlich</option>
+            {{ t("domains.monatlich") }}</option>
         </select>
-        <button type="submit" class="zweitrangig">Übernehmen</button>
+        <button type="submit" class="zweitrangig">{{ t("domain.uebernehmen") }}</button>
       </form>
       {% if domain.intervall != 'aus' and domain.naechste_pruefung %}
-        <p class="klein">Nächste Prüfung nicht vor
-          {{ domain.naechste_pruefung.strftime('%d.%m.%Y') }}.</p>
+        <p class="klein">{{ t("domain.naechste",
+            datum=domain.naechste_pruefung.strftime('%d.%m.%Y')) }}</p>
       {% endif %}
     </div>
   {% endif %}
 
   {% if domain.nachgewiesen %}
     <div class="karte">
-      <h2>Backend-Zugang für die CMS-Prüfung</h2>
-      <p>Mit einem Zugang sieht die Prüfung, was von außen unsichtbar bleibt:
-        die genauen Plugin-Versionen samt ausstehender Updates, inaktive
-        Plugins, Benutzerrollen. Ohne Zugang läuft die Prüfung wie bisher von
-        außen – nur eben ohne diesen Teil.</p>
+      <h2>{{ t("domain.zugang_h2") }}</h2>
+      <p>{{ t("domain.zugang_p") }}</p>
 
       {% if not zugang_moeglich %}
-        <div class="hinweis">Die Zugangsverwaltung ist derzeit nicht
-          verfügbar. Bitte wende dich an den Kontakt auf der Website.</div>
+        <div class="hinweis">{{ t("domain.zugang_nicht_verfuegbar") }}</div>
       {% else %}
         {% if zugang_fehler %}
           <div class="fehler" role="alert">{{ zugang_fehler }}</div>
         {% endif %}
         {% if zugang_gespeichert %}
-          <div class="hinweis">Der Zugang ist hinterlegt. Ob er trägt, zeigt
-            sich beim nächsten Lauf.</div>
+          <div class="hinweis">{{ t("domain.zugang_gespeichert") }}</div>
         {% endif %}
 
         {% if zugang %}
           <dl class="status">
-            <dt>Art</dt><dd>{{ zugang.art_anzeige }}</dd>
-            <dt>Benutzer</dt><dd><code>{{ zugang.benutzer }}</code></dd>
-            <dt>Hinterlegt</dt>
+            <dt>{{ t("domain.zugang_art") }}</dt>
+            <dd>{{ t("zugang.art." ~ zugang.art) if ("zugang.art." ~ zugang.art) in texte
+                   else zugang.art_anzeige }}</dd>
+            <dt>{{ t("domain.zugang_benutzer") }}</dt><dd><code>{{ zugang.benutzer }}</code></dd>
+            <dt>{{ t("domain.zugang_hinterlegt") }}</dt>
             <dd>{{ zugang.geaendert_am.strftime('%d.%m.%Y') }}</dd>
-            <dt>Letzter Versuch</dt>
+            <dt>{{ t("domain.zugang_letzter") }}</dt>
             <dd class="{{ 'ok' if zugang.status == 'ok' else 'offen' }}">
               {% if not zugang.zuletzt_geprueft_am %}
-                noch nicht verwendet
+                {{ t("domain.zugang_unbenutzt") }}
               {% elif zugang.status == 'ok' %}
-                erfolgreich am
-                {{ zugang.zuletzt_geprueft_am.strftime('%d.%m.%Y') }}
+                {{ t("domain.zugang_erfolg",
+                    datum=zugang.zuletzt_geprueft_am.strftime('%d.%m.%Y')) }}
               {% else %}
-                fehlgeschlagen am
-                {{ zugang.zuletzt_geprueft_am.strftime('%d.%m.%Y') }} –
-                {{ zugang.meldung }}
+                {{ t("domain.zugang_fehlschlag",
+                    datum=zugang.zuletzt_geprueft_am.strftime('%d.%m.%Y'),
+                    meldung=zugang.meldung) }}
               {% endif %}
             </dd>
           </dl>
           <form method="post" action="/domains/{{ domain.id }}/zugang/entfernen"
                 class="reihe">
             <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-            <button type="submit" class="zweitrangig">Zugang löschen</button>
+            <button type="submit" class="zweitrangig">{{ t("domain.zugang_loeschen") }}</button>
           </form>
-          <p class="klein">Das Geheimnis selbst wird nie wieder angezeigt –
-            auch uns gegenüber nicht. Zum Ändern trag unten ein neues ein.</p>
+          <p class="klein">{{ t("domain.zugang_geheim_klein") }}</p>
         {% endif %}
 
-        <h3>{{ 'Zugang ersetzen' if zugang else 'Zugang hinterlegen' }}</h3>
+        <h3>{{ t("domain.zugang_ersetzen") if zugang else t("domain.zugang_hinterlegen") }}</h3>
         <form method="post" action="/domains/{{ domain.id }}/zugang">
           <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
           <div class="formular">
             <div>
-              <label for="art">System</label>
+              <label for="art">{{ t("domain.zugang_system") }}</label>
               <select id="art" name="art" required>
                 {% for schluessel, bezeichnung in arten.items() %}
                   <option value="{{ schluessel }}"
                     {{ 'selected' if zugang and zugang.art == schluessel }}>
-                    {{ bezeichnung[0] }}</option>
+                    {{ t("zugang.art." ~ schluessel)
+                       if ("zugang.art." ~ schluessel) in texte else bezeichnung[0] }}</option>
                 {% endfor %}
               </select>
             </div>
             <div>
-              <label for="benutzer">Benutzername oder Shop-Domain</label>
+              <label for="benutzer">{{ t("domain.zugang_benutzerfeld") }}</label>
               <input id="benutzer" name="benutzer" type="text" required
                      autocomplete="off" value="{{ zugang.benutzer if zugang }}">
             </div>
             <div>
-              <label for="geheim">Anwendungspasswort, Passwort oder Token</label>
+              <label for="geheim">{{ t("domain.zugang_geheimfeld") }}</label>
               <input id="geheim" name="geheim" type="password" required
                      autocomplete="off">
             </div>
             <label class="zustimmung">
               <input type="checkbox" name="verstanden" value="ja" required>
-              Ich bin berechtigt, diesen Zugang zu hinterlegen, und stimme zu,
-              dass er verschlüsselt gespeichert und für wiederholte Prüfungen
-              dieser Domain verwendet wird. Es gilt der
-              <a href="{{ seite_url }}/auftragsverarbeitung">Vertrag zur
-              Auftragsverarbeitung</a> nach Art. 28 DSGVO.
+              {{ t("domain.zugang_zustimmung",
+                   avv=seite_url + seite_pfad("/auftragsverarbeitung"))|safe }}
             </label>
-            <button type="submit">Zugang speichern</button>
+            <button type="submit">{{ t("domain.zugang_speichern") }}</button>
           </div>
         </form>
 
-        <h3>Welchen Zugang du anlegen solltest</h3>
-        <p><strong>WordPress:</strong> Bitte ein <em>Anwendungspasswort</em>,
-          nicht dein Admin-Passwort. Du findest es unter
-          <code>Benutzer → Profil → Anwendungspasswörter</code>. Es lässt sich
-          einzeln widerrufen, öffnet nur die REST-Schnittstelle und nicht das
-          wp-admin, und es funktioniert neben deiner Zwei-Faktor-Anmeldung.
-          Läuft etwas schief, widerrufst du genau diesen einen Schlüssel –
-          dein eigenes Passwort bleibt davon unberührt.</p>
-        <p class="klein">Das Admin-Passwort bleibt als Weg für ältere
-          Installationen, die noch keine Anwendungspasswörter kennen
-          (vor WordPress 5.6). Es ist der schlechtere Weg: Es ist voll nutzbar,
-          lässt sich nicht einzeln zurücknehmen und bricht bei
-          Zwei-Faktor-Anmeldung.</p>
-        <p><strong>Shopify:</strong> Leg im Adminbereich unter
-          <code>Einstellungen → Apps → App entwickeln</code> eine eigene App
-          mit <em>Lesezugriff</em> an. Gebraucht wird das Admin-API-Token, das
-          mit <code>shpat_</code> beginnt.</p>
-        <p class="klein">Gespeichert wird verschlüsselt; der Schlüssel dazu
-          liegt getrennt von der Datenbank. Verwendet wird der Zugang
-          ausschließlich für Prüfläufe dieser Domain. Du kannst ihn hier
-          jederzeit löschen, und beim Löschen der Domain oder des Kontos
-          verschwindet er mit.</p>
+        <h3>{{ t("domain.welchen_h3") }}</h3>
+        <p>{{ t("domain.wordpress")|safe }}</p>
+        <p class="klein">{{ t("domain.wordpress_klein") }}</p>
+        <p>{{ t("domain.shopify")|safe }}</p>
+        <p class="klein">{{ t("domain.zugang_schluss") }}</p>
       {% endif %}
     </div>
   {% endif %}
 
   <div class="karte gefahr">
-    <h2>Domain entfernen</h2>
-    <p>Entfernt die Domain aus deinem Konto. Die Berichte bleiben gespeichert,
-      verlieren aber die Zuordnung – ein neuer Nachweis stellt sie wieder her.</p>
+    <h2>{{ t("domain.entfernen_h2") }}</h2>
+    <p>{{ t("domain.entfernen_p") }}</p>
     <form method="post" action="/domains/{{ domain.id }}/entfernen">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
       <label class="zustimmung">
         <input type="checkbox" name="bestaetigt" value="ja" required>
-        Ja, {{ domain.name }} entfernen.
+        {{ t("domain.entfernen_zustimmung", name=domain.name) }}
       </label>
-      <button type="submit" class="gefahr-knopf">Entfernen</button>
+      <button type="submit" class="gefahr-knopf">{{ t("domain.entfernen_knopf") }}</button>
     </form>
   </div>
 {% endblock %}

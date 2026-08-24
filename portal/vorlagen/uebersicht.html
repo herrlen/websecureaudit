@@ -1,33 +1,32 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Übersicht{% endblock %}
+{% block titel %}{{ t("uebersicht.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Übersicht</h1>
-  <p class="lead">Angemeldet als {{ konto.email }}.</p>
+  <h1>{{ t("uebersicht.titel") }}</h1>
+  <p class="lead">{{ t("uebersicht.angemeldet", email=konto.email) }}</p>
 
   <div class="karte">
-    <h2>Deine Domains</h2>
+    <h2>{{ t("uebersicht.domains_h2") }}</h2>
     {% if domains %}
       <ul class="liste">
         {% for d in domains %}
           <li><a href="/domains/{{ d.id }}"><strong>{{ d.name }}</strong></a>
-            {% if d.nachgewiesen %}<span class="marke ok">nachgewiesen</span>
-            {% else %}<span class="marke offen">Nachweis offen</span>{% endif %}
+            {% if d.nachgewiesen %}<span class="marke ok">{{ t("uebersicht.nachgewiesen") }}</span>
+            {% else %}<span class="marke offen">{{ t("uebersicht.nachweis_offen") }}</span>{% endif %}
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p>Noch keine Domain hinterlegt.
-        <a href="/domains">Domain hinzufügen und nachweisen</a> – danach gehören
-        alle Berichte dieser Domain zu deinem Konto.</p>
+      <p>{{ t("uebersicht.keine_domain")|safe }}</p>
     {% endif %}
   </div>
 
   <div class="karte">
-    <h2>Deine Berichte</h2>
+    <h2>{{ t("uebersicht.berichte_h2") }}</h2>
     {% if laeufe %}
       <table class="tabelle">
-        <thead><tr><th>Domain</th><th>Zeitpunkt</th><th>Punkte</th>
-          <th>Note</th><th>Urteil</th></tr></thead>
+        <thead><tr><th>{{ t("tabelle.domain") }}</th><th>{{ t("tabelle.zeitpunkt") }}</th>
+          <th>{{ t("tabelle.punkte") }}</th>
+          <th>{{ t("tabelle.note") }}</th><th>{{ t("tabelle.urteil") }}</th></tr></thead>
         <tbody>
           {% for l in laeufe %}
             <tr>
@@ -41,9 +40,7 @@
         </tbody>
       </table>
     {% else %}
-      <p>Noch keine Berichte diesem Konto zugeordnet. Läufe, die über das
-        Formular auf der Website entstehen, ordnen wir zu, sobald die Domain
-        hier nachgewiesen ist.</p>
+      <p>{{ t("uebersicht.keine_berichte") }}</p>
     {% endif %}
   </div>
 {% endblock %}

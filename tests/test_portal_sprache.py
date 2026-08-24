@@ -16,19 +16,6 @@ GUT = "Sieben Kraniche im Hafen"
 
 
 @pytest.fixture()
-def angeboten(monkeypatch):
-    """Schaltet die Sprachwahl frei.
-
-    Solange die angemeldeten Seiten deutsch sind, wird sie nicht
-    angeboten – der Mechanismus dahinter funktioniert trotzdem, und genau
-    den prüfen diese Tests. Beim Freischalten fällt die Vorrichtung hier
-    ersatzlos weg.
-    """
-    import portal
-    monkeypatch.setattr(portal, "PORTAL_ENGLISCH", True)
-
-
-@pytest.fixture()
 def klient(db, postfach, offene_domain, monkeypatch):
     monkeypatch.setenv("PORTAL_SECRET", "test-geheimnis-fuer-die-tests")
     monkeypatch.setenv("CSRF_SECRET", "test-csrf-geheimnis")
@@ -126,7 +113,7 @@ def test_fusszeile_verweist_nur_dorthin_wo_es_englisch_gibt(klient):
 # Mit Anmeldung: das Konto entscheidet
 # ---------------------------------------------------------------------------
 
-def test_konto_kann_die_sprache_speichern(angeboten, klient, postfach, db):
+def test_konto_kann_die_sprache_speichern(klient, postfach, db):
     _anmelden(klient, postfach)
     antwort = klient.post("/konto/sprache", data={
         "_token": _token(klient, "/konto"), "sprache": "en"})
@@ -139,7 +126,7 @@ def test_konto_kann_die_sprache_speichern(angeboten, klient, postfach, db):
         assert s.query(db.Konto).one().sprache == "en"
 
 
-def test_die_gespeicherte_sprache_gilt_auf_jeder_seite(angeboten, klient, postfach):
+def test_die_gespeicherte_sprache_gilt_auf_jeder_seite(klient, postfach):
     _anmelden(klient, postfach)
     klient.post("/konto/sprache", data={
         "_token": _token(klient, "/konto"), "sprache": "en"})
@@ -149,7 +136,7 @@ def test_die_gespeicherte_sprache_gilt_auf_jeder_seite(angeboten, klient, postfa
         assert "Sign out" in seite, pfad
 
 
-def test_das_konto_schlaegt_das_cookie(angeboten, klient, postfach):
+def test_das_konto_schlaegt_das_cookie(klient, postfach):
     """Sonst überstimmte ein fremder Rechner die getroffene Wahl."""
     _anmelden(klient, postfach)
     klient.post("/konto/sprache", data={
@@ -160,7 +147,7 @@ def test_das_konto_schlaegt_das_cookie(angeboten, klient, postfach):
     assert '<html lang="en">' in seite
 
 
-def test_unsinn_im_formular_wird_nicht_gespeichert(angeboten, klient, postfach, db):
+def test_unsinn_im_formular_wird_nicht_gespeichert(klient, postfach, db):
     _anmelden(klient, postfach)
     klient.post("/konto/sprache", data={
         "_token": _token(klient, "/konto"), "sprache": "../../etc/passwd"})
@@ -178,17 +165,40 @@ def test_neues_konto_beginnt_auf_deutsch(klient, postfach, db):
 # Der Riegel
 # ---------------------------------------------------------------------------
 
-def test_solange_verriegelt_wird_nichts_angeboten(klient, postfach):
-    """Kein Umschalter, keine Einstellung – aber auch kein Fehler."""
+def test_der_schalter_steht_offen(klient, postfach):
+    """Seit dem 2026-08-24: Umschalter und Einstellung sind da."""
     import portal
-    assert portal.PORTAL_ENGLISCH is False
-    assert 'class="sprachwahl"' not in klient.get("/anmelden").get_data(as_text=True)
-    _anmelden(klient, postfach)
-    seite = klient.get("/konto").get_data(as_text=True)
-    assert 'action="/konto/sprache"' not in seite
-
-
-def test_freigeschaltet_erscheint_beides(angeboten, klient, postfach):
+    assert portal.PORTAL_ENGLISCH is True
     assert 'class="sprachwahl"' in klient.get("/anmelden").get_data(as_text=True)
     _anmelden(klient, postfach)
     assert 'action="/konto/sprache"' in klient.get("/konto").get_data(as_text=True)
+
+
+def test_verriegelt_verschwindet_beides(klient, postfach, monkeypatch):
+    """Der Schalter bleibt der Weg zurück, falls etwas Einsprachiges dazukommt."""
+    import portal
+    monkeypatch.setattr(portal, "PORTAL_ENGLISCH", False)
+    assert 'class="sprachwahl"' not in klient.get("/anmelden").get_data(as_text=True)
+    _anmelden(klient, postfach)
+    assert 'action="/konto/sprache"' not in klient.get("/konto").get_data(as_text=True)
+
+
+def test_meldungen_kommen_englisch(klient):
+    """Die Prüfung selbst weiß nichts von Sprachen – die Route übersetzt."""
+    seite = klient.post("/registrieren?sprache=en", data={
+        "_token": _token(klient, "/registrieren?sprache=en"),
+        "benutzername": "L", "email": "kunde@beispiel.de",
+        "domain": "beispiel.de", "passwort": GUT, "passwort2": GUT,
+        "einverstanden": "ja"}).get_data(as_text=True)
+    assert "Please enter a username of at least two characters." in seite
+    assert "Benutzernamen mit mindestens" not in seite
+
+
+def test_ohne_schluessel_bleibt_die_meldung_deutsch():
+    """Lieber eine deutsche Zeile als eine leere."""
+    import meldungen
+    ohne = ValueError("Etwas ganz Eigenes ging schief.")
+    assert meldungen.uebersetzt(ohne, "en") == "Etwas ganz Eigenes ging schief."
+    mit = meldungen.MitSchluessel("Konto nicht gefunden.", "m.konto_fehlt")
+    assert meldungen.uebersetzt(mit, "en") == "Account not found."
+    assert meldungen.uebersetzt(mit, "de") == "Konto nicht gefunden."

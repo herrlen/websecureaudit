@@ -1,60 +1,57 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Domains{% endblock %}
+{% block titel %}{{ t("domains.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Domains</h1>
-  <p class="lead">Für eine Domain, deren Besitz nachgewiesen ist, siehst du alle
-    zurückliegenden Berichte und können jederzeit erneut prüfen lassen.</p>
+  <h1>{{ t("domains.titel") }}</h1>
+  <p class="lead">{{ t("domains.lead") }}</p>
 
   {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
 
   <div class="karte">
-    <h2>Domain hinzufügen</h2>
+    <h2>{{ t("domains.hinzufuegen_h2") }}</h2>
     <form method="post" action="/domains">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
       <div class="formular">
         <div>
-          <label for="name">Domain</label>
+          <label for="name">{{ t("domains.name") }}</label>
           <input id="name" name="name" type="text" placeholder="beispiel.de"
                  value="{{ name or '' }}" required>
-          <p class="klein">Ohne <code>https://</code> und ohne Pfad. Ein
-            vorangestelltes <code>www.</code> lassen wir weg.</p>
+          <p class="klein">{{ t("domains.name_hinweis")|safe }}</p>
         </div>
         <div>
-          <label for="verfahren">Nachweis über</label>
+          <label for="verfahren">{{ t("domains.verfahren") }}</label>
           <select id="verfahren" name="verfahren">
-            <option value="dns">DNS – TXT-Eintrag (empfohlen)</option>
-            <option value="datei">Datei auf dem Server</option>
+            <option value="dns">{{ t("domains.verfahren_dns") }}</option>
+            <option value="datei">{{ t("domains.verfahren_datei") }}</option>
           </select>
-          <p class="klein">DNS gilt für die ganze Domain und übersteht einen
-            Serverumzug. Die Datei ist schneller eingerichtet, wenn du keinen
-            Zugriff auf die DNS-Verwaltung haben.</p>
+          <p class="klein">{{ t("domains.verfahren_hinweis") }}</p>
         </div>
-        <button type="submit">Hinzufügen</button>
+        <button type="submit">{{ t("domains.knopf") }}</button>
       </div>
     </form>
   </div>
 
   {% if domains %}
     <div class="karte">
-      <h2>Hinterlegte Domains</h2>
+      <h2>{{ t("domains.hinterlegt_h2") }}</h2>
       <table class="tabelle">
-        <thead><tr><th>Domain</th><th>Nachweis</th><th>Verfahren</th>
-          <th>Wiederholung</th><th></th></tr></thead>
+        <thead><tr><th>{{ t("tabelle.domain") }}</th><th>{{ t("domains.nachweis") }}</th>
+          <th>{{ t("domains.verfahren_spalte") }}</th>
+          <th>{{ t("domains.wiederholung") }}</th><th></th></tr></thead>
         <tbody>
           {% for d in domains %}
             <tr>
               <td><strong>{{ d.name }}</strong></td>
               <td>
                 {% if d.nachgewiesen %}
-                  <span class="marke ok">bestätigt</span>
+                  <span class="marke ok">{{ t("domains.bestaetigt") }}</span>
                 {% else %}
-                  <span class="marke offen">offen</span>
+                  <span class="marke offen">{{ t("domains.offen") }}</span>
                 {% endif %}
               </td>
-              <td>{{ 'DNS' if d.verfahren == 'dns' else 'Datei' }}</td>
-              <td>{{ {'aus': '–', 'woechentlich': 'wöchentlich',
-                      'monatlich': 'monatlich'}[d.intervall] }}</td>
-              <td><a href="/domains/{{ d.id }}">Anleitung und Prüfung</a></td>
+              <td>{{ 'DNS' if d.verfahren == 'dns' else t("domains.datei") }}</td>
+              <td>{{ {'aus': '–', 'woechentlich': t("domains.woechentlich"),
+                      'monatlich': t("domains.monatlich")}[d.intervall] }}</td>
+              <td><a href="/domains/{{ d.id }}">{{ t("domains.anleitung") }}</a></td>
             </tr>
           {% endfor %}
         </tbody>

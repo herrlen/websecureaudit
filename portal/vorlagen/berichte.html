@@ -1,19 +1,16 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Berichte{% endblock %}
+{% block titel %}{{ t("berichte.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Berichte</h1>
+  <h1>{{ t("berichte.titel") }}</h1>
   {% if not alle %}
     <div class="karte">
-      <p>Noch keine Berichte. Sobald eine
-        <a href="/domains">nachgewiesene Domain</a> geprüft wurde, erscheinen
-        die Läufe hier – auch die, die über das Formular auf der Website
-        entstanden sind.</p>
+      <p>{{ t("berichte.keine")|safe }}</p>
     </div>
   {% else %}
     <div class="explorer">
-      <nav class="explorer-nav" aria-label="Domains">
+      <nav class="explorer-nav" aria-label="{{ t('geruest.domains') }}">
         <details class="nav-klapp" open>
-          <summary>Domains</summary>
+          <summary>{{ t("geruest.domains") }}</summary>
           <ul class="baum">
             {% for name in domainnamen %}
               {% set anzahl = alle|selectattr('domain', 'equalto', name)|list|length %}
@@ -33,8 +30,9 @@
           {{ verlauf_grafik(laeufe) }}
         {% endif %}
         <table class="tabelle">
-          <thead><tr><th>Zeitpunkt</th><th>Punkte</th><th>Note</th>
-            <th>Blocker</th><th>Hoch</th><th></th></tr></thead>
+          <thead><tr><th>{{ t("tabelle.zeitpunkt") }}</th><th>{{ t("tabelle.punkte") }}</th>
+            <th>{{ t("tabelle.note") }}</th>
+            <th>{{ t("tabelle.blocker") }}</th><th>{{ t("tabelle.hoch") }}</th><th></th></tr></thead>
           <tbody>
             {% for l in laeufe %}
               <tr>
@@ -44,7 +42,7 @@
                 <td class="zahl">{{ l.blocker }}</td>
                 <td class="zahl">{{ l.hoch }}</td>
                 <td>{% if not loop.last %}
-                  <a href="/vergleich/{{ laeufe[loop.index0 + 1].lauf_id }}/{{ l.lauf_id }}">Vergleich</a>
+                  <a href="/vergleich/{{ laeufe[loop.index0 + 1].lauf_id }}/{{ l.lauf_id }}">{{ t("berichte.vergleich") }}</a>
                 {% endif %}</td>
               </tr>
             {% endfor %}
@@ -62,15 +60,15 @@
     {% set hoehe = 90 %}
     {% set schritt = breite / (punkte|length - 1) %}
     <svg viewBox="0 0 {{ breite }} {{ hoehe }}" class="verlauf" role="img"
-         aria-label="Notenverlauf: {{ punkte|reverse|join(', ') }} von 100 Punkten">
+         aria-label="{{ t('berichte.verlauf_alt', werte=punkte|reverse|join(', ')) }}">
       <polyline fill="none" stroke="#0369a1" stroke-width="2"
         points="{% for p in punkte|reverse %}{{ (loop.index0 * schritt)|round(1) }},{{ (hoehe - (p / 100 * hoehe))|round(1) }} {% endfor %}" />
       {% for p in punkte|reverse %}
         <circle cx="{{ (loop.index0 * schritt)|round(1) }}"
                 cy="{{ (hoehe - (p / 100 * hoehe))|round(1) }}" r="3"
-                fill="#0369a1"><title>{{ p }} von 100</title></circle>
+                fill="#0369a1"><title>{{ t("berichte.von_hundert", wert=p) }}</title></circle>
       {% endfor %}
     </svg>
-    <p class="klein">Notenverlauf, älteste Prüfung links.</p>
+    <p class="klein">{{ t("berichte.verlauf") }}</p>
   {% endif %}
 {% endmacro %}

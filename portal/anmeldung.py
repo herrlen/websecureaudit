@@ -33,6 +33,7 @@ from datetime import datetime, timedelta, timezone
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import datenbank
+import meldungen
 import domains
 import post
 
@@ -67,8 +68,12 @@ _ZU_HAEUFIG = {
 }
 
 
-class AnmeldeFehler(ValueError):
-    """Vom Nutzer behebbar – die Meldung geht direkt auf die Seite."""
+class AnmeldeFehler(meldungen.MitSchluessel):
+    """Vom Nutzer behebbar – die Meldung geht direkt auf die Seite.
+
+    Traegt neben dem deutschen Text einen Schluessel, damit die
+    Route sie in der Sprache der Seite ausgeben kann.
+    """
 
 
 def _jetzt() -> datetime:
@@ -86,7 +91,7 @@ def _hash(token: str) -> str:
 def adresse_pruefen(email: str) -> str:
     email = (email or "").strip().lower()
     if email.count("@") != 1 or "." not in email.split("@")[1] or len(email) > 254:
-        raise AnmeldeFehler("Bitte gib eine gültige E-Mail-Adresse ein.")
+        raise AnmeldeFehler("Bitte gib eine gültige E-Mail-Adresse ein.", "m.email_ungueltig")
     return email
 
 
@@ -94,12 +99,12 @@ def benutzername_pruefen(name: str) -> str:
     name = " ".join((name or "").split())
     if len(name) < 2:
         raise AnmeldeFehler("Bitte gib einen Benutzernamen mit mindestens "
-                            "zwei Zeichen ein.")
+                            "zwei Zeichen ein.", "m.name_kurz")
     if len(name) > 64:
-        raise AnmeldeFehler("Der Benutzername darf höchstens 64 Zeichen lang sein.")
+        raise AnmeldeFehler("Der Benutzername darf höchstens 64 Zeichen lang sein.", "m.name_lang")
     # Steuerzeichen und die Klammern, mit denen sich HTML aufbrechen laesst.
     if re.search(r"[\x00-\x1f<>]", name):
-        raise AnmeldeFehler("Der Benutzername enthält unerlaubte Zeichen.")
+        raise AnmeldeFehler("Der Benutzername enthält unerlaubte Zeichen.", "m.name_zeichen")
     return name
 
 
@@ -115,22 +120,22 @@ def passwort_pruefen(passwort: str, email: str = "", benutzername: str = "") -> 
         raise AnmeldeFehler(f"Das Passwort muss mindestens {PASSWORT_MIN} Zeichen "
                             f"lang sein. Ein Satz, den nur du kennst, ist "
                             f"sicherer und leichter zu merken als ein kurzes "
-                            f"Kunstwort.")
+                            f"Kunstwort.", "m.pw_kurz", anzahl=PASSWORT_MIN)
     if len(passwort) > PASSWORT_MAX:
         raise AnmeldeFehler(f"Das Passwort darf höchstens {PASSWORT_MAX} Zeichen "
-                            f"lang sein.")
+                            f"lang sein.", "m.pw_lang", anzahl=PASSWORT_MAX)
     klein = passwort.lower()
     if klein in _ZU_HAEUFIG:
         raise AnmeldeFehler("Dieses Passwort steht in jeder Liste geknackter "
-                            "Passwörter. Bitte wähl ein anderes.")
+                            "Passwörter. Bitte wähl ein anderes.", "m.pw_bekannt")
     if len(set(passwort)) < 4:
         raise AnmeldeFehler("Das Passwort besteht aus zu wenigen verschiedenen "
-                            "Zeichen.")
+                            "Zeichen.", "m.pw_einfach")
     ort = (email or "").split("@")[0].lower()
     for teil in (ort, (benutzername or "").lower()):
         if teil and len(teil) >= 4 and teil in klein:
             raise AnmeldeFehler("Das Passwort darf nicht deinen Namen oder "
-                                "deine E-Mail-Adresse enthalten.")
+                                "deine E-Mail-Adresse enthalten.", "m.pw_name")
     return passwort
 
 
@@ -171,7 +176,7 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
 
     if not post.konfiguriert():
         raise AnmeldeFehler("Der Versand ist derzeit nicht möglich. "
-                            "Bitte versuch es später erneut.")
+                            "Bitte versuch es später erneut.", "m.kein_versand")
 
     with datenbank.sitzung() as sitzung:
         konto = (sitzung.query(datenbank.Konto)
@@ -193,7 +198,7 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
             sitzung.flush()
         elif konto.gesperrt:
             raise AnmeldeFehler("Dieses Konto ist gesperrt. Bitte wende "
-                                "dich an den Kontakt auf der Website.")
+                                "dich an den Kontakt auf der Website.", "m.gesperrt")
 
         # Noch unbestaetigt: Die Angaben duerfen ueberschrieben werden – das
         # Konto gehoert bislang niemandem, und die Bestaetigung geht an das
@@ -212,7 +217,7 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
             raise AnmeldeFehler(
                 f"Es wurden bereits {MAILS_PRO_STUNDE} Mails an diese Adresse "
                 f"geschickt. Bitte sieh im Postfach nach oder warte "
-                f"eine Stunde.")
+                f"eine Stunde.", "m.zu_viele_mails", anzahl=MAILS_PRO_STUNDE)
 
         vorhanden = (sitzung.query(datenbank.Domain)
                      .filter(datenbank.Domain.konto_id == konto.id,
@@ -245,7 +250,7 @@ def bestaetigung_erneut(email: str, portal_url: str) -> None:
     email = adresse_pruefen(email)
     if not post.konfiguriert():
         raise AnmeldeFehler("Der Versand ist derzeit nicht möglich. "
-                            "Bitte versuch es später erneut.")
+                            "Bitte versuch es später erneut.", "m.kein_versand")
     with datenbank.sitzung() as sitzung:
         konto = (sitzung.query(datenbank.Konto)
                  .filter(datenbank.Konto.email == email).first())
@@ -295,13 +300,13 @@ def anmelden(email: str, passwort: str) -> str:
 
         if konto.gesperrt:
             raise AnmeldeFehler("Dieses Konto ist gesperrt. Bitte wende "
-                                "dich an den Kontakt auf der Website.")
+                                "dich an den Kontakt auf der Website.", "m.gesperrt")
 
         if konto.gesperrt_bis is not None and konto.gesperrt_bis > _jetzt():
             rest = int((konto.gesperrt_bis - _jetzt()).total_seconds() // 60) + 1
             raise AnmeldeFehler(
                 f"Zu viele Fehlversuche. Bitte warte {rest} Minuten – "
-                f"oder setz dein Passwort neu.")
+                f"oder setz dein Passwort neu.", "m.zu_viele_versuche", rest=rest)
 
         if not check_password_hash(konto.passwort_hash, passwort):
             konto.fehlversuche = (konto.fehlversuche or 0) + 1
@@ -343,7 +348,7 @@ def passwort_vergessen(email: str, portal_url: str) -> None:
     email = adresse_pruefen(email)
     if not post.konfiguriert():
         raise AnmeldeFehler("Der Versand ist derzeit nicht möglich. "
-                            "Bitte versuch es später erneut.")
+                            "Bitte versuch es später erneut.", "m.kein_versand")
     with datenbank.sitzung() as sitzung:
         konto = (sitzung.query(datenbank.Konto)
                  .filter(datenbank.Konto.email == email).first())
@@ -366,7 +371,7 @@ def passwort_setzen(token: str, passwort: str) -> str:
 
 def _link_einloesen(token: str, zweck: str, passwort: str | None) -> str:
     if not token or len(token) > 128:
-        raise AnmeldeFehler("Dieser Link ist ungültig.")
+        raise AnmeldeFehler("Dieser Link ist ungültig.", "m.link_ungueltig")
 
     sitzungstoken = secrets.token_urlsafe(32)
     with datenbank.sitzung() as sitzung:
@@ -375,14 +380,14 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None) -> str:
                         datenbank.Anmeldelink.zweck == zweck).first())
         if link is None or link.verbraucht_am is not None:
             raise AnmeldeFehler("Dieser Link wurde bereits benutzt oder ist "
-                                "ungültig. Bitte forder einen neuen an.")
+                                "ungültig. Bitte forder einen neuen an.", "m.link_benutzt")
         if link.gueltig_bis < _jetzt():
             raise AnmeldeFehler("Dieser Link ist abgelaufen. Bitte forder "
-                                "einen neuen an.")
+                                "einen neuen an.", "m.link_abgelaufen")
 
         konto = sitzung.get(datenbank.Konto, link.konto_id)
         if konto is None or konto.gesperrt:
-            raise AnmeldeFehler("Dieses Konto steht nicht zur Verfügung.")
+            raise AnmeldeFehler("Dieses Konto steht nicht zur Verfügung.", "m.konto_weg")
 
         if passwort is not None:
             # „Passwort vergessen“: Das neue Passwort kommt aus dem Formular.
@@ -433,9 +438,9 @@ def passwort_aendern(konto_id: int, alt: str, neu: str) -> None:
     with datenbank.sitzung() as sitzung:
         konto = sitzung.get(datenbank.Konto, konto_id)
         if konto is None:
-            raise AnmeldeFehler("Konto nicht gefunden.")
+            raise AnmeldeFehler("Konto nicht gefunden.", "m.konto_fehlt")
         if not konto.passwort_hash or not check_password_hash(konto.passwort_hash, alt):
-            raise AnmeldeFehler("Das bisherige Passwort stimmt nicht.")
+            raise AnmeldeFehler("Das bisherige Passwort stimmt nicht.", "m.pw_falsch")
         passwort_pruefen(neu, konto.email, konto.benutzername or "")
         konto.passwort_hash = generate_password_hash(neu, method=_HASH_VERFAHREN)
         sitzung.commit()
@@ -528,7 +533,7 @@ def export(konto_id: int) -> dict:
     with datenbank.sitzung() as sitzung:
         konto = sitzung.get(datenbank.Konto, konto_id)
         if konto is None:
-            raise AnmeldeFehler("Konto nicht gefunden.")
+            raise AnmeldeFehler("Konto nicht gefunden.", "m.konto_fehlt")
         eigene_domains = (sitzung.query(datenbank.Domain)
                           .filter(datenbank.Domain.konto_id == konto_id).all())
         laeufe = (sitzung.query(datenbank.Lauf)

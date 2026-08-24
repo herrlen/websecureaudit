@@ -1,18 +1,18 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Vergleich {{ domain }}{% endblock %}
+{% block titel %}{{ t("vergleich.titel") }} {{ domain }}{% endblock %}
 {% block inhalt %}
-  <h1>Vergleich · {{ domain }}</h1>
+  <h1>{{ t("vergleich.titel") }} · {{ domain }}</h1>
   <p class="lead">
-    {{ alt.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }} ({{ daten.alt.punkte }} Punkte)
-    → {{ neu.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }} ({{ daten.neu.punkte }} Punkte)
+    {{ alt.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }} ({{ daten.alt.punkte }} {{ t("vergleich.punkte") }})
+    → {{ neu.zeitpunkt.strftime('%d.%m.%Y, %H:%M') }} ({{ daten.neu.punkte }} {{ t("vergleich.punkte") }})
     {% set diff = daten.neu.punkte - daten.alt.punkte %}
     {% if diff > 0 %}<span class="marke ok">+{{ diff }}</span>
     {% elif diff < 0 %}<span class="marke offen">{{ diff }}</span>
-    {% else %}<span class="marke">unverändert</span>{% endif %}
+    {% else %}<span class="marke">{{ t("vergleich.unveraendert_marke") }}</span>{% endif %}
   </p>
 
   <div class="karte">
-    <h2>Behoben <span class="klein">({{ daten.behoben|length }})</span></h2>
+    <h2>{{ t("vergleich.behoben") }} <span class="klein">({{ daten.behoben|length }})</span></h2>
     {% if daten.behoben %}
       <ul class="liste">
         {% for b in daten.behoben %}
@@ -20,11 +20,11 @@
             {{ b.titel }} <span class="klein">· {{ b.kategorie }}</span></li>
         {% endfor %}
       </ul>
-    {% else %}<p>Nichts behoben zwischen diesen beiden Läufen.</p>{% endif %}
+    {% else %}<p>{{ t("vergleich.nichts_behoben") }}</p>{% endif %}
   </div>
 
   <div class="karte">
-    <h2>Neu <span class="klein">({{ daten.neu_dazu|length }})</span></h2>
+    <h2>{{ t("vergleich.neu") }} <span class="klein">({{ daten.neu_dazu|length }})</span></h2>
     {% if daten.neu_dazu %}
       <ul class="liste">
         {% for b in daten.neu_dazu %}
@@ -32,11 +32,11 @@
             {{ b.titel }} <span class="klein">· {{ b.kategorie }}</span></li>
         {% endfor %}
       </ul>
-    {% else %}<p>Nichts Neues dazugekommen.</p>{% endif %}
+    {% else %}<p>{{ t("vergleich.nichts_neu") }}</p>{% endif %}
   </div>
 
   <div class="karte">
-    <h2>Unverändert <span class="klein">({{ daten.geblieben|length }})</span></h2>
+    <h2>{{ t("vergleich.geblieben") }} <span class="klein">({{ daten.geblieben|length }})</span></h2>
     {% if daten.geblieben %}
       <ul class="liste zusammengefaltet">
         {% for b in daten.geblieben %}
@@ -44,6 +44,6 @@
             {{ b.titel }}</li>
         {% endfor %}
       </ul>
-    {% else %}<p>Kein Befund ist gleich geblieben.</p>{% endif %}
+    {% else %}<p>{{ t("vergleich.nichts_geblieben") }}</p>{% endif %}
   </div>
 {% endblock %}

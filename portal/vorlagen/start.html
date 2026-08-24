@@ -1,38 +1,32 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Übersicht{% endblock %}
+{% block titel %}{{ t("start.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Portal</h1>
-  <p class="lead">Hier kannst du deine Website wiederholt prüfen, Reports
-    aufrufen und Scans miteinander vergleichen.</p>
+  <h1>{{ t("start.h1") }}</h1>
+  <p class="lead">{{ t("start.lead") }}</p>
 
   <div class="karte schmal">
-    <h2>Anmelden oder Konto anlegen</h2>
-    <p>Für ein Konto brauchst du Benutzername, E-Mail-Adresse, die zu prüfende
-      Domain und ein Passwort. Die Adresse bestätigst du über einen Link, den
-      wir dir schicken.</p>
+    <h2>{{ t("start.anmelden_h2") }}</h2>
+    <p>{{ t("start.anmelden_p") }}</p>
     <p class="reihe">
-      <a class="btn" href="/anmelden">Anmelden</a>
-      <a class="btn" href="/registrieren">Konto anlegen</a>
+      <a class="btn" href="/anmelden">{{ t("geruest.anmelden") }}</a>
+      <a class="btn" href="/registrieren">{{ t("registrieren.h1_gesendet") }}</a>
     </p>
   </div>
 
   <div class="karte">
-    <h2>Was hier gerade läuft</h2>
+    <h2>{{ t("start.status_h2") }}</h2>
     <dl class="status">
-      <dt>Anwendung</dt><dd class="ok">läuft</dd>
-      <dt>Datenbank</dt>
+      <dt>{{ t("start.anwendung") }}</dt><dd class="ok">{{ t("start.laeuft") }}</dd>
+      <dt>{{ t("start.datenbank") }}</dt>
       <dd class="{{ 'ok' if datenbank_bereit else 'offen' }}">
-        {{ 'verbunden' if datenbank_bereit else 'nicht konfiguriert' }}</dd>
-      <dt>Anmeldung</dt><dd class="ok">läuft</dd>
-      <dt>Explorer und Verlauf</dt><dd class="ok">läuft</dd>
+        {{ t("start.verbunden") if datenbank_bereit else t("start.nicht_konfiguriert") }}</dd>
+      <dt>{{ t("start.anmeldung") }}</dt><dd class="ok">{{ t("start.laeuft") }}</dd>
+      <dt>{{ t("start.explorer") }}</dt><dd class="ok">{{ t("start.laeuft") }}</dd>
     </dl>
   </div>
 
   <div class="karte">
-    <h2>Ohne Konto</h2>
-    <p>Einen einzelnen Scan startest du auch ohne Konto über das
-      <a href="{{ seite_url }}/#anfrage">Formular auf der Website</a>. Mit
-      einem Konto kommen wiederholte Läufe, der Verlauf und der Vergleich
-      zweier Läufe dazu.</p>
+    <h2>{{ t("start.ohne_konto_h2") }}</h2>
+    <p>{{ t("start.ohne_konto_p", formular=seite_url + seite_pfad("/") + "#anfrage")|safe }}</p>
   </div>
 {% endblock %}

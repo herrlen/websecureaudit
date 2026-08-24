@@ -33,6 +33,7 @@ import secrets
 from datetime import datetime, timezone
 
 import datenbank
+import meldungen
 
 _LOG = logging.getLogger("portal.mfa")
 
@@ -54,8 +55,12 @@ RP_NAME = "websecureaudit"
 WIEDERHERSTELLUNG_ANZAHL = 10
 
 
-class MfaFehler(ValueError):
-    """Vom Nutzer behebbar – die Meldung geht auf die Seite."""
+class MfaFehler(meldungen.MitSchluessel):
+    """Vom Nutzer behebbar – die Meldung geht auf die Seite.
+
+    Traegt neben dem deutschen Text einen Schluessel, damit die
+    Route sie in der Sprache der Seite ausgeben kann.
+    """
 
 
 def _jetzt() -> datetime:
@@ -111,7 +116,7 @@ def faktor_entfernen(konto_id: int, faktor_id: int) -> None:
                   .filter(datenbank.MfaFaktor.id == faktor_id,
                           datenbank.MfaFaktor.konto_id == konto_id).first())
         if faktor is None:
-            raise MfaFehler("Dieser Faktor gehört nicht zu deinem Konto.")
+            raise MfaFehler("Dieser Faktor gehört nicht zu deinem Konto.", "m.faktor_fremd")
         sitzung.delete(faktor)
         sitzung.commit()
 
@@ -169,7 +174,7 @@ def totp_vorbereiten(konto_id: int, email: str, name: str = "Authenticator-App")
 
     if not geheimnis.konfiguriert():
         raise MfaFehler("Die Verschlüsselung ist nicht eingerichtet – ohne sie "
-                        "speichern wir kein TOTP-Geheimnis.")
+                        "speichern wir kein TOTP-Geheimnis.", "m.keine_verschluesselung")
     roh = pyotp.random_base32()
     uri = pyotp.TOTP(roh).provisioning_uri(name=email, issuer_name=RP_NAME)
     with datenbank.sitzung() as sitzung:
@@ -198,13 +203,13 @@ def totp_bestaetigen(konto_id: int, code: str) -> None:
                           datenbank.MfaFaktor.art == "totp",
                           datenbank.MfaFaktor.bestaetigt_am.is_(None)).first())
         if faktor is None:
-            raise MfaFehler("Es liegt keine Einrichtung vor. Bitte erneut beginnen.")
+            raise MfaFehler("Es liegt keine Einrichtung vor. Bitte erneut beginnen.", "m.keine_einrichtung")
         roh = geheimnis.entschluesseln(faktor.geheim_chiffre)
         # valid_window=1: eine Zeitscheibe Toleranz nach beiden Seiten, sonst
         # scheitert jede leicht falsch gehende Uhr.
         if not pyotp.TOTP(roh).verify((code or "").strip(), valid_window=1):
             raise MfaFehler("Der Code stimmt nicht. Bitte den aktuellen "
-                            "sechsstelligen Code aus der App eingeben.")
+                            "sechsstelligen Code aus der App eingeben.", "m.code_falsch")
         faktor.bestaetigt_am = _jetzt()
         sitzung.commit()
 
@@ -268,7 +273,7 @@ def _challenge_merken(sitzungstoken_hash: str, challenge: bytes) -> None:
                    .filter(datenbank.Sitzung.token_hash == sitzungstoken_hash)
                    .first())
         if eintrag is None:
-            raise MfaFehler("Die Sitzung ist abgelaufen. Bitte neu anmelden.")
+            raise MfaFehler("Die Sitzung ist abgelaufen. Bitte neu anmelden.", "m.sitzung_abgelaufen")
         eintrag.mfa_challenge = _b64(challenge)
         sitzung.commit()
 
@@ -277,7 +282,7 @@ def _challenge_holen(sitzung, sitzungstoken_hash: str) -> bytes:
     eintrag = (sitzung.query(datenbank.Sitzung)
                .filter(datenbank.Sitzung.token_hash == sitzungstoken_hash).first())
     if eintrag is None or not eintrag.mfa_challenge:
-        raise MfaFehler("Der Vorgang ist abgelaufen. Bitte erneut beginnen.")
+        raise MfaFehler("Der Vorgang ist abgelaufen. Bitte erneut beginnen.", "m.vorgang_abgelaufen")
     roh = _entb64(eintrag.mfa_challenge)
     # Einmalig: Eine zweite Antwort auf dieselbe Challenge waere ein
     # Wiedereinspielen.
@@ -329,7 +334,7 @@ def passkey_speichern(konto_id: int, sitzungstoken_hash: str, antwort: str,
             _LOG.warning("Passkey nicht angenommen: %s", fehler)
             sitzung.commit()          # verbrauchte Challenge festschreiben
             raise MfaFehler("Der Passkey ließ sich nicht bestätigen. Bitte "
-                            "erneut versuchen.")
+                            "erneut versuchen.", "m.passkey_fehl")
         sitzung.add(datenbank.MfaFaktor(
             konto_id=konto_id, art="passkey", name=(name or "Passkey")[:64],
             credential_id=_b64(geprueft.credential_id),
@@ -352,7 +357,7 @@ def passkey_pruefung_vorbereiten(konto_id: int, sitzungstoken_hash: str) -> str:
                            datenbank.MfaFaktor.bestaetigt_am.isnot(None)).all()
                    if f.credential_id]
     if not erlaubt:
-        raise MfaFehler("Für dieses Konto ist kein Passkey hinterlegt.")
+        raise MfaFehler("Für dieses Konto ist kein Passkey hinterlegt.", "m.kein_passkey")
     optionen = webauthn.generate_authentication_options(
         rp_id=rp_id(), allow_credentials=erlaubt,
         user_verification=UserVerificationRequirement.PREFERRED)
@@ -414,7 +419,7 @@ def bestaetigen(konto_id: int, sitzungstoken_hash: str, *, totp: str = "",
                    .filter(datenbank.Sitzung.token_hash == sitzungstoken_hash,
                            datenbank.Sitzung.konto_id == konto_id).first())
         if eintrag is None:
-            raise MfaFehler("Die Sitzung ist abgelaufen. Bitte neu anmelden.")
+            raise MfaFehler("Die Sitzung ist abgelaufen. Bitte neu anmelden.", "m.sitzung_abgelaufen")
 
         if passkey:
             erfolg = _passkey_pruefen(sitzung, konto_id, sitzungstoken_hash, passkey)
@@ -427,7 +432,7 @@ def bestaetigen(konto_id: int, sitzungstoken_hash: str, *, totp: str = "",
 
         if not erfolg:
             sitzung.commit()          # verbrauchte Challenge festschreiben
-            raise MfaFehler("Der zweite Faktor ließ sich nicht bestätigen.")
+            raise MfaFehler("Der zweite Faktor ließ sich nicht bestätigen.", "m.faktor_fehl")
         eintrag.mfa_offen = False
         eintrag.mfa_challenge = None
         sitzung.commit()

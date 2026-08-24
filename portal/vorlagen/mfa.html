@@ -1,56 +1,53 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Bestätigung{% endblock %}
+{% block titel %}{{ t("mfa.titel") }}{% endblock %}
 {% block menue %}{# Auf halbem Weg gibt es kein Menü – es führte nur auf
    Seiten, die ohnehin wieder hierher zurückschicken. #}{% endblock %}
 {% block inhalt %}
-  <h1>Noch ein Schritt</h1>
-  <p class="lead">Angemeldet als <b>{{ konto_mail }}</b>. Bitte bestätige
-    mit deinem zweiten Faktor.</p>
+  <h1>{{ t("mfa.h1") }}</h1>
+  <p class="lead">{{ t("mfa.lead", email=konto_mail)|safe }}</p>
 
   {% if fehler %}<div class="fehler" role="alert">{{ fehler }}</div>{% endif %}
 
   <div class="karte">
     {% if hat_passkey %}
-      <h2>Passkey</h2>
-      <p class="klein">Fingerabdruck, Gesicht oder Geräte-PIN. Funktioniert nur
-        auf dieser Domain – auf einer nachgebauten Anmeldeseite nicht.</p>
+      <h2>{{ t("mfa.passkey_h2") }}</h2>
+      <p class="klein">{{ t("mfa.passkey_klein") }}</p>
       <form method="post" action="/mfa" id="passkey-form">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
         <input type="hidden" name="passkey" id="passkey-antwort">
-        <button type="button" class="btn" id="passkey-knopf">Mit Passkey bestätigen</button>
+        <button type="button" class="btn" id="passkey-knopf">{{ t("mfa.passkey_knopf") }}</button>
       </form>
       <p class="klein" id="passkey-fehler" hidden></p>
     {% endif %}
 
     {% if hat_totp %}
-      <h2>Code aus der App</h2>
+      <h2>{{ t("mfa.totp_h2") }}</h2>
       <form method="post" action="/mfa">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-        <label for="totp">Sechsstelliger Code</label>
+        <label for="totp">{{ t("mfa.totp_label") }}</label>
         <input id="totp" name="totp" type="text" inputmode="numeric"
                autocomplete="one-time-code" pattern="[0-9 ]{6,9}"
                autofocus required>
-        <button type="submit">Bestätigen</button>
+        <button type="submit">{{ t("mfa.bestaetigen") }}</button>
       </form>
     {% endif %}
 
     <details class="nav-klapp">
-      <summary>Kein Gerät zur Hand?</summary>
-      <p class="klein">Verwende einen deiner Wiederherstellungscodes. Jeder
-        gilt genau einmal.</p>
+      <summary>{{ t("mfa.kein_geraet") }}</summary>
+      <p class="klein">{{ t("mfa.code_klein") }}</p>
       <form method="post" action="/mfa">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-        <label for="code">Wiederherstellungscode</label>
+        <label for="code">{{ t("mfa.code_label") }}</label>
         <input id="code" name="code" type="text" autocomplete="off"
                placeholder="a1b2c3-d4e5f6" required>
-        <button type="submit" class="zweitrangig">Code einlösen</button>
+        <button type="submit" class="zweitrangig">{{ t("mfa.code_knopf") }}</button>
       </form>
     </details>
   </div>
 
   <form method="post" action="/abmelden" class="klein">
     <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-    <button type="submit" class="btn small zweitrangig">Abbrechen und abmelden</button>
+    <button type="submit" class="btn small zweitrangig">{{ t("mfa.abbrechen") }}</button>
   </form>
 {% endblock %}
 {% block skripte %}

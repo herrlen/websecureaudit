@@ -1,14 +1,14 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Konto{% endblock %}
+{% block titel %}{{ t("konto.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Konto</h1>
+  <h1>{{ t("konto.titel") }}</h1>
   <p class="lead">{{ konto.benutzername or konto.email }}
     {% if konto.benutzername %}<span class="klein">· {{ konto.email }}</span>{% endif %}</p>
 
   <div class="karte">
-    <h2>Passwort ändern</h2>
+    <h2>{{ t("konto.passwort_h2") }}</h2>
     {% if passwort_ok %}
-      <div class="hinweis">Das Passwort ist geändert.</div>
+      <div class="hinweis">{{ t("konto.passwort_ok") }}</div>
     {% elif passwort_fehler %}
       <div class="fehler" role="alert">{{ passwort_fehler }}</div>
     {% endif %}
@@ -16,40 +16,36 @@
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
       <div class="formular schmal">
         <div>
-          <label for="alt">Bisheriges Passwort</label>
+          <label for="alt">{{ t("konto.passwort_alt") }}</label>
           <input id="alt" name="alt" type="password" required
                  autocomplete="current-password">
         </div>
         <div>
-          <label for="neu">Neues Passwort</label>
+          <label for="neu">{{ t("konto.passwort_neu") }}</label>
           <input id="neu" name="neu" type="password" required minlength="10"
                  autocomplete="new-password">
-          <p class="klein">Mindestens 10 Zeichen.</p>
+          <p class="klein">{{ t("konto.mindestens") }}</p>
         </div>
         <div>
-          <label for="neu2">Neues Passwort wiederholen</label>
+          <label for="neu2">{{ t("konto.passwort_neu2") }}</label>
           <input id="neu2" name="neu2" type="password" required minlength="10"
                  autocomplete="new-password">
         </div>
-        <button type="submit">Passwort ändern</button>
+        <button type="submit">{{ t("konto.passwort_knopf") }}</button>
       </div>
     </form>
   </div>
 
   <div class="karte">
-    <h2>Zweiter Faktor</h2>
-    <p class="klein">Hier liegen Prüfberichte – und ein Bericht zeigt, wo eine
-      Website angreifbar ist. Ein Passwort allein sollte dafür nicht genügen,
-      erst recht nicht eines, das anderswo geleakt sein könnte.</p>
+    <h2>{{ t("konto.mfa_h2") }}</h2>
+    <p class="klein">{{ t("konto.mfa_klein") }}</p>
 
     {% if mfa_fehler %}<div class="fehler" role="alert">{{ mfa_fehler }}</div>{% endif %}
     {% if mfa_meldung %}<div class="hinweis">{{ mfa_meldung }}</div>{% endif %}
 
     {% if codes %}
       <div class="hinweis">
-        <p><b>Deine Wiederherstellungscodes.</b> Du siehst sie <b>jetzt und nie
-          wieder</b> – wir speichern nur Prüfwerte. Bewahr sie dort auf, wo du
-          auch ohne dein Telefon herankommst. Jeder gilt einmal.</p>
+        <p>{{ t("konto.codes_hinweis")|safe }}</p>
         <ul class="codes">
           {% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}
         </ul>
@@ -58,79 +54,70 @@
 
     {% if faktoren %}
       <table class="tabelle">
-        <thead><tr><th>Faktor</th><th>Art</th><th>Zuletzt benutzt</th><th></th></tr></thead>
+        <thead><tr><th>{{ t("konto.faktor") }}</th><th>{{ t("konto.art") }}</th><th>{{ t("konto.zuletzt_benutzt") }}</th><th></th></tr></thead>
         <tbody>
           {% for f in faktoren %}
             <tr>
               <td>{{ f.name }}</td>
-              <td>{{ "Passkey" if f.art == "passkey" else "Authenticator-App" }}</td>
-              <td class="klein">{{ f.zuletzt_benutzt.strftime('%d.%m.%Y') if f.zuletzt_benutzt else "noch nie" }}</td>
+              <td>{{ "Passkey" if f.art == "passkey" else t("konto.authenticator") }}</td>
+              <td class="klein">{{ f.zuletzt_benutzt.strftime('%d.%m.%Y') if f.zuletzt_benutzt else t("konto.noch_nie") }}</td>
               <td>
                 <form method="post" action="/konto/mfa/entfernen"
-                      onsubmit="return confirm('Diesen Faktor wirklich entfernen?');">
+                      onsubmit="return confirm('{{ t('konto.entfernen_frage') }}');">
                   <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
                   <input type="hidden" name="faktor" value="{{ f.id }}">
-                  <button type="submit" class="btn small zweitrangig">Entfernen</button>
+                  <button type="submit" class="btn small zweitrangig">{{ t("konto.entfernen") }}</button>
                 </form>
               </td>
             </tr>
           {% endfor %}
         </tbody>
       </table>
-      <p class="klein">Noch {{ offene_codes }} unbenutzte Wiederherstellungscodes.</p>
+      <p class="klein">{{ t("konto.offene_codes", anzahl=offene_codes) }}</p>
       <form method="post" action="/konto/mfa/codes">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-        <button type="submit" class="btn small zweitrangig">Neue Codes erzeugen</button>
+        <button type="submit" class="btn small zweitrangig">{{ t("konto.neue_codes") }}</button>
       </form>
     {% else %}
-      <div class="hinweis">Für dieses Konto ist noch kein zweiter Faktor
-        hinterlegt. Die Anmeldung erfolgt allein mit dem Passwort.</div>
+      <div class="hinweis">{{ t("konto.kein_faktor") }}</div>
     {% endif %}
 
-    <h3>Passkey hinzufügen</h3>
-    <p class="klein">Fingerabdruck, Gesicht oder Geräte-PIN. Ein Passkey ist an
-      diese Domain gebunden und funktioniert auf einer nachgebauten
-      Anmeldeseite nicht – das ist der Unterschied zur App.</p>
+    <h3>{{ t("konto.passkey_h3") }}</h3>
+    <p class="klein">{{ t("konto.passkey_klein") }}</p>
     <form method="post" action="/konto/mfa/passkey" id="passkey-anlegen-form">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
       <input type="hidden" name="antwort" id="passkey-neu">
-      <label for="passkey-name">Name des Geräts</label>
-      <input id="passkey-name" name="name" type="text" value="Mein Gerät"
+      <label for="passkey-name">{{ t("konto.geraetename") }}</label>
+      <input id="passkey-name" name="name" type="text" value="{{ t('konto.mein_geraet') }}"
              maxlength="64" required>
-      <button type="button" class="btn" id="passkey-anlegen">Passkey anlegen</button>
+      <button type="button" class="btn" id="passkey-anlegen">{{ t("konto.passkey_knopf") }}</button>
     </form>
     <p class="klein" id="passkey-anlegen-fehler" hidden></p>
 
-    <h3>Authenticator-App einrichten</h3>
+    <h3>{{ t("konto.totp_h3") }}</h3>
     {% if totp_qr %}
-      <p class="klein">Scann den Code mit deiner App und gib danach
-        den angezeigten sechsstelligen Code ein. Erst dann ist der Faktor
-        aktiv – so sperrt sich niemand aus, bei dem die Übertragung
-        schiefging.</p>
+      <p class="klein">{{ t("konto.totp_scannen") }}</p>
       <div class="qr">{{ totp_qr|safe }}</div>
-      <p class="klein">Geht das Scannen nicht, trag diesen Schlüssel von
-        Hand ein: <code>{{ totp_geheim }}</code></p>
+      <p class="klein">{{ t("konto.totp_handisch") }}
+        <code>{{ totp_geheim }}</code></p>
       <form method="post" action="/konto/mfa/totp/bestaetigen">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-        <label for="totp-probe">Code aus der App</label>
+        <label for="totp-probe">{{ t("konto.totp_code") }}</label>
         <input id="totp-probe" name="code" type="text" inputmode="numeric"
                autocomplete="one-time-code" required>
-        <button type="submit">Einrichtung abschließen</button>
+        <button type="submit">{{ t("konto.totp_abschliessen") }}</button>
       </form>
     {% else %}
-      <p class="klein">Ein sechsstelliger Code, der alle 30 Sekunden wechselt.
-        Schützt gegen geleakte Passwörter – gegen eine gut nachgebaute
-        Anmeldeseite aber nicht, denn dort wird der Code gleich
-        mitabgefragt.</p>
+      <p class="klein">{{ t("konto.totp_klein") }}</p>
       <form method="post" action="/konto/mfa/totp">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-        <button type="submit" class="btn zweitrangig">App einrichten</button>
+        <button type="submit" class="btn zweitrangig">{{ t("konto.totp_einrichten") }}</button>
       </form>
     {% endif %}
 
-    <h2>Angemeldete Geräte</h2>
+    <h2>{{ t("konto.geraete_h2") }}</h2>
     <table class="tabelle">
-      <thead><tr><th>Angemeldet seit</th><th>Letzter Zugriff</th><th>Gültig bis</th></tr></thead>
+      <thead><tr><th>{{ t("konto.seit") }}</th><th>{{ t("konto.letzter_zugriff") }}</th><th>{{ t("konto.gueltig_bis") }}</th></tr></thead>
       <tbody>
         {% for s in sitzungen %}
           <tr><td>{{ s.angelegt_am.replace('T', ', ') }}</td>
@@ -141,9 +128,9 @@
     </table>
     <form method="post" action="/abmelden" class="reihe">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
-      <button type="submit">Abmelden</button>
+      <button type="submit">{{ t("geruest.abmelden") }}</button>
       <button type="submit" name="alle" value="ja" class="zweitrangig">
-        Überall abmelden</button>
+        {{ t("konto.ueberall_abmelden") }}</button>
     </form>
   </div>
 
@@ -172,24 +159,21 @@
   {% endif %}
 
   <div class="karte">
-    <h2>Deine Daten</h2>
-    <p>Alles, was zu diesem Konto gespeichert ist – Benutzername, Adresse, Domains, Berichte
-      und angemeldete Geräte – als JSON-Datei.</p>
-    <p><a class="btn" href="/konto/export">Daten herunterladen</a></p>
+    <h2>{{ t("konto.daten_h2") }}</h2>
+    <p>{{ t("konto.daten_p") }}</p>
+    <p><a class="btn" href="/konto/export">{{ t("konto.daten_knopf") }}</a></p>
   </div>
 
   <div class="karte gefahr">
-    <h2>Konto löschen</h2>
-    <p>Löscht Benutzername, Adresse, Passwort, Domains und alle Anmeldungen unwiderruflich. Die
-      Prüfberichte bleiben ohne Personenbezug erhalten: Sie hängen an einer
-      Domain, nicht an dir.</p>
+    <h2>{{ t("konto.loeschen_h2") }}</h2>
+    <p>{{ t("konto.loeschen_p") }}</p>
     <form method="post" action="/konto/loeschen">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
       <label class="zustimmung">
         <input type="checkbox" name="bestaetigt" value="ja" required>
-        Ja, dieses Konto endgültig löschen.
+        {{ t("konto.loeschen_zustimmung") }}
       </label>
-      <button type="submit" class="gefahr-knopf">Konto löschen</button>
+      <button type="submit" class="gefahr-knopf">{{ t("konto.loeschen_h2") }}</button>
     </form>
   </div>
 {% endblock %}

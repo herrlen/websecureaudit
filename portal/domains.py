@@ -21,6 +21,7 @@ import secrets
 from datetime import datetime, timezone
 
 import datenbank
+import meldungen
 
 _LOG = logging.getLogger("portal.domains")
 
@@ -30,8 +31,12 @@ VERFAHREN = ("dns", "datei")
 MAX_DOMAINS = 25
 
 
-class DomainFehler(ValueError):
-    """Vom Nutzer behebbar – die Meldung geht direkt auf die Seite."""
+class DomainFehler(meldungen.MitSchluessel):
+    """Vom Nutzer behebbar – die Meldung geht direkt auf die Seite.
+
+    Traegt neben dem deutschen Text einen Schluessel, damit die
+    Route sie in der Sprache der Seite ausgeben kann.
+    """
 
 
 def _jetzt() -> datetime:
@@ -44,11 +49,11 @@ def namen_pruefen(name: str) -> str:
     name = re.sub(r"^https?://", "", name).split("/")[0].split(":")[0]
     name = name.removeprefix("www.").strip(".")
     if not name or len(name) > 253:
-        raise DomainFehler("Bitte gib eine Domain ein.")
+        raise DomainFehler("Bitte gib eine Domain ein.", "m.domain_fehlt")
     if re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+",
                     name) is None:
         raise DomainFehler("Das sieht nicht nach einer Domain aus. Erwartet wird "
-                           "etwas wie beispiel.de – ohne https:// und ohne Pfad.")
+                           "etwas wie beispiel.de – ohne https:// und ohne Pfad.", "m.domain_form")
     # Ziele im privaten Netz gehören nicht in ein Konto und werden auch nicht
     # geprüft; dieselbe Grenze gilt schon beim Scan.
     from webaudit.http import ZielNichtErlaubt, pruefe_ziel
@@ -56,7 +61,7 @@ def namen_pruefen(name: str) -> str:
         pruefe_ziel(f"https://{name}/")
     except ZielNichtErlaubt:
         raise DomainFehler("Diese Domain ist nicht öffentlich erreichbar oder "
-                           "zeigt in ein privates Netz.")
+                           "zeigt in ein privates Netz.", "m.domain_privat")
     return name
 
 
@@ -72,19 +77,20 @@ def neuer_nachweiswert() -> str:
 
 def hinzufuegen(konto_id: int, name: str, verfahren: str = "dns") -> dict:
     if verfahren not in VERFAHREN:
-        raise DomainFehler("Unbekanntes Nachweisverfahren.")
+        raise DomainFehler("Unbekanntes Nachweisverfahren.", "m.verfahren_unbekannt")
     name = namen_pruefen(name)
     with datenbank.sitzung() as sitzung:
         vorhanden = (sitzung.query(datenbank.Domain)
                      .filter(datenbank.Domain.konto_id == konto_id,
                              datenbank.Domain.name == name).first())
         if vorhanden is not None:
-            raise DomainFehler("Diese Domain ist in deinem Konto schon hinterlegt.")
+            raise DomainFehler("Diese Domain ist in deinem Konto schon hinterlegt.", "m.domain_doppelt")
         anzahl = (sitzung.query(datenbank.Domain)
                   .filter(datenbank.Domain.konto_id == konto_id).count())
         if anzahl >= MAX_DOMAINS:
             raise DomainFehler(f"Mehr als {MAX_DOMAINS} Domains sind derzeit "
-                               f"nicht möglich. Bitte meld dich bei uns.")
+                               f"nicht möglich. Bitte meld dich bei uns.", "m.domain_zu_viele",
+                               anzahl=MAX_DOMAINS)
         domain = datenbank.Domain(
             konto_id=konto_id, name=name, nachweis_verfahren=verfahren,
             # Der Wert ist das Geheimnis des Nachweises; er wird nicht neu
@@ -124,7 +130,7 @@ def holen(konto_id: int, domain_id: int) -> dict:
                   .filter(datenbank.Domain.id == domain_id,
                           datenbank.Domain.konto_id == konto_id).first())
         if domain is None:
-            raise DomainFehler("Diese Domain gehört nicht zu deinem Konto.")
+            raise DomainFehler("Diese Domain gehört nicht zu deinem Konto.", "m.domain_fremd")
         return _als_dict(domain)
 
 
@@ -155,9 +161,9 @@ def intervall_setzen(konto_id: int, domain_id: int, intervall: str) -> None:
                   .filter(datenbank.Domain.id == domain_id,
                           datenbank.Domain.konto_id == konto_id).first())
         if domain is None:
-            raise DomainFehler("Diese Domain gehört nicht zu deinem Konto.")
+            raise DomainFehler("Diese Domain gehört nicht zu deinem Konto.", "m.domain_fremd")
         if intervall != "aus" and domain.nachweis_bestaetigt_am is None:
-            raise DomainFehler("Erst der Nachweis, dann die Wiederholung.")
+            raise DomainFehler("Erst der Nachweis, dann die Wiederholung.", "m.erst_nachweis")
         domain.intervall = intervall
         # Beim Einschalten sofort faellig, damit der erste Lauf nicht eine
         # Woche auf sich warten laesst.

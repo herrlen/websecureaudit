@@ -31,12 +31,17 @@ from datetime import datetime, timezone
 
 import datenbank
 import geheimnis
+import meldungen
 
 _LOG = logging.getLogger("portal.zugaenge")
 
 
-class ZugangFehler(ValueError):
-    """Vom Nutzer behebbar – die Meldung geht direkt auf die Seite."""
+class ZugangFehler(meldungen.MitSchluessel):
+    """Vom Nutzer behebbar – die Meldung geht direkt auf die Seite.
+
+    Traegt neben dem deutschen Text einen Schluessel, damit die Route sie
+    in der Sprache der Seite ausgeben kann.
+    """
 
 
 # art -> (Anzeige, Bezeichnung des Benutzerfelds, Bezeichnung des Geheimnisses)
@@ -67,25 +72,27 @@ def verfuegbar() -> bool:
 def _domain_pruefen(sitzung, konto_id: int, domain_id: int):
     domain = sitzung.get(datenbank.Domain, domain_id)
     if domain is None or domain.konto_id != konto_id:
-        raise ZugangFehler("Diese Domain gehört nicht zu deinem Konto.")
+        raise ZugangFehler("Diese Domain gehört nicht zu deinem Konto.", "m.domain_fremd")
     if domain.nachweis_bestaetigt_am is None:
         raise ZugangFehler(
             "Für diese Domain ist der Nachweis noch nicht bestätigt. Ein "
-            "Backend-Zugang lässt sich erst danach hinterlegen.")
+            "Backend-Zugang lässt sich erst danach hinterlegen.", "m.zugang_ohne_nachweis")
     return domain
 
 
 def _eingaben_pruefen(art: str, benutzer: str, geheim: str) -> tuple[str, str]:
     if art not in ARTEN:
-        raise ZugangFehler("Unbekannte Zugangsart.")
+        raise ZugangFehler("Unbekannte Zugangsart.", "m.art_unbekannt")
     benutzer = (benutzer or "").strip()
     geheim = (geheim or "").strip()
     if not benutzer:
-        raise ZugangFehler(f"Bitte {ARTEN[art][1]} angeben.")
+        raise ZugangFehler(f"Bitte {ARTEN[art][1]} angeben.", "m.feld_fehlt",
+                           feld=ARTEN[art][1])
     if not geheim:
-        raise ZugangFehler(f"Bitte {ARTEN[art][2]} angeben.")
+        raise ZugangFehler(f"Bitte {ARTEN[art][2]} angeben.", "m.feld_fehlt",
+                           feld=ARTEN[art][2])
     if len(benutzer) > 255:
-        raise ZugangFehler("Die Angabe ist zu lang.")
+        raise ZugangFehler("Die Angabe ist zu lang.", "m.angabe_lang")
 
     if art == "wordpress_app":
         ohne_leer = geheim.replace(" ", "").replace(" ", "")
@@ -93,7 +100,7 @@ def _eingaben_pruefen(art: str, benutzer: str, geheim: str) -> tuple[str, str]:
             raise ZugangFehler(
                 "Ein Anwendungspasswort besteht aus 24 Zeichen, die WordPress "
                 "in sechs Vierergruppen anzeigt. Bitte die Zeichenfolge so "
-                "übernehmen, wie WordPress sie nach dem Anlegen zeigt.")
+                "übernehmen, wie WordPress sie nach dem Anlegen zeigt.", "m.wp_app_form")
         geheim = ohne_leer
 
     if art == "shopify":
@@ -101,15 +108,15 @@ def _eingaben_pruefen(art: str, benutzer: str, geheim: str) -> tuple[str, str]:
         if not SHOP_DOMAIN.match(benutzer):
             raise ZugangFehler(
                 "Erwartet wird die Shop-Domain in der Form "
-                "beispiel.myshopify.com – nicht die Wunschdomain des Shops.")
+                "beispiel.myshopify.com – nicht die Wunschdomain des Shops.", "m.shop_domain")
         if not geheim.startswith("shpat_"):
             raise ZugangFehler(
                 "Ein Admin-API-Token beginnt mit shpat_. Der API-Schlüssel und "
                 "das Geheimnis der App sind etwas anderes – gebraucht wird das "
-                "Token, das beim Installieren der eigenen App angezeigt wird.")
+                "Token, das beim Installieren der eigenen App angezeigt wird.", "m.shop_token")
 
     if len(geheim) > 500:
-        raise ZugangFehler("Das Geheimnis ist zu lang.")
+        raise ZugangFehler("Das Geheimnis ist zu lang.", "m.geheim_lang")
     return benutzer, geheim
 
 
@@ -119,7 +126,7 @@ def speichern(konto_id: int, domain_id: int, art: str, benutzer: str,
     if not verfuegbar():
         raise ZugangFehler(
             "Die Zugangsverwaltung ist derzeit nicht verfügbar. Bitte wenden "
-            "dich an den Kontakt auf der Website.")
+            "dich an den Kontakt auf der Website.", "m.zugang_aus")
     benutzer, geheim = _eingaben_pruefen(art, benutzer, geheim)
     chiffre = geheimnis.verschluesseln(geheim)
 
@@ -167,7 +174,7 @@ def entfernen(konto_id: int, domain_id: int) -> None:
     with datenbank.sitzung() as sitzung:
         domain = sitzung.get(datenbank.Domain, domain_id)
         if domain is None or domain.konto_id != konto_id:
-            raise ZugangFehler("Diese Domain gehört nicht zu deinem Konto.")
+            raise ZugangFehler("Diese Domain gehört nicht zu deinem Konto.", "m.domain_fremd")
         (sitzung.query(datenbank.Zugang)
          .filter(datenbank.Zugang.domain_id == domain_id).delete())
         sitzung.commit()
