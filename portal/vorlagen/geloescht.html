@@ -1,8 +1,7 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Konto gelöscht{% endblock %}
+{% block titel %}{{ t("geloescht.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Konto gelöscht</h1>
-  <p class="lead">Deine Daten sind entfernt und du bist abgemeldet.</p>
-  <p>Du kannst jederzeit ein neues Konto anlegen –
-    <a href="/anmelden">hier entlang</a>.</p>
+  <h1>{{ t("geloescht.titel") }}</h1>
+  <p class="lead">{{ t("geloescht.lead") }}</p>
+  <p>{{ t("geloescht.neu")|safe }}</p>
 {% endblock %}

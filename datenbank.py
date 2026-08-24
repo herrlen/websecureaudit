@@ -85,6 +85,10 @@ class Konto(Basis):
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
     letzte_anmeldung: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     gesperrt: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Die Sprache gehoert ans Konto und nicht in die Sitzung: Bericht und
+    # Mail entstehen im Hintergrund, lange nachdem die Sitzung zu ist.
+    sprache: Mapped[str] = mapped_column(String(5), default="de",
+                                         server_default="de")
 
     domains: Mapped[list["Domain"]] = relationship(
         back_populates="konto", cascade="all, delete-orphan")

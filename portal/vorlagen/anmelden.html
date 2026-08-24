@@ -1,24 +1,22 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Anmelden{% endblock %}
+{% block titel %}{{ t("anmelden.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Anmelden</h1>
+  <h1>{{ t("anmelden.titel") }}</h1>
   {% if bestaetigung_gesendet %}
     <div class="karte ok-karte schmal">
-      <h2>Bestätigung ist unterwegs</h2>
-      <p>Wenn zu dieser Adresse ein noch unbestätigtes Konto gehört, liegt der
-        Link jetzt im Postfach. Er gilt 24 Stunden und genau einmal.</p>
-      <p class="klein"><a href="/anmelden">Zurück zur Anmeldung</a></p>
+      <h2>{{ t("anmelden.bestaetigung_h2") }}</h2>
+      <p>{{ t("anmelden.bestaetigung_p") }}</p>
+      <p class="klein"><a href="/anmelden">{{ t("anmelden.zurueck") }}</a></p>
     </div>
   {% else %}
     {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
     {% if unbestaetigt %}
       <div class="karte schmal">
-        <p>Dein Passwort stimmt – es fehlt nur noch die Bestätigung deiner
-          Adresse.</p>
+        <p>{{ t("anmelden.unbestaetigt") }}</p>
         <form method="post" action="/bestaetigung">
           <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
           <input type="hidden" name="email" value="{{ email or '' }}">
-          <button type="submit">Bestätigungsmail noch einmal schicken</button>
+          <button type="submit">{{ t("anmelden.nochmal_schicken") }}</button>
         </form>
       </div>
     {% endif %}
@@ -27,22 +25,22 @@
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
         <div class="formular">
           <div>
-            <label for="email">E-Mail-Adresse</label>
+            <label for="email">{{ t("anmelden.email") }}</label>
             <input id="email" name="email" type="email" required
                    autocomplete="email" value="{{ email or '' }}">
           </div>
           <div>
-            <label for="passwort">Passwort</label>
+            <label for="passwort">{{ t("anmelden.passwort") }}</label>
             <input id="passwort" name="passwort" type="password" required
                    autocomplete="current-password">
           </div>
-          <button type="submit">Anmelden</button>
+          <button type="submit">{{ t("anmelden.knopf") }}</button>
         </div>
       </form>
     </div>
     <p class="nebenweg schmal">
-      <a href="/passwort-vergessen">Passwort vergessen</a>
-      <a href="/registrieren">Neues Konto anlegen</a>
+      <a href="/passwort-vergessen">{{ t("anmelden.vergessen") }}</a>
+      <a href="/registrieren">{{ t("anmelden.neues_konto") }}</a>
     </p>
   {% endif %}
 {% endblock %}

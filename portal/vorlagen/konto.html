@@ -147,6 +147,30 @@
     </form>
   </div>
 
+  {% if portal_englisch %}
+  <div class="karte">
+    <h2>{{ t("sprache.h2") }}</h2>
+    {% if sprache_ok %}
+      <div class="hinweis">{{ t("sprache.gespeichert") }}</div>
+    {% endif %}
+    <p>{{ t("sprache.erklaerung") }}</p>
+    <form method="post" action="/konto/sprache">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <div class="formular schmal">
+        <div>
+          <label for="sprache">{{ t("sprache.h2") }}</label>
+          <select id="sprache" name="sprache">
+            <option value="de"{% if sprache == "de" %} selected{% endif %}>{{ t("sprache.deutsch") }}</option>
+            <option value="en"{% if sprache == "en" %} selected{% endif %}>{{ t("sprache.englisch") }}</option>
+          </select>
+        </div>
+        <button type="submit">{{ t("sprache.knopf") }}</button>
+      </div>
+    </form>
+    <p class="klein">{{ t("sprache.report_hinweis") }}</p>
+  </div>
+  {% endif %}
+
   <div class="karte">
     <h2>Deine Daten</h2>
     <p>Alles, was zu diesem Konto gespeichert ist – Benutzername, Adresse, Domains, Berichte

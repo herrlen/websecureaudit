@@ -67,6 +67,25 @@ def mit_praefix(pfad: str, sprache: str) -> str:
     return "/en" if pfad == "/" else f"/en{pfad}"
 
 
+# Welche Seiten der Verkaufsseite es auf Englisch gibt. Steht hier und
+# nicht in app.py, weil auch das Portal die Antwort braucht: Seine Fusszeile
+# verweist auf die Verkaufsseite, und ein Verweis auf /en/impressum liefe
+# ins Leere, solange das Impressum nur deutsch ist.
+ENGLISCHE_SEITEN: set[str] = {"/", "/hilfe", "/kontakt"}
+
+
+def seiten_link(pfad: str, sprache: str) -> str:
+    """Der Verweis auf eine Seite der Verkaufsseite, in der Sprache falls es sie gibt.
+
+    Gibt es die Seite nicht auf Englisch, kommt der deutsche Pfad zurueck.
+    Lieber ein Sprachbruch als ein 404: Wer aus dem englischen Portal auf
+    das Impressum klickt, will das Impressum.
+    """
+    if normalisieren(sprache) == STANDARD or pfad not in ENGLISCHE_SEITEN:
+        return pfad
+    return mit_praefix(pfad, sprache)
+
+
 def andere(sprache: str) -> str:
     return "en" if normalisieren(sprache) == "de" else "de"
 

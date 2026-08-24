@@ -1,37 +1,32 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Passwort vergessen{% endblock %}
+{% block titel %}{{ t("vergessen.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Passwort vergessen</h1>
+  <h1>{{ t("vergessen.titel") }}</h1>
   {% if gesendet %}
     <div class="karte ok-karte schmal">
-      <h2>Wenn es das Konto gibt, ist die Mail unterwegs</h2>
-      <p>Wir schreiben nicht, ob zu dieser Adresse ein Konto besteht – sonst
-        wäre dieses Formular eine Auskunft für jeden, der eine Adresse
-        eintippt.</p>
-      <p class="klein">Der Link gilt 60 Minuten und genau einmal. Sobald du
-        das neue Passwort gesetzt haben, werden alle offenen Anmeldungen
-        beendet.</p>
-      <p class="klein"><a href="/anmelden">Zurück zur Anmeldung</a></p>
+      <h2>{{ t("vergessen.gesendet_h2") }}</h2>
+      <p>{{ t("vergessen.gesendet_p") }}</p>
+      <p class="klein">{{ t("vergessen.gesendet_klein") }}</p>
+      <p class="klein"><a href="/anmelden">{{ t("anmelden.zurueck") }}</a></p>
     </div>
   {% else %}
-    <p class="lead">Gib deine E-Mail-Adresse ein. Du bekommst einen Link, mit
-      dem du ein neues Passwort setzt.</p>
+    <p class="lead">{{ t("vergessen.lead") }}</p>
     {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
     <div class="karte schmal">
       <form method="post" action="/passwort-vergessen">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
         <div class="formular">
           <div>
-            <label for="email">E-Mail-Adresse</label>
+            <label for="email">{{ t("anmelden.email") }}</label>
             <input id="email" name="email" type="email" required
                    autocomplete="email" value="{{ email or '' }}">
           </div>
-          <button type="submit">Link schicken</button>
+          <button type="submit">{{ t("vergessen.knopf") }}</button>
         </div>
       </form>
     </div>
     <p class="nebenweg schmal">
-      <a href="/anmelden">Zurück zur Anmeldung</a>
+      <a href="/anmelden">{{ t("anmelden.zurueck") }}</a>
     </p>
   {% endif %}
 {% endblock %}

@@ -1678,14 +1678,12 @@ aria-label="websecureaudit">
 # haelt jeden Zwischenstand auslieferbar. Beim Uebersetzen einer Seite
 # kommt ihr Pfad hier dazu; das ist der Schalter, nicht das Vorhandensein
 # einer Funktion.
-ENGLISCH_FERTIG: set[str] = {
-    # Die Startseite. Dazu die beiden POST-Ziele, auf die ihre Formulare
-    # zeigen: Ohne sie liefe ein Absenden auf der englischen Seite in ein
-    # 404, weil der Riegel jede englische Adresse abweist, die hier fehlt.
-    # Beide rendern die Startseite und sind mit ihr uebersetzt.
-    "/", "/kaufen", "/bezahlt",
-    "/hilfe", "/kontakt",
-}
+# Die uebersetzten Seiten stehen in sprachen.py, weil das Portal sie
+# ebenfalls kennen muss. Dazu kommen hier die beiden POST-Ziele, auf die
+# die Formulare der englischen Startseite zeigen: Ohne sie liefe ein
+# Absenden in ein 404, weil der Riegel jede englische Adresse abweist, die
+# hier fehlt. Beide rendern die Startseite und sind mit ihr uebersetzt.
+ENGLISCH_FERTIG: set[str] = sprachen.ENGLISCHE_SEITEN | {"/kaufen", "/bezahlt"}
 
 # In welchen Sprachen der Report ausgeliefert werden kann. Noch nur Deutsch:
 # Die 175 Befundtexte im Werkzeug sind deutsch, und ein Auswahlfeld, das

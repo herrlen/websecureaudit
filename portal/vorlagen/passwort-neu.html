@@ -1,31 +1,30 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Neues Passwort{% endblock %}
+{% block titel %}{{ t("passwortneu.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>Neues Passwort setzen</h1>
+  <h1>{{ t("passwortneu.h1") }}</h1>
   {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
   <div class="karte schmal">
-    <p class="hinweis">Sobald das neue Passwort steht, werden alle offenen
-      Anmeldungen beendet – auch auf anderen Geräten.</p>
+    <p class="hinweis">{{ t("passwortneu.hinweis") }}</p>
     <form method="post" action="/passwort-neu/{{ token }}">
       <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
       <div class="formular">
         <div>
-          <label for="passwort">Neues Passwort</label>
+          <label for="passwort">{{ t("passwortneu.passwort") }}</label>
           <input id="passwort" name="passwort" type="password" required
                  minlength="10" autocomplete="new-password">
-          <p class="klein">Mindestens 10 Zeichen.</p>
+          <p class="klein">{{ t("passwortneu.mindestens") }}</p>
         </div>
         <div>
-          <label for="passwort2">Neues Passwort wiederholen</label>
+          <label for="passwort2">{{ t("passwortneu.passwort2") }}</label>
           <input id="passwort2" name="passwort2" type="password" required
                  minlength="10" autocomplete="new-password">
         </div>
-        <button type="submit">Passwort setzen und anmelden</button>
+        <button type="submit">{{ t("passwortneu.knopf") }}</button>
       </div>
     </form>
   </div>
   <p class="nebenweg schmal">
-    <a href="/passwort-vergessen">Neuen Link anfordern</a>
-    <a href="/anmelden">Zurück zur Anmeldung</a>
+    <a href="/passwort-vergessen">{{ t("passwortneu.neuer_link") }}</a>
+    <a href="/anmelden">{{ t("anmelden.zurueck") }}</a>
   </p>
 {% endblock %}

@@ -1,75 +1,63 @@
 {% extends "grundgeruest.html" %}
-{% block titel %}Registrieren{% endblock %}
+{% block titel %}{{ t("registrieren.titel") }}{% endblock %}
 {% block inhalt %}
-  <h1>{{ 'Konto anlegen' if gesendet else 'Behalte deine Website im Blick' }}</h1>
+  <h1>{{ t("registrieren.h1_gesendet") if gesendet else t("registrieren.h1") }}</h1>
   {% if gesendet %}
     <div class="karte ok-karte schmal">
-      <h2>Sieh bitte in dein Postfach</h2>
-      <p>An <strong>{{ email }}</strong> ist eine Nachricht unterwegs. Mit dem
-        Link darin bestätigst du deine Adresse und bist gleich angemeldet.</p>
-      <p class="klein">Der Link gilt 24 Stunden und genau einmal. Nichts
-        angekommen? Sieh im Spam-Ordner nach – Absender ist
-        <code>info@websecureaudit.de</code>.</p>
-      <p class="klein">Besteht zu dieser Adresse bereits ein Konto, haben wir
-        kein zweites angelegt und stattdessen einen Hinweis geschickt.</p>
+      <h2>{{ t("registrieren.postfach_h2") }}</h2>
+      <p>{{ t("registrieren.postfach_p", email=email)|safe }}</p>
+      <p class="klein">{{ t("registrieren.postfach_spam")|safe }}</p>
+      <p class="klein">{{ t("registrieren.postfach_doppelt") }}</p>
     </div>
   {% else %}
-    <p class="lead">Mit deinem kostenlosen Konto bleiben deine Reports
-      gespeichert. Du kannst Veränderungen verfolgen, Scans vergleichen und
-      deine Website regelmäßig erneut prüfen.</p>
-    <p class="nutzen">Reports speichern · Ergebnisse vergleichen ·
-      Wiederkehrend prüfen</p>
+    <p class="lead">{{ t("registrieren.lead") }}</p>
+    <p class="nutzen">{{ t("registrieren.nutzen") }}</p>
     {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
     <div class="karte schmal">
       <form method="post" action="/registrieren">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
         <div class="formular">
           <div>
-            <label for="benutzername">Benutzername</label>
+            <label for="benutzername">{{ t("registrieren.benutzername") }}</label>
             <input id="benutzername" name="benutzername" type="text" required
                    maxlength="64" autocomplete="nickname"
                    value="{{ benutzername or '' }}">
-            <p class="klein">Nur die Anrede in Portal und E-Mails. Angemeldet
-              wird mit der Adresse unten.</p>
+            <p class="klein">{{ t("registrieren.benutzername_hinweis") }}</p>
           </div>
           <div>
-            <label for="email">E-Mail-Adresse</label>
+            <label for="email">{{ t("registrieren.email") }}</label>
             <input id="email" name="email" type="email" required
                    autocomplete="email" value="{{ email or '' }}">
           </div>
           <div>
-            <label for="domain">Domain, die geprüft werden soll</label>
+            <label for="domain">{{ t("registrieren.domain") }}</label>
             <input id="domain" name="domain" type="text" required
                    placeholder="beispiel.de" autocomplete="url"
                    value="{{ domain or '' }}">
-            <p class="klein">Ohne <code>https://</code> und ohne Pfad. Weitere
-              Domains kannst du später hinzufügen.</p>
+            <p class="klein">{{ t("registrieren.domain_hinweis")|safe }}</p>
           </div>
           <div>
-            <label for="passwort">Passwort</label>
+            <label for="passwort">{{ t("registrieren.passwort") }}</label>
             <input id="passwort" name="passwort" type="password" required
                    minlength="10" autocomplete="new-password">
-            <p class="klein">Mindestens 10 Zeichen. Ein Satz, den nur du
-              kennst, ist sicherer und leichter zu merken als ein kurzes
-              Kunstwort.</p>
+            <p class="klein">{{ t("registrieren.passwort_hinweis") }}</p>
           </div>
           <div>
-            <label for="passwort2">Passwort wiederholen</label>
+            <label for="passwort2">{{ t("registrieren.passwort2") }}</label>
             <input id="passwort2" name="passwort2" type="password" required
                    minlength="10" autocomplete="new-password">
           </div>
           <label class="zustimmung">
             <input type="checkbox" name="einverstanden" value="ja" required>
-            Ich habe die <a href="{{ seite_url }}/datenschutz">Datenschutz&shy;erklärung</a>
-            gelesen. Gespeichert werden Benutzername, Adresse, Domains und
-            Berichte.
+            {{ t("registrieren.zustimmung",
+                 datenschutz=seite_url + seite_pfad("/datenschutz"))|safe }}
           </label>
-          <button type="submit">Konto anlegen</button>
+          <button type="submit">{{ t("registrieren.knopf") }}</button>
         </div>
       </form>
     </div>
     <p class="nebenweg schmal">
-      <a href="/anmelden">Du hast schon ein Konto? Hier anmelden</a>
+      <a href="/anmelden">{{ t("registrieren.schon_konto") }}</a>
     </p>
   {% endif %}
 {% endblock %}

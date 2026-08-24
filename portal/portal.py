@@ -37,7 +37,9 @@ import berichte
 import mfa  # noqa: E402
 import domains  # noqa: E402
 import datenbank  # noqa: E402
+import portaltexte  # noqa: E402
 import speicher  # noqa: E402
+import sprachen  # noqa: E402
 import zugaenge  # noqa: E402
 
 _LOG = logging.getLogger("portal")
@@ -119,11 +121,71 @@ def _konto_ermitteln():
             _LOG.exception("Sitzung konnte nicht geprueft werden")
 
 
+SPRACH_COOKIE = "wsa_sprache"
+
+# Ob die Sprachwahl im Portal angeboten wird. Der Mechanismus steht und
+# `?sprache=en` wirkt schon; angeboten wird er aber erst, wenn auch die
+# angemeldeten Seiten uebersetzt sind - Uebersicht, Domains, Berichte,
+# der zweite Faktor. Bis dahin bekaeme jemand englische Kopfleiste ueber
+# deutschem Inhalt, und das ist schlechter als eine einsprachige Seite.
+# Dieselbe Regel wie ENGLISCH_FERTIG auf der Verkaufsseite: Ein Schalter,
+# kein Halbzustand.
+PORTAL_ENGLISCH = False
+
+
+@app.before_request
+def _sprache_ermitteln():
+    """Legt `g.sprache` fest – Konto vor Cookie, Cookie vor Deutsch.
+
+    Warum hier kein `/en/`-Praefix wie auf der Verkaufsseite: Das Portal
+    traegt `noindex`, es gibt also nichts zu indexieren und keine
+    hreflang-Frage. Dafuer sind die Verweise in den Vorlagen fest
+    verdrahtet (`href="/domains"`), und ein Praefix haette jeden einzelnen
+    davon betroffen. Ein Cookie kostet hier nichts und traegt genauso weit.
+
+    `?sprache=en` in der Adresse setzt das Cookie und gilt sofort. So kann
+    die englische Verkaufsseite auf das englische Portal verweisen, ohne
+    dass jemand erst umschalten muss.
+
+    Das Konto schlaegt das Cookie: Wer die Sprache in seinen Einstellungen
+    gewaehlt hat, hat damit die ausdrueckliche Wahl getroffen - ein Cookie
+    von einem fremden Rechner soll die nicht ueberstimmen.
+    """
+    gewuenscht = request.args.get(sprachen.FELD)
+    g.sprache_gewaehlt = bool(gewuenscht) and (
+        sprachen.normalisieren(gewuenscht) == str(gewuenscht).strip().lower())
+    konto = getattr(g, "konto", None)
+    if konto is not None and getattr(konto, "sprache", None):
+        g.sprache = sprachen.normalisieren(konto.sprache)
+    elif gewuenscht:
+        g.sprache = sprachen.normalisieren(gewuenscht)
+    else:
+        g.sprache = sprachen.normalisieren(request.cookies.get(SPRACH_COOKIE))
+
+
+@app.after_request
+def _sprache_merken(antwort):
+    """Haelt eine Wahl aus `?sprache=` im Cookie fest."""
+    if getattr(g, "sprache_gewaehlt", False):
+        antwort.set_cookie(SPRACH_COOKIE, g.sprache, max_age=60 * 60 * 24 * 365,
+                           httponly=True, samesite="Lax",
+                           secure=request.is_secure)
+    return antwort
+
+
 @app.context_processor
 def _vorlagenwerte():
+    sprache = getattr(g, "sprache", sprachen.STANDARD)
     return {"csrf_token": csrf_token, "csrf_feld": CSRF_FELD,
             "seite_url": SEITE_URL, "portal_url": PORTAL_URL,
-            "konto": getattr(g, "konto", None)}
+            "konto": getattr(g, "konto", None),
+            "sprache": sprache,
+            "andere_sprache": sprachen.andere(sprache),
+            # In den Vorlagen als {{ t("schluessel") }}.
+            "t": lambda schluessel, **werte: portaltexte.t(
+                schluessel, sprache, **werte),
+            "seite_pfad": lambda pfad: sprachen.seiten_link(pfad, sprache),
+            "portal_englisch": PORTAL_ENGLISCH}
 
 
 def _csp_mit_hashes(seite: str) -> str:
@@ -791,6 +853,28 @@ def _konto_seite(**zusatz):
 def konto():
     _anmeldung_noetig()
     return _konto_seite()
+
+
+@app.route("/konto/sprache", methods=["POST"])
+def konto_sprache():
+    """Speichert die Sprache am Konto.
+
+    Am Konto und nicht im Cookie: Berichte und die Mails dazu entstehen im
+    Hintergrund, wenn keine Sitzung mehr offen ist. Ein Cookie erreicht den
+    Cronjob nicht.
+    """
+    _anmeldung_noetig()
+    gewaehlt = sprachen.normalisieren(request.form.get(sprachen.FELD))
+    with datenbank.sitzung() as sitzung:
+        konto_zeile = sitzung.get(datenbank.Konto, g.konto.id)
+        if konto_zeile is not None:
+            konto_zeile.sprache = gewaehlt
+            sitzung.commit()
+    # Die schon geladene Kopie mitziehen, sonst zeigte die Antwort noch die
+    # alte Sprache - der Vorlagenkontext steht zu diesem Zeitpunkt bereits.
+    g.konto.sprache = gewaehlt
+    g.sprache = gewaehlt
+    return _konto_seite(sprache_ok=True)
 
 
 @app.route("/konto/export")
