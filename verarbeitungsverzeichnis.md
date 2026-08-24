@@ -3,7 +3,7 @@
 Nach Art. 30 Abs. 1 DSGVO. Internes Dokument – gehört nicht auf die Website,
 sondern wird der Aufsichtsbehörde auf Anfrage vorgelegt.
 
-Stand: 2026-08-21 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
+Stand: 2026-08-24 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
 
 ## Verantwortlicher
 
@@ -26,7 +26,7 @@ Stand: 2026-08-21 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
 | Datenkategorien | E-Mail-Adresse, angefragte Domain, IP-Adresse des Absenders |
 | Rechtsgrundlage | Art. 6 Abs. 1 lit. a DSGVO (Einwilligung); IP-Adresse: lit. f (Missbrauchsgrenze) |
 | Empfänger | Mittwald CM Service GmbH & Co. KG (Hosting, Postfach) – Auftragsverarbeiter |
-| Drittland | Keines |
+| Drittland | Die Prüfung ruft die PageSpeed-Insights-Schnittstelle von Google auf und übermittelt dabei die Adresse der zu prüfenden, öffentlich erreichbaren Seite. Keine personenbezogenen Daten der absendenden Person, keine E-Mail-Adresse, keine Besucher-IP. Aktiv seit 2026-08-21 (`PSI_API_KEY` in der `.env` der Verkaufsseite) |
 | Löschfrist | Domain und Ergebnis: nach Versand verworfen. IP-Adresse: 1 Stunde, nur im Arbeitsspeicher. E-Mail-Adresse: verbleibt im Postausgang |
 | TOM | Siehe Abschnitt „Technische und organisatorische Maßnahmen“ |
 
@@ -64,7 +64,7 @@ Stand: 2026-08-21 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
 | Datenkategorien | Domainname, Empfängeradresse, Zeitpunkt, Note, Zählwerte, vollständiges Ergebnis als Datei |
 | Rechtsgrundlage | Art. 6 Abs. 1 lit. b DSGVO |
 | Empfänger | Mittwald – Auftragsverarbeiter |
-| Drittland | Bei aktivierter PageSpeed-Insights-Schnittstelle wird die Adresse der öffentlich erreichbaren Seite an Google übermittelt. Keine personenbezogenen Daten des Nutzers. Derzeit nicht aktiviert (`PSI_API_KEY` nicht gesetzt) |
+| Drittland | Bei aktivierter PageSpeed-Insights-Schnittstelle wird die Adresse der öffentlich erreichbaren Seite an Google übermittelt. Keine personenbezogenen Daten des Nutzers. Aktiv seit 2026-08-21 (`PSI_API_KEY` in der `.env` der Verkaufsseite) |
 | Löschfrist | **24 Monate** ab dem Zeitpunkt des Laufs, danach automatisch durch täglichen Auftrag |
 
 ## V5 – Hinterlegte Backend-Zugänge
@@ -141,6 +141,10 @@ Verantwortlicher.**
       Die Datenschutzerklärung behauptet bereits, dass er besteht.
 - [ ] Prüfen, ob die tägliche Projektsicherung um 4:24 Uhr die Portal-Datenbank
       einschließt.
-- [ ] Vor Aktivierung von `PSI_API_KEY`: Abschnitt 12 der Datenschutzerklärung
-      ist darauf schon vorbereitet, V4 oben ebenfalls – keine Änderung nötig,
-      aber die Aktivierung hier vermerken.
+- [x] `PSI_API_KEY` ist seit 2026-08-21 gesetzt, vermerkt am 2026-08-24 in V1
+      und V4. Abschnitt 12 der Datenschutzerklärung war darauf vorbereitet und
+      trifft unverändert zu – er nennt die Schnittstelle und beschreibt, was
+      übermittelt wird. V4 war dagegen nicht bloß unvollständig, sondern nannte
+      die Schnittstelle ausdrücklich als nicht aktiviert. Und V1 fehlte ganz:
+      Die kostenlose Prüfung läuft über dieselbe `Config.load`
+      ([app.py](app.py)) und ruft PageSpeed mit auf.
