@@ -340,7 +340,7 @@ class WebSecureAuditApp:
         import socketserver
 
         class Handler(http.server.BaseHTTPRequestHandler):
-            def _antwort(self, response):
+            def _antwort(self, response, mit_koerper=True):
                 self.send_response(response.status_code)
                 self.send_header("Content-Type", response.content_type)
                 self.send_header("Content-Length", str(len(response.data)))
@@ -351,7 +351,10 @@ class WebSecureAuditApp:
                 for name, wert in response.headers.items():
                     self.send_header(name, wert)
                 self.end_headers()
-                self.wfile.write(response.data)
+                # Bei HEAD bleiben die Kopfzeilen wie bei GET, nur der Rumpf
+                # entfaellt - Content-Length meldet weiter die echte Laenge.
+                if mit_koerper:
+                    self.wfile.write(response.data)
 
             def _kanonisch(self, parsed):
                 """www und Großschreibung auf eine Variante ziehen – sonst
@@ -362,11 +365,11 @@ class WebSecureAuditApp:
                     return Response("", 301, {"Location": ziel})
                 return None
 
-            def do_GET(self):
+            def _beantworte_get(self, mit_koerper):
                 parsed = urlparse(self.path)
                 umleitung = self._kanonisch(parsed)
                 if umleitung is not None:
-                    return self._antwort(umleitung)
+                    return self._antwort(umleitung, mit_koerper)
                 # Die Query stand bisher keiner GET-Route zur Verfuegung –
                 # keine brauchte sie. Der Messpunkt schon: Der Zaehler
                 # schickt seine Werte genau so.
@@ -381,7 +384,16 @@ class WebSecureAuditApp:
                                           or self.client_address[0])
                 daten["_ua"] = self.headers.get("User-Agent", "")
                 response = self.server.app.dispatch("GET", parsed.path, daten)
-                self._antwort(response)
+                self._antwort(response, mit_koerper)
+
+            def do_GET(self):
+                self._beantworte_get(mit_koerper=True)
+
+            # Ohne das hier antwortete der Server auf HEAD mit 501. Fuer
+            # Besucher belanglos, aber Uptime-Pruefer und manche Crawler
+            # fragen zuerst so an - und lasen dann einen Fehler.
+            def do_HEAD(self):
+                self._beantworte_get(mit_koerper=False)
 
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", "0") or 0)
