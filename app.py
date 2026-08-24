@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 import bezahlung
+import landingtexte
 import matomo
 import speicher
 import sprachen
@@ -212,6 +213,37 @@ CSRF_FIELD = "_token"
 CSRF_FENSTER_S = 7200
 
 
+class EingabeFehler(ValueError):
+    """Ein Fehler, den der Absender beheben kann – mit Schlüssel.
+
+    Der Text bleibt deutsch und bleibt der `str` der Ausnahme, damit
+    bestehende Aufrufer und Protokolle unveraendert weiterlaufen. Der
+    Schluessel kommt dazu, damit die Seite die Meldung in ihrer eigenen
+    Sprache zeigen kann: Uebersetzt wird dort, wo die Sprache bekannt ist,
+    nicht in der Pruefung, die von Sprachen nichts weiss.
+    """
+
+    def __init__(self, text: str, schluessel: str = "", **werte):
+        super().__init__(text)
+        self.schluessel = schluessel
+        self.werte = werte
+
+
+def _fehlertext(exc: Exception, sprache: str) -> str:
+    """Die Meldung in der Sprache der Seite, sonst wie gehabt.
+
+    Ohne Schluessel - etwa bei einem Fehler aus dem Pruefwerkzeug - bleibt
+    es beim deutschen Text. Lieber eine deutsche Zeile als eine leere.
+    """
+    schluessel = getattr(exc, "schluessel", "")
+    if not schluessel or sprachen.normalisieren(sprache) == sprachen.STANDARD:
+        return str(exc)
+    try:
+        return sprachen.t(schluessel, sprache, **getattr(exc, "werte", {}))
+    except KeyError:
+        return str(exc)
+
+
 def _sprache(form: dict[str, str] | None) -> str:
     """Die Sprache der Seite, wie `dispatch` sie aus dem Pfad gelesen hat.
 
@@ -236,8 +268,9 @@ def _csrf_pruefen(form: dict[str, str]) -> None:
     # Das vorige Fenster bleibt gültig, sonst schlägt ein Formular fehl, das
     # beim Ausfüllen die Stunde überschreitet.
     if not any(hmac.compare_digest(gesendet, _csrf_token(v)) for v in (0, 1)):
-        raise ValueError("Das Formular ist abgelaufen. Bitte lade die Seite "
-                         "neu und sende es noch einmal ab.")
+        raise EingabeFehler("Das Formular ist abgelaufen. Bitte lade die Seite "
+                            "neu und sende es noch einmal ab.",
+                            "fehler.abgelaufen")
 
 
 
@@ -483,9 +516,11 @@ def _normalize_domain(value: str) -> str:
 def _validate_domain(value: str) -> str:
     domain = _normalize_domain(value)
     if not domain:
-        raise ValueError("Bitte gib eine Domain ein.")
+        raise EingabeFehler("Bitte gib eine Domain ein.",
+                            "fehler.domain_fehlt")
     if re.fullmatch(r"[a-z0-9.-]+", domain) is None:
-        raise ValueError("Bitte gib eine gültige Domain ein.")
+        raise EingabeFehler("Bitte gib eine gültige Domain ein.",
+                            "fehler.domain_ungueltig")
     return domain
 
 
@@ -499,7 +534,8 @@ def _validate_email_for_domain(email: str, domain: str) -> str:
     """
     email = (email or "").strip()
     if email.count("@") != 1 or "." not in email.split("@")[1]:
-        raise ValueError("Bitte gib eine gültige E-Mail-Adresse ein.")
+        raise EingabeFehler("Bitte gib eine gültige E-Mail-Adresse ein.",
+                            "fehler.email_ungueltig")
     mail_domain = email.split("@")[1].lower().strip(".")
     domain = domain.lower()
     # Zulässig: exakt die Domain oder eine Subdomain davon (mail.example.de
@@ -507,10 +543,11 @@ def _validate_email_for_domain(email: str, domain: str) -> str:
     naked = domain[4:] if domain.startswith("www.") else domain
     if mail_domain == naked or mail_domain.endswith("." + naked):
         return email
-    raise ValueError(
+    raise EingabeFehler(
         f"Die E-Mail-Adresse muss zur geprüften Domain gehören – also auf "
         f"@{naked} enden. So geht der Bericht nur an jemanden, der die "
-        f"Domain betreut.")
+        f"Domain betreut.",
+        "fehler.email_fremd", domain=naked)
 
 
 def _assert_scannable(domain: str) -> None:
@@ -522,11 +559,13 @@ def _assert_scannable(domain: str) -> None:
     try:
         infos = socket.getaddrinfo(domain, None)
     except socket.gaierror:
-        raise ValueError("Diese Domain ist im DNS nicht auflösbar.")
+        raise EingabeFehler("Diese Domain ist im DNS nicht auflösbar.",
+                            "fehler.dns")
     for info in infos:
         address = ipaddress.ip_address(info[4][0])
         if not address.is_global or address.is_multicast:
-            raise ValueError("Diese Adresse wird nicht geprüft.")
+            raise EingabeFehler("Diese Adresse wird nicht geprüft.",
+                                "fehler.nicht_oeffentlich")
 
 
 def _rate_limited(key: str) -> bool:
@@ -699,16 +738,20 @@ def _ensure_worker() -> None:
             _worker.start()
 
 
-def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
+def _queue_audit(domain: str, recipient: str, client_ip: str = "",
+                 sprache: str = sprachen.STANDARD) -> str:
     """Nimmt einen Prüfauftrag an; gibt die Bestätigung für die Seite zurück."""
     if not _smtp_configured():
-        raise ValueError("Der Versand ist derzeit nicht konfiguriert. "
-                         "Bitte versuch es später erneut.")
+        raise EingabeFehler("Der Versand ist derzeit nicht konfiguriert. "
+                            "Bitte versuch es später erneut.",
+                            "fehler.kein_versand")
     _assert_scannable(domain)
     for key in (f"ip:{client_ip}" if client_ip else "", f"mail:{recipient.lower()}"):
         if key and _rate_limited(key):
-            raise ValueError(f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Prüfungen "
-                             f"pro Stunde möglich. Bitte später erneut versuchen.")
+            raise EingabeFehler(
+                f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Prüfungen "
+                f"pro Stunde möglich. Bitte später erneut versuchen.",
+                "fehler.zu_viele", anzahl=AUDIT_MAX_PER_WINDOW)
 
     import auftraege
     import datenbank
@@ -718,8 +761,8 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
         # Abgearbeitet wird er vom Cronjob, der jede Minute nachsieht.
         try:
             auftraege.einreihen(domain, recipient, art="formular")
-            return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
-                    f"Minuten an {recipient} gesendet.")
+            return sprachen.t("erfolg.eingereicht", sprache,
+                              domain=domain, empfaenger=recipient)
         except auftraege.KontingentErschoepft as exc:
             # Eigener Fehlertyp: Die Seite soll darunter das Angebot zeigen
             # koennen, und dafuer muss sie die Domain kennen.
@@ -731,10 +774,11 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "") -> str:
     try:
         _audit_queue.put_nowait((domain, recipient))
     except queue.Full:
-        raise ValueError("Es warten derzeit zu viele Prüfungen. "
-                         "Bitte versuch es in einigen Minuten erneut.")
-    return (f"Der Bericht für {domain} wird jetzt erstellt und in wenigen "
-            f"Minuten an {recipient} gesendet.")
+        raise EingabeFehler("Es warten derzeit zu viele Prüfungen. "
+                            "Bitte versuch es in einigen Minuten erneut.",
+                            "fehler.warteschlange")
+    return sprachen.t("erfolg.eingereicht", sprache,
+                      domain=domain, empfaenger=recipient)
 
 
 class KontingentAus(ValueError):
@@ -853,7 +897,7 @@ def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:
     _send_mail(recipient, subject, text, _mail_frame(inner))
 
 
-def _phase_cards_html() -> str:
+def _phase_cards_html(sprache: str = sprachen.STANDARD) -> str:
     """Baut die fünf Phasenkarten aus LANDING_PHASES.
 
     Die Beispielbefunde stecken in einem <details>: Fünf Karten mit je vier
@@ -862,7 +906,9 @@ def _phase_cards_html() -> str:
     Ziel und Anzahl.
     """
     cards = []
-    for phase in LANDING_PHASES:
+    im_beispiel = landingtexte.beschriftung("phase.im_beispiel", sprache)
+    befunde = landingtexte.beschriftung("phase.befunde", sprache)
+    for phase in landingtexte.phasen(sprache, LANDING_PHASES):
         items = "".join(f"<li>{html.escape(i)}</li>" for i in phase["items"])
         cards.append(f"""
           <article class="phase">
@@ -871,9 +917,9 @@ def _phase_cards_html() -> str:
               <p class="window">{html.escape(phase["window"])}</p>
             </header>
             <p class="goal">{html.escape(phase["goal"])}</p>
-            <p class="hint">{html.escape(phase["count"])} im Beispiel-Report</p>
+            <p class="hint">{html.escape(phase["count"])} {im_beispiel}</p>
             <details class="mehr">
-              <summary>Beispielbefunde</summary>
+              <summary>{befunde}</summary>
               <ul class="items">{items}</ul>
             </details>
           </article>""")
@@ -887,32 +933,70 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
     der Fehlermeldung das Angebot, weitere Prüfungen zu kaufen. Als eigener
     Parameter und nicht als HTML in der Fehlermeldung: `form_error` wird
     escapt, und das soll so bleiben."""
+    sprache = sprachen.normalisieren(sprache)
     error_box = "" if not form_error else f'<div class="error" role="alert">{html.escape(form_error)}</div>'
     if kauf_domain and bezahlung.aktiv():
+        angebot = sprachen.t(
+            "kauf.angebot", sprache, anzahl=bezahlung.PRUEFUNGEN_JE_KAUF,
+            preis=html.escape(bezahlung.preis_text()),
+            domain=html.escape(kauf_domain))
+        sofort = sprachen.t("kauf.sofort", sprache,
+                            widerruf=sprachen.mit_praefix("/widerruf", sprache))
         error_box += (
             '<div class="kaufbox">'
-            f'<p><b>{bezahlung.PRUEFUNGEN_JE_KAUF} weitere Prüfungen für '
-            f'{html.escape(bezahlung.preis_text())}.</b> Einmalig, kein Abo, '
-            f'keine Anmeldung. Sie gelten für '
-            f'<code>{html.escape(kauf_domain)}</code> und verfallen nicht.</p>'
-            f'<form method="post" action="/kaufen">'
+            f'<p>{angebot}</p>'
+            f'<form method="post" action="{sprachen.mit_praefix("/kaufen", sprache)}">'
             f'{_csrf_feld()}'
             f'<input type="hidden" name="domain" value="{html.escape(kauf_domain)}">'
             f'<label class="zustimmung"><input type="checkbox" name="sofort" '
-            f'value="ja" required> Ich verlange ausdrücklich, dass mit der '
-            f'Leistung sofort begonnen wird. Mir ist bekannt, dass ich mein '
-            f'Widerrufsrecht mit der vollständigen Erbringung verliere '
-            f'(<a href="/widerruf">Widerrufsbelehrung</a>).</label>'
-            f'<button type="submit" class="btn primary">Mit PayPal bezahlen</button>'
+            f'value="ja" required> {sofort}</label>'
+            f'<button type="submit" class="btn primary">'
+            f'{html.escape(sprachen.t("kauf.knopf", sprache))}</button>'
             f'</form></div>')
     elif kauf_domain:
-        error_box += ('<div class="kaufbox"><p>Weitere Prüfungen sind derzeit '
-                      'nicht buchbar. Bitte versuch es morgen erneut.</p></div>')
+        error_box += ('<div class="kaufbox"><p>'
+                      f'{html.escape(sprachen.t("kauf.nicht_buchbar", sprache))}'
+                      '</p></div>')
     success_box = "" if not success_msg else f'<div class="status" role="status">{html.escape(success_msg)}</div>'
-    sprache = sprachen.normalisieren(sprache)
-    phase_cards = _phase_cards_html()
+    phase_cards = _phase_cards_html(sprache)
     topbar = _topbar("/", sprache)
     theme_script = THEME_SCRIPT
+    p_start = sprachen.mit_praefix("/", sprache)
+    p_hilfe = sprachen.mit_praefix("/hilfe", sprache)
+    p_kontakt = sprachen.mit_praefix("/kontakt", sprache)
+    p_datenschutz = sprachen.mit_praefix("/datenschutz", sprache)
+    p_nutzung = sprachen.mit_praefix("/nutzungsbedingungen", sprache)
+    p_widerruf = sprachen.mit_praefix("/widerruf", sprache)
+    p_impressum = sprachen.mit_praefix("/impressum", sprache)
+    p_systemaudit = sprachen.mit_praefix("/system-audit", sprache)
+    T = landingtexte.texte(
+        sprache,
+        seiten=AUDIT_MAX_PAGES,
+        datenschutz=p_datenschutz,
+        systemaudit=p_systemaudit,
+        portal=PORTAL_URL,
+        beispiel=BEISPIEL_REPORT,
+        mail=ANBIETER["mail"],
+        stand=RECHTSSTAND,
+        anzahl=bezahlung.PRUEFUNGEN_JE_KAUF,
+        preis=html.escape(bezahlung.preis_text()),
+    )
+    # Die Sprache des Reports, vorbelegt mit der Sprache der Seite. Solange
+    # der Report nur eine Sprache kann, entfaellt die Auswahl ganz.
+    if len(REPORTSPRACHEN) > 1:
+        optionen = "".join(
+            '<option value="{0}"{1}>{2}</option>'.format(
+                kuerzel, " selected" if kuerzel == sprache else "",
+                html.escape(T[f"sprache.{kuerzel}"]))
+            for kuerzel in REPORTSPRACHEN)
+        sprachwahl = f"""<div class="reportsprache">
+                  <label for="sprache">{T['scan.reportsprache']}</label>
+                  <select id="sprache" name="sprache"
+                          aria-describedby="sprache-hint">{optionen}</select>
+                  <p class="field-hint" id="sprache-hint">{T['scan.reportsprache_hinweis']}</p>
+                </div>"""
+    else:
+        sprachwahl = ""
     return f"""
     <!doctype html>
     <html lang="{sprachen.HTML_LANG[sprache]}">
@@ -1161,447 +1245,295 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
       </style>
     </head>
     <body>
-      <a class="skip" href="#inhalt">Direkt zum Inhalt</a>
+      <a class="skip" href="#inhalt">{T['skip']}</a>
       {topbar}
       <main class="container" id="inhalt">
         <div class="hero">
           <div>
-            <p class="eyebrow">Kostenloser Website-Scan</p>
-            <h1>Wie sicher und zukunftsfähig ist deine Website?</h1>
-            <p class="lead">Ein passiver Scan prüft Security-Header, TLS,
-              Consent, technisches SEO, Core Web Vitals und deine Sichtbarkeit in
-              KI-Systemen. Du bekommst einen Report mit Bewertung, technischen
-              Belegen, Prioritäten und konkreten nächsten Schritten.</p>
+            <p class="eyebrow">{T['eyebrow']}</p>
+            <h1>{T['h1']}</h1>
+            <p class="lead">{T['lead']}</p>
           </div>
           <div class="hero-scan">
           <div class="card scan" id="anfrage">
-            <h2 class="ohne-abstand">Audit Start</h2>
-            <p class="field-hint oben">Ein kostenloser Scan je Domain innerhalb
-              von 24 Stunden.</p>
-            <form method="post" action="/">
+            <h2 class="ohne-abstand">{T['scan.titel']}</h2>
+            <p class="field-hint oben">{T['scan.ein_scan']}</p>
+            <form method="post" action="{p_start}">
               {_csrf_feld()}
               <div class="form-grid">
                 <div>
-                  <label for="domain">Deine Domain</label>
+                  <label for="domain">{T['scan.domain']}</label>
                   <input id="domain" name="domain" type="text" placeholder="beispiel.de" required>
                 </div>
                 <div>
-                  <label for="email">Deine E-Mail-Adresse</label>
+                  <label for="email">{T['scan.email']}</label>
                   <input id="email" name="email" type="email" placeholder="du@beispiel.de"
                          aria-describedby="email-hint" required>
-                  <p class="field-hint" id="email-hint">Den Report senden wir nur an eine
-                    E-Mail-Adresse, die zu deiner Domain gehört.</p>
+                  <p class="field-hint" id="email-hint">{T['scan.email_hinweis']}</p>
                 </div>
                 <div class="consent">
                   <input id="consent" name="consent" type="checkbox" value="ja" required>
-                  <label for="consent">Ich habe die
-                    <a href="/datenschutz">Datenschutzbestimmungen</a> gelesen und bin
-                    damit einverstanden, dass meine Domain geprüft und der Bericht an
-                    meine E-Mail-Adresse geschickt wird.</label>
+                  <label for="consent">{T['scan.consent']}</label>
                 </div>
-                <button type="submit">Audit Start</button>
+                {sprachwahl}
+                <button type="submit">{T['scan.absenden']}</button>
               </div>
             </form>
             {error_box}
             {success_box}
           </div>
-          <p class="reassure"><b>Kein Konto nötig</b> · Passiver Scan ·
-            Kein Eingriff in deine Website</p>
+          <p class="reassure">{T['scan.reassure']}</p>
           <div class="cta-row">
-            <a class="btn secondary" href="{BEISPIEL_REPORT}">Beispiel ansehen</a>
+            <a class="btn secondary" href="{BEISPIEL_REPORT}">{T['scan.beispiel']}</a>
           </div>
           <!-- Auf schmalen Schirmen stehen Anmelden und Konto anlegen hier
              statt in der Kopfleiste - nach dem Formular, nicht davor. -->
           <div class="mobil-konto">
-            <a class="btn primary" href="{PORTAL_URL}/anmelden">Anmelden</a>
-            <a class="btn primary" href="{PORTAL_URL}/registrieren">Konto anlegen</a>
+            <a class="btn primary" href="{PORTAL_URL}/anmelden">{T['scan.anmelden']}</a>
+            <a class="btn primary" href="{PORTAL_URL}/registrieren">{T['scan.registrieren']}</a>
           </div>
           </div>
         </div>
 
-        <p class="honest">Kein Plugin, kein Agent, keine Installation. Der Scan
-          verhält sich wie ein Crawler: lesende Aufrufe auf bis zu
-          {AUDIT_MAX_PAGES} Seiten, dazu DNS-Einträge und das TLS-Zertifikat. Er
-          weist sich im User-Agent als <code>WebSecureAudit</code> aus, führt
-          keine Angriffe aus und rät keine Zugangsdaten. 17 Prüfbereiche,
-          Ergebnis in wenigen Minuten als PDF per E-Mail.</p>
+        <p class="honest">{T['honest.oben']}</p>
 
         <section class="section" id="report">
-          <h2>Du bekommst nicht nur eine Fehlerliste.</h2>
-          <p class="intro">Der Report zeigt nicht nur, was auffällig ist, sondern auch,
-            wie relevant ein Befund ist, warum er wichtig ist, wie er sich beheben lässt,
-            was zuerst dran ist und welchen Aufwand die Behebung ungefähr verursacht.</p>
+          <h2>{T['report.h2']}</h2>
+          <p class="intro">{T['report.intro']}</p>
           <div class="grid-3">
             <div class="mini">
-              <h3>Klarer Status</h3>
-              <p>Eine Gesamtnote von 0 bis 100 mit Freigabeurteil: freigegeben,
-                Prüfung nötig oder blockiert. Jeder Befund trägt eine Schwere von
-                Blocker bis Info und einen Nachweisgrad – technisch beobachtet,
-                Selbstauskunft oder Dokument hinterlegt.</p>
+              <h3>{T['report.status.h3']}</h3>
+              <p>{T['report.status.p']}</p>
             </div>
             <div class="mini">
-              <h3>Klare Prioritäten</h3>
-              <p>Jeder Befund landet in genau einer Umsetzungsphase, von
-                Sofortmaßnahme bis Ausbau. Du arbeitest die Liste von oben nach
-                unten ab, statt zu raten, was zuerst dran ist.</p>
+              <h3>{T['report.prio.h3']}</h3>
+              <p>{T['report.prio.p']}</p>
             </div>
             <div class="mini">
-              <h3>Konkrete Maßnahmen</h3>
-              <p>Zu jedem Befund ein technischer Beleg – die Header-Zeile, der
-                HTTP-Status, die URL – dazu Empfehlung, Aufwandsspanne und die
-                Norm, auf die er sich bezieht: DSGVO Art. 32, OWASP Top 10,
-                § 25 TDDDG, BFSG, AI Act.</p>
+              <h3>{T['report.massnahmen.h3']}</h3>
+              <p>{T['report.massnahmen.p']}</p>
             </div>
           </div>
           <details class="mehr">
-            <summary>Was im Report im Einzelnen steht</summary>
+            <summary>{T['report.mehr']}</summary>
             <ul>
-              <li>Gesamtnote 0–100 und Freigabeurteil: freigegeben, Prüfung nötig
-                oder blockiert</li>
-              <li>Einzelbefunde mit Schwere, Nachweisgrad und technischem Beleg</li>
-              <li>Empfehlung, Aufwandsspanne und Normbezug je Befund</li>
-              <li>Maßnahmen, sortiert nach Umsetzungsphasen mit Zeitfenster und
-                Kostenindikation</li>
-              <li>Punkte, die ein Scan von außen nicht beurteilen kann, und die
-                organisatorischen Nachweise, die dafür fehlen</li>
-              <li>Core Web Vitals aus dem Chrome UX Report neben dem
-                Lighthouse-Laborwert, je Metrik als Verteilung</li>
-              <li>Security-Header, TLS, Cookies und offene Pfade</li>
-              <li>Consent-Mechanik und Pflichtangaben als technische Indikatoren</li>
-              <li>Technisches SEO, GEO und die Sichtbarkeit in KI-Systemen</li>
+              <li>{T['report.li1']}</li>
+              <li>{T['report.li2']}</li>
+              <li>{T['report.li3']}</li>
+              <li>{T['report.li4']}</li>
+              <li>{T['report.li5']}</li>
+              <li>{T['report.li6']}</li>
+              <li>{T['report.li7']}</li>
+              <li>{T['report.li8']}</li>
+              <li>{T['report.li9']}</li>
             </ul>
           </details>
         </section>
 
         <section class="section" id="beispiel">
-          <h2>Sieh dir an, was du bekommst</h2>
-          <p class="intro">Der Beispiel-Report zeigt dir den vollständigen Aufbau
-            einer Prüfung – Bewertung, Befunde, Belege, Prioritäten und
-            Maßnahmen. Geprüft wurde ein absichtlich schlecht konfigurierter
-            Beispielshop, damit alle Befundarten vorkommen.</p>
+          <h2>{T['beispiel.h2']}</h2>
+          <p class="intro">{T['beispiel.intro']}</p>
           <div class="excerpt">
-            <p class="excerpt-head"><b>16 von 100 · Note E</b> Freigabe blockiert ·
-              15 Blocker · 34 hohe Befunde · Auszug aus dem Beispiel-Report</p>
+            <p class="excerpt-head">{T['beispiel.kopf']}</p>
             <div class="excerpt-body">
-              <p class="badge">Blocker</p>
-              <h3>.env-Datei öffentlich erreichbar</h3>
-              <p>Produktive Geheimnisse bzw. Quellcode sind öffentlich abrufbar;
-                Zugangsdaten müssen rotiert werden.</p>
+              <p class="badge">{T['beispiel.badge']}</p>
+              <h3>{T['beispiel.befund']}</h3>
+              <p>{T['beispiel.befund_p']}</p>
               <dl>
-                <dt>Beleg</dt>
-                <dd><code>/.env</code> → HTTP 200 (49 Bytes)</dd>
-                <dt>Empfehlung</dt>
-                <dd>.env aus dem Webroot nehmen, Zugriff sperren und alle darin
-                  enthaltenen Zugangsdaten sofort rotieren.</dd>
+                <dt>{T['beispiel.dt_beleg']}</dt>
+                <dd>{T['beispiel.dd_beleg']}</dd>
+                <dt>{T['beispiel.dt_empfehlung']}</dt>
+                <dd>{T['beispiel.dd_empfehlung']}</dd>
               </dl>
-              <p class="excerpt-meta">Aufwand 0,3–2,0 h · OBSERVED · technisch
-                beobachtet · Beobachtungssicherheit 90 % · DSGVO Art. 32 ·
-                OWASP Top 10 A02 · Behebung automatisierbar</p>
+              <p class="excerpt-meta">{T['beispiel.meta']}</p>
             </div>
           </div>
           <div class="cta-row">
-            <a class="btn secondary" href="{BEISPIEL_REPORT}">Beispiel-Report ansehen</a>
+            <a class="btn secondary" href="{BEISPIEL_REPORT}">{T['beispiel.knopf']}</a>
           </div>
         </section>
 
         <section class="section" id="pruefung">
-          <h2>Was der Scan prüft</h2>
-          <p class="intro">17 Prüfbereiche, gruppiert nach dem, was sie dir sagen.
-            Jeder Befund kommt mit dem Beleg, an dem er hängt.</p>
+          <h2>{T['pruefung.h2']}</h2>
+          <p class="intro">{T['pruefung.intro']}</p>
           <div class="grid-3">
             <div class="mini">
-              <h3>Sicherheit &amp; Transport</h3>
-              <p>HSTS, Content-Security-Policy, X-Frame-Options,
-                X-Content-Type-Options, Referrer- und Permissions-Policy.
-                Cookie-Flags <code>Secure</code>, <code>HttpOnly</code> und
-                <code>SameSite</code>, CORS-Wildcards, Mixed Content, Formulare
-                ohne CSRF-Token oder über HTTP. Dazu TLS-Protokolle,
-                Zertifikatskette und Restlaufzeit.</p>
+              <h3>{T['pruefung.sicherheit.h3']}</h3>
+              <p>{T['pruefung.sicherheit.p']}</p>
             </div>
             <div class="mini">
-              <h3>Offene Pfade</h3>
-              <p>Was auf dem Server liegt, aber niemanden etwas angeht:
-                <code>.env</code>, <code>.git</code>, <code>phpinfo.php</code>,
-                Debug-Logs, Backup-Archive, vergessene
-                <code>wp-config</code>-Sicherungen, offene Verzeichnislisten.
-                Der häufigste Blocker im Report.</p>
+              <h3>{T['pruefung.pfade.h3']}</h3>
+              <p>{T['pruefung.pfade.p']}</p>
             </div>
             <div class="mini">
-              <h3>Datenschutz &amp; Consent</h3>
-              <p>Erkennung der Consent-Lösung, Tracking vor der Einwilligung,
-                vorangekreuzte Kästchen, fehlender Ablehnen- oder Widerrufsweg,
-                nicht klassifizierte Cookies. Dazu Impressum,
-                Datenschutzerklärung, AGB und Widerruf auf Vollständigkeit –
-                als technische Indikatoren zu DSGVO und § 25 TDDDG.</p>
+              <h3>{T['pruefung.datenschutz.h3']}</h3>
+              <p>{T['pruefung.datenschutz.p']}</p>
             </div>
             <div class="mini">
-              <h3>Technisches SEO</h3>
-              <p>Title und Meta-Description nach Länge und Dubletten, H1,
-                Canonical, <code>robots.txt</code> und XML-Sitemap, ungewolltes
-                <code>noindex</code>, Redirect-Ketten, Soft-404, defekte interne
-                und externe Links, Bild-Alt-Texte, www-/non-www-Dubletten,
-                Open Graph, Twitter Card, <code>hreflang</code> und
-                <code>html lang</code>.</p>
+              <h3>{T['pruefung.seo.h3']}</h3>
+              <p>{T['pruefung.seo.p']}</p>
             </div>
             <div class="mini">
-              <h3>KI-Sichtbarkeit (GEO)</h3>
-              <p>Ob <code>llms.txt</code> existiert und ob GPTBot, ClaudeBot,
-                PerplexityBot, OAI-SearchBot, Google-Extended und
-                Applebot-Extended durchkommen oder in der <code>robots.txt</code>
-                blockiert sind. Dazu strukturierte Daten nach Schema.org als
-                JSON-LD, ob deine Inhalte ohne JavaScript lesbar sind, und wie
-                zitierfähig die Seite für generative Suche ist.</p>
+              <h3>{T['pruefung.geo.h3']}</h3>
+              <p>{T['pruefung.geo.p']}</p>
             </div>
             <div class="mini">
-              <h3>Performance &amp; Core Web Vitals</h3>
-              <p>LCP, INP und CLS aus dem Chrome UX Report – die Felddaten echter
-                Besucher, nach denen Google rankt – neben dem
-                Lighthouse-Laborwert. Dazu TTFB, render-blockierende Ressourcen,
-                fehlende Kompression, Cache-Header, Third-Party-Skripte,
-                Bildformate, Bildmaße und Lazy Loading.</p>
+              <h3>{T['pruefung.performance.h3']}</h3>
+              <p>{T['pruefung.performance.p']}</p>
             </div>
             <div class="mini">
-              <h3>E-Mail-Zustellbarkeit</h3>
-              <p>SPF, DKIM und DMARC im DNS, dazu die MX-Einträge. Fehlt oder
-                taugt einer davon nichts, landen Bestellbestätigungen und
-                Newsletter im Spam – oder jemand verschickt Mails in deinem
-                Namen.</p>
+              <h3>{T['pruefung.mail.h3']}</h3>
+              <p>{T['pruefung.mail.p']}</p>
             </div>
             <div class="mini">
-              <h3>Barrierefreiheit &amp; Mobil</h3>
-              <p>Überschriftenreihenfolge, Formularlabels, Landmarks, Skip-Link,
-                <code>tabindex</code> und die Erklärung zur Barrierefreiheit
-                (BFSG). Mobil: Viewport, gesperrter Zoom, zu kleine Schrift,
-                feste Breiten, falscher Tastaturtyp im Formular.</p>
+              <h3>{T['pruefung.a11y.h3']}</h3>
+              <p>{T['pruefung.a11y.p']}</p>
             </div>
             <div class="mini">
-              <h3>Aktualität &amp; Betrieb</h3>
-              <p>Erkanntes System und erkannte Bibliotheken samt Versionsstand,
-                Server-Kennungen, Authentifizierung und Sitzungsbehandlung.
-                Was hinter der Anmeldung liegt, sieht erst der
-                <a href="#backend">Backend-Audit</a>.</p>
+              <h3>{T['pruefung.betrieb.h3']}</h3>
+              <p>{T['pruefung.betrieb.p']}</p>
             </div>
           </div>
-          <p class="honest"><strong>Jeder Befund sagt dazu, worauf er beruht.</strong>
-            <em>Technisch beobachtet</em> heißt: Der Scan hat es selbst gemessen und
-            legt den Beleg bei. Andere Punkte lassen sich nur organisatorisch
-            belegen – ein Löschkonzept, ein Verzeichnis der
-            Verarbeitungstätigkeiten, ein Auftragsverarbeitungsvertrag; dort weist
-            der Report aus, welcher Nachweis fehlt, statt ihn zu bewerten.
-            Rechtliche Einordnungen sind technische Indikatoren und ersetzen keine
-            Rechtsberatung.</p>
+          <p class="honest">{T['pruefung.honest']}</p>
           <details class="mehr">
-            <summary>Wie die Ladezeit gemessen wird</summary>
-            <p class="intro">Die Ladezeit wird nicht geschätzt, sondern bei Google
-              gemessen – über dieselbe Schnittstelle, aus der PageSpeed Insights
-              seine Werte bezieht. Der Bericht zeigt beides getrennt: den
-              <b>Laborwert</b>, der unter genormten Bedingungen entsteht und
-              Vergleiche erlaubt, und die <b>Felddaten</b> echter Besucher der
-              letzten 28 Tage – den Wert, nach dem Google tatsächlich rankt.
-              Weichen beide auseinander, gilt das Feld.</p>
+            <summary>{T['pruefung.ladezeit.summary']}</summary>
+            <p class="intro">{T['pruefung.ladezeit.p']}</p>
           </details>
         </section>
 
         <section class="section" id="ablauf">
-          <h2>So funktioniert der Scan</h2>
+          <h2>{T['ablauf.h2']}</h2>
           <ol class="steps">
             <li>
               <span class="step" aria-hidden="true">1</span>
-              <h3>Domain eingeben</h3>
-              <p>Du gibst deine Website und deine E-Mail-Adresse ein.</p>
+              <h3>{T['ablauf.1.h3']}</h3>
+              <p>{T['ablauf.1.p']}</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">2</span>
-              <h3>Website wird geprüft</h3>
-              <p>Der Crawler liest bis zu {AUDIT_MAX_PAGES} Seiten, Header,
-                Zertifikat und DNS. Meist unter einer Minute.</p>
+              <h3>{T['ablauf.2.h3']}</h3>
+              <p>{T['ablauf.2.p']}</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">3</span>
-              <h3>Report erhalten</h3>
-              <p>Als PDF per E-Mail: Note, Freigabeurteil, Einzelbefunde mit
-                Beleg, Phasenplan und Kostenindikation.</p>
+              <h3>{T['ablauf.3.h3']}</h3>
+              <p>{T['ablauf.3.p']}</p>
             </li>
             <li>
               <span class="step" aria-hidden="true">4</span>
-              <h3>Verbesserungen prüfen</h3>
-              <p>Nach dem Deploy erneut scannen. Der Report zeigt, welcher Befund
-                weg ist – und welcher neu dazugekommen ist.</p>
+              <h3>{T['ablauf.4.h3']}</h3>
+              <p>{T['ablauf.4.p']}</p>
             </li>
           </ol>
         </section>
 
         <section class="section" id="wege">
-          <h2>Einmal prüfen oder dauerhaft im Blick behalten</h2>
+          <h2>{T['wege.h2']}</h2>
           <div class="grid-3 zwei">
             <div class="mini">
-              <h3>Einmal prüfen – ohne Konto</h3>
-              <p><b>Ein Scan reicht dir? Dann brauchst du kein Konto.</b> Domain
-                und E-Mail-Adresse eingeben, der Report kommt als PDF. Wir
-                speichern nichts von dir außer der Adresse, an die er geht.</p>
-              <p class="hint abstand-oben">Gut für die einmalige
-                Bestandsaufnahme – vor einem Relaunch, nach einer Übergabe oder
-                wenn du wissen willst, wo eine Website gerade steht.</p>
-              <a class="btn secondary" href="#anfrage">Audit Start</a>
+              <h3>{T['wege.einmal.h3']}</h3>
+              <p>{T['wege.einmal.p']}</p>
+              <p class="hint abstand-oben">{T['wege.einmal.hint']}</p>
+              <a class="btn secondary" href="#anfrage">{T['wege.einmal.knopf']}</a>
             </div>
             <div class="mini">
-              <h3>Dauerhaft im Blick behalten</h3>
-              <p><b>Ein einzelner Scan ist eine Momentaufnahme.</b> Deployments,
-                Plugin-Updates, ein neues Tracking-Skript, ein abgelaufenes
-                Zertifikat – jede Änderung kann einen Befund zurückbringen, den
-                du längst behoben hattest. Mit einem kostenlosen Konto siehst du
-                das, statt es beim nächsten Zufallsscan zu erfahren.</p>
+              <h3>{T['wege.konto.h3']}</h3>
+              <p>{T['wege.konto.p']}</p>
               <ul>
-                <li>Reports bleiben gespeichert und bleiben abrufbar</li>
-                <li>Verlauf der Gesamtnote über alle Läufe</li>
-                <li>Zwei Läufe direkt vergleichen: behoben, offen, neu</li>
-                <li>Geplante Prüfungen, wöchentlich oder monatlich – Mail nur,
-                  wenn sich etwas geändert hat</li>
-                <li>Mehrere Domains in einem Konto</li>
-                <li>Lesezugang für den <a href="#backend">Backend-Audit</a>
-                  hinterlegen – über das Frontend allein nicht messbar</li>
+                <li>{T['wege.konto.li1']}</li>
+                <li>{T['wege.konto.li2']}</li>
+                <li>{T['wege.konto.li3']}</li>
+                <li>{T['wege.konto.li4']}</li>
+                <li>{T['wege.konto.li5']}</li>
+                <li>{T['wege.konto.li6']}</li>
               </ul>
-              <a class="btn primary" href="{PORTAL_URL}/registrieren">Kostenloses Konto anlegen</a>
+              <a class="btn primary" href="{PORTAL_URL}/registrieren">{T['wege.konto.knopf']}</a>
             </div>
           </div>
         </section>
 
         <section class="section" id="umsetzung">
-          <h2>Vom Befund zur Umsetzung</h2>
-          <p class="intro">Viele technische Befunde lassen sich direkt in
-            strukturierte Aufgaben für Claude überführen. Neben dem Report steht
-            ein Ordner <code>claude-fixes/</code> mit Projektinformationen,
-            fertigen Prompts, Dateihinweisen und einer <code>run.sh</code> – die
-            Grundlage für die Umsetzung, nicht die Umsetzung selbst. Ein
-            fehlender Security-Header oder eine offene <code>.env</code> ist
-            damit eine Aufgabe von Minuten statt eine Recherche.</p>
-          <p class="honest"><strong>Claude erstellt die technische Grundlage.
-            Prüfung, Freigabe und rechtliche Bewertung bleiben beim Menschen.</strong>
-            Die 94 % im Beispiel sind der Anteil der Befunde, für die ein
-            Aufgabenpaket erzeugt wird – nicht der Anteil, der sich von selbst
-            erledigt.</p>
-          <p class="nachtrag">Ob es gewirkt hat, sagt dir ein erneuter Scan: Er
-            prüft gezielt nach, ob der Befund verschwunden ist.</p>
+          <h2>{T['umsetzung.h2']}</h2>
+          <p class="intro">{T['umsetzung.intro']}</p>
+          <p class="honest">{T['umsetzung.honest']}</p>
+          <p class="nachtrag">{T['umsetzung.nachtrag']}</p>
         </section>
 
         <section class="section" id="backend">
-          <h2>Frontend-Audit und Backend-Audit</h2>
-          <p class="intro"><b>Der Standardscan ist ein Frontend-Audit.</b> Er
-            sieht, was ausgeliefert wird: gerendertes Markup, Response-Header,
-            TLS-Zertifikat, eingebundene Skripte und Third-Party-Requests – also
-            genau das, was auch ein Crawler oder ein Besucher sieht.
-            Serverseitiger Code, Benutzerkonten und Plugin-Stände bleiben zu.
-            Für diese Bereiche gibt es den <b>Backend-Audit</b>. Dafür hinterlegst
-            du im <a href="{PORTAL_URL}">Portal</a> einen Lesezugang – ein
-            WordPress-Anwendungspasswort, ein Shopify-Admin-API-Token,
-            Basic-Auth oder ein Session-Cookie, je nach System. Erst nach einem
-            Domain-Nachweis per TXT-Eintrag oder Datei, damit niemand fremde
-            Systeme prüfen lässt. Du brauchst dafür ein Konto; die Prüfung
-            startest du dann selbst.</p>
+          <h2>{T['backend.h2']}</h2>
+          <p class="intro">{T['backend.intro']}</p>
           <div class="grid-3">
             <div class="mini">
-              <h3>Was dabei zusätzlich geprüft wird</h3>
+              <h3>{T['backend.zusatz.h3']}</h3>
               <ul>
-                <li>Benutzerkonten, Rollen und verwaiste Zugänge</li>
-                <li>Plugin- und Theme-Stände samt bekannter Schwachstellen</li>
-                <li>Ausstehende Updates und ihre Dringlichkeit</li>
-                <li>Systemdiagnose und Konfigurationsfehler</li>
-                <li>Datenverarbeitung, die von außen nicht sichtbar ist</li>
+                <li>{T['backend.zusatz.li1']}</li>
+                <li>{T['backend.zusatz.li2']}</li>
+                <li>{T['backend.zusatz.li3']}</li>
+                <li>{T['backend.zusatz.li4']}</li>
+                <li>{T['backend.zusatz.li5']}</li>
               </ul>
             </div>
             <div class="mini">
-              <h3>Für welche Systeme</h3>
+              <h3>{T['backend.systeme.h3']}</h3>
               <ul>
-                <li>Shopsysteme – WooCommerce, Shopware, Shopify, Magento, PrestaShop
-                  und andere</li>
-                <li>Content-Management – WordPress, TYPO3, Drupal, Joomla, Contao
-                  und andere</li>
-                <li>CRM- und Portalsysteme mit Weboberfläche</li>
-                <li>Eigene Webanwendungen, unabhängig von der Technik</li>
+                <li>{T['backend.systeme.li1']}</li>
+                <li>{T['backend.systeme.li2']}</li>
+                <li>{T['backend.systeme.li3']}</li>
+                <li>{T['backend.systeme.li4']}</li>
               </ul>
-              <p class="hint abstand-oben">Der Zugang passt sich dem System an:
-                Konto mit Leserechten, API-Token, Basic-Auth oder Session-Cookie. Leserechte
-                genügen – es wird nichts geändert, nichts installiert, nichts gelöscht.</p>
+              <p class="hint abstand-oben">{T['backend.systeme.hint']}</p>
             </div>
             <div class="mini">
-              <h3>Wie wir damit umgehen</h3>
+              <h3>{T['backend.umgang.h3']}</h3>
               <ul>
-                <li>Zugang nur für den vereinbarten Zeitraum, danach entziehst du ihn wieder</li>
-                <li>Eigenes Konto mit Leserechten für die Prüfung, kein geteiltes
-                  Admin-Passwort</li>
-                <li>Keine unnötigen Rechte; es wird nichts installiert, nichts
-                  geändert, nichts gelöscht</li>
-                <li>Zugangsdaten kommen nie über das öffentliche Formular</li>
-                <li>Umfang, Aufwand und Preis werden vorher schriftlich vereinbart</li>
+                <li>{T['backend.umgang.li1']}</li>
+                <li>{T['backend.umgang.li2']}</li>
+                <li>{T['backend.umgang.li3']}</li>
+                <li>{T['backend.umgang.li4']}</li>
+                <li>{T['backend.umgang.li5']}</li>
               </ul>
             </div>
           </div>
           <div class="calc">
-            <p><strong>Noch weiter: das System-Audit auf Anfrage.</strong> Für alles,
-            was über den Backend-Audit hinausgeht – manuelle Prüfung, Code-Analyse,
-            eigene Webanwendungen – schreib an
-            <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a> mit der Domain
-            und dem eingesetzten System. Du bekommst einen Vorschlag über Umfang und
-            Preis; der Zugang wird erst danach eingerichtet. Das ist eine gesonderte,
-            <strong>kostenpflichtige</strong> Vereinbarung, kein Selbstbedienungsknopf.
-            <a href="/system-audit">System-Audit anfragen</a></p>
+            <p>{T['backend.calc']}</p>
           </div>
         </section>
 
         <section class="section" id="phasen">
-          <h2>Was solltest du zuerst beheben?</h2>
-          <p class="intro">Nicht jeder Befund ist gleich wichtig. Eine offene
-            <code>.env</code> ist ein anderes Problem als ein fehlender
-            Alt-Text – aber beide stehen in derselben Liste, wenn niemand sie
-            sortiert. Der Report ordnet Maßnahmen nach Dringlichkeit und
-            sinnvoller Reihenfolge; jeder Befund landet in genau einer Phase mit
-            Zeitfenster, Maßnahmenzahl und Kostenindikation. Die Fenster und
-            Ziele stammen aus dem Werkzeug selbst, die Zahlen aus dem
-            <a href="{BEISPIEL_REPORT}#plan">Beispiel-Report</a>.</p>
+          <h2>{T['phasen.h2']}</h2>
+          <p class="intro">{T['phasen.intro']}</p>
           <div class="phases">{phase_cards}</div>
         </section>
 
         <section class="section" id="preise">
-          <h2>Was kostet ein Scan?</h2>
-          <p class="intro">Ein Scan je Domain und 24 Stunden ist kostenlos – mit
-            vollem Funktionsumfang, ohne Konto, ohne Zahlungsdaten. Brauchst du im
-            selben Zeitraum mehr, etwa während eines Relaunches, gibt es
-            {bezahlung.PRUEFUNGEN_JE_KAUF} weitere Prüfungen für
-            {html.escape(bezahlung.preis_text())} – einmalig, kein Abo, keine
-            Anmeldung.</p>
+          <h2>{T['preise.h2']}</h2>
+          <p class="intro">{T['preise.intro']}</p>
           <div class="calc">
-            <p>Das Kontingent hängt an der Domain, nicht am Konto – eine bezahlte
-              Prüfung gilt also mit und ohne Konto.</p>
-            <p><strong>Warum überhaupt eine Grenze:</strong> Jede Prüfung erzeugt Last
-              auf einer fremden Seite und Rechenzeit bei uns, und dieselbe Domain
-              fünfmal am Tag zu prüfen liefert fünfmal fast dasselbe Ergebnis.</p>
+            <p>{T['preise.kontingent']}</p>
+            <p>{T['preise.grenze']}</p>
           </div>
           <div class="cta-row">
-            <a class="btn secondary" href="#anfrage">Audit Start</a>
+            <a class="btn secondary" href="#anfrage">{T['preise.knopf']}</a>
           </div>
         </section>
 
         <footer class="legal">
-          <p>Rechtsstand der geprüften Normen: <strong>{RECHTSSTAND}</strong>. Die
-            rechtlichen Einordnungen im Report sind technische Indikatoren und ersetzen
-            keine Rechtsberatung.</p>
-          <p>Alle Zahlen auf dieser Seite stammen aus dem
-            <a href="{BEISPIEL_REPORT}">Beispiel-Report</a>. Aufwände und Kosten sind
-            Spannen zur Budgetplanung, kein Angebot.</p>
-          <p><a href="{PORTAL_URL}">Portal</a> ·
-            <a href="/system-audit">System-Audit</a> · <a href="/hilfe">Hilfe</a> ·
-            <a href="/kontakt">Kontakt</a> ·
-            <a href="/datenschutz">Datenschutz</a> ·
-            <a href="/nutzungsbedingungen">Nutzungsbedingungen</a> ·
-            <a href="/widerruf">Widerruf</a> ·
-            <a href="/impressum">Impressum</a> ·
-            <a href="{BEISPIEL_REPORT}">Beispiel-Report</a></p>
+          <p>{T['fuss.rechtsstand']}</p>
+          <p>{T['fuss.zahlen']}</p>
+          <p><a href="{PORTAL_URL}">{T['fuss.portal']}</a> ·
+            <a href="{p_systemaudit}">{T['fuss.systemaudit']}</a> ·
+            <a href="{p_hilfe}">{T['fuss.hilfe']}</a> ·
+            <a href="{p_kontakt}">{T['fuss.kontakt']}</a> ·
+            <a href="{p_datenschutz}">{T['fuss.datenschutz']}</a> ·
+            <a href="{p_nutzung}">{T['fuss.nutzungsbedingungen']}</a> ·
+            <a href="{p_widerruf}">{T['fuss.widerruf']}</a> ·
+            <a href="{p_impressum}">{T['fuss.impressum']}</a> ·
+            <a href="{BEISPIEL_REPORT}">{T['fuss.beispiel']}</a></p>
           <p>{ANBIETER["name"]} · {ANBIETER["strasse"]} · {ANBIETER["ort"]} ·
             <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a></p>
-          <p class="spende">Der Scan ist kostenlos. Wenn du das Projekt
-            unterstützen möchtest:<br>
+          <p class="spende">{T['fuss.spende']}<br>
             <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank"
-               rel="noopener noreferrer">PayPal spenden</a></p>
+               rel="noopener noreferrer">{T['fuss.paypal']}</a></p>
         </footer>
       </main>
       {theme_script}
@@ -1745,7 +1677,20 @@ aria-label="websecureaudit">
 # haelt jeden Zwischenstand auslieferbar. Beim Uebersetzen einer Seite
 # kommt ihr Pfad hier dazu; das ist der Schalter, nicht das Vorhandensein
 # einer Funktion.
-ENGLISCH_FERTIG: set[str] = set()
+ENGLISCH_FERTIG: set[str] = {
+    # Die Startseite. Dazu die beiden POST-Ziele, auf die ihre Formulare
+    # zeigen: Ohne sie liefe ein Absenden auf der englischen Seite in ein
+    # 404, weil der Riegel jede englische Adresse abweist, die hier fehlt.
+    # Beide rendern die Startseite und sind mit ihr uebersetzt.
+    "/", "/kaufen", "/bezahlt",
+}
+
+# In welchen Sprachen der Report ausgeliefert werden kann. Noch nur Deutsch:
+# Die 175 Befundtexte im Werkzeug sind deutsch, und ein Auswahlfeld, das
+# Englisch anbietet und Deutsch schickt, waere schlimmer als keins. Die
+# Auswahl auf der Seite erscheint erst, wenn hier mehr als eine Sprache
+# steht - dieselbe Regel wie bei ENGLISCH_FERTIG.
+REPORTSPRACHEN: tuple[str, ...] = ("de",)
 
 # Seiten, die in den Index gehören. Der Beispiel-Report fehlt bewusst: Er
 # trägt noindex und ist ein Beleg, keine Landeseite.
@@ -3619,15 +3564,21 @@ def create_app() -> WebSecureAuditApp:
                 # gehoert zur eigenen Domain und braucht die Umgehung nicht.
                 checked_email = _validate_email_for_domain(email, checked_domain)
                 if form.get("consent") != "ja":
-                    raise ValueError("Bitte bestätige die "
-                                     "Datenschutzbestimmungen.")
-                message = _queue_audit(checked_domain, checked_email, client_ip)
+                    raise EingabeFehler("Bitte bestätige die "
+                                        "Datenschutzbestimmungen.",
+                                        "fehler.consent")
+                message = _queue_audit(checked_domain, checked_email, client_ip,
+                                       _sprache(form))
                 return Response(_landing_page_html(sprache=_sprache(form), success_msg=message), 200)
             except KontingentAus as exc:
-                return Response(_landing_page_html(sprache=_sprache(form), form_error=str(exc),
-                                                   kauf_domain=exc.domain), 200)
+                return Response(_landing_page_html(
+                    sprache=_sprache(form),
+                    form_error=_fehlertext(exc, _sprache(form)),
+                    kauf_domain=exc.domain), 200)
             except ValueError as exc:
-                return Response(_landing_page_html(sprache=_sprache(form), form_error=str(exc)), 200)
+                return Response(_landing_page_html(
+                    sprache=_sprache(form),
+                    form_error=_fehlertext(exc, _sprache(form))), 200)
         return Response(_landing_page_html(sprache=_sprache(form)), 200)
 
     @app.route("/kaufen", methods=("POST",))

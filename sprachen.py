@@ -169,6 +169,69 @@ TEXTE: dict[str, dict[str, str]] = {
     "fehler.email_ungueltig": {
         "de": "Bitte gib eine gültige E-Mail-Adresse ein.",
         "en": "Please enter a valid email address."},
+    "fehler.email_fremd": {
+        "de": "Die E-Mail-Adresse muss zur geprüften Domain gehören – also "
+              "auf @{domain} enden. So geht der Bericht nur an jemanden, der "
+              "die Domain betreut.",
+        "en": "The email address must belong to the domain being scanned – "
+              "so it has to end in @{domain}. That way the report only "
+              "reaches someone who looks after the domain."},
+    "fehler.consent": {
+        "de": "Bitte bestätige die Datenschutzbestimmungen.",
+        "en": "Please confirm the privacy policy."},
+    "fehler.dns": {
+        "de": "Diese Domain ist im DNS nicht auflösbar.",
+        "en": "This domain cannot be resolved in DNS."},
+    "fehler.nicht_oeffentlich": {
+        "de": "Diese Adresse wird nicht geprüft.",
+        "en": "This address will not be scanned."},
+    "fehler.kein_versand": {
+        "de": "Der Versand ist derzeit nicht konfiguriert. Bitte versuch es "
+              "später erneut.",
+        "en": "Sending is not configured at the moment. Please try again "
+              "later."},
+    "fehler.zu_viele": {
+        "de": "Es sind maximal {anzahl} Prüfungen pro Stunde möglich. Bitte "
+              "später erneut versuchen.",
+        "en": "At most {anzahl} scans per hour are possible. Please try "
+              "again later."},
+    "fehler.warteschlange": {
+        "de": "Es warten derzeit zu viele Prüfungen. Bitte versuch es in "
+              "einigen Minuten erneut.",
+        "en": "Too many scans are queued right now. Please try again in a "
+              "few minutes."},
+
+    # Bestaetigung nach dem Absenden
+    "erfolg.eingereicht": {
+        "de": "Der Bericht für {domain} wird jetzt erstellt und in wenigen "
+              "Minuten an {empfaenger} gesendet.",
+        "en": "The report for {domain} is being generated and will be sent "
+              "to {empfaenger} within a few minutes."},
+
+    # Das Angebot, wenn das Tageskontingent aufgebraucht ist
+    "kauf.angebot": {
+        "de": "<b>{anzahl} weitere Prüfungen für {preis}.</b> Einmalig, kein "
+              "Abo, keine Anmeldung. Sie gelten für <code>{domain}</code> "
+              "und verfallen nicht.",
+        "en": "<b>{anzahl} more scans for {preis}.</b> One-off, no "
+              "subscription, no sign-up. They apply to <code>{domain}</code> "
+              "and do not expire."},
+    "kauf.sofort": {
+        "de": "Ich verlange ausdrücklich, dass mit der Leistung sofort "
+              "begonnen wird. Mir ist bekannt, dass ich mein Widerrufsrecht "
+              "mit der vollständigen Erbringung verliere "
+              "(<a href=\"{widerruf}\">Widerrufsbelehrung</a>).",
+        "en": "I expressly request that performance begin immediately. I am "
+              "aware that I lose my right of withdrawal once the service has "
+              "been fully performed "
+              "(<a href=\"{widerruf}\">notice of withdrawal</a>)."},
+    "kauf.knopf": {
+        "de": "Mit PayPal bezahlen", "en": "Pay with PayPal"},
+    "kauf.nicht_buchbar": {
+        "de": "Weitere Prüfungen sind derzeit nicht buchbar. Bitte versuch "
+              "es morgen erneut.",
+        "en": "Additional scans cannot be booked right now. Please try again "
+              "tomorrow."},
 }
 
 
