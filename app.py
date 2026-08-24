@@ -24,6 +24,7 @@ from typing import Callable
 import bezahlung
 import matomo
 import speicher
+import sprachen
 from urllib.parse import parse_qs, urlparse
 
 PAYPAL_DONATE_URL = (
@@ -187,6 +188,19 @@ CLIENT_IP_FIELD = "_client_ip"
 # und damit eine ungueltige Signatur.
 ROHTEXT_FELD = "_rohtext"
 KOPFZEILEN_FELD = "_kopfzeilen"
+# Die Sprache der Oberflaeche, aus dem Pfad gelesen. Sie steht bewusst nicht
+# unter "sprache": Dieses Feld schickt das Formular selbst mit, fuer die
+# Sprache des Reports. Wuerden beide denselben Namen tragen, koennte eine
+# Eingabe die Sprache der Seite umschreiben - dieselbe Falle wie bei
+# _client_ip, nur leiser.
+SPRACHE_FELD = "_sprache"
+# Die Methode der Anfrage. Bis zum 2026-08-24 unterschieden die beiden
+# Routen, die GET und POST teilen, am gefuellten Formular - `if form:`.
+# Das trug nur, solange GET mit einem leeren Woerterbuch ankam. Seit der
+# Messpunkt Query, Client-IP und User-Agent auch fuer GET durchreicht, ist
+# es immer gefuellt, und jeder Besucher der Startseite bekam den Kasten
+# "Das Formular ist abgelaufen" zu sehen. Die Methode gehoert benannt.
+METHODE_FELD = "_methode"
 
 
 
@@ -196,6 +210,15 @@ KOPFZEILEN_FELD = "_kopfzeilen"
 _CSRF_SECRET = os.getenv("CSRF_SECRET", "").encode("utf-8") or os.urandom(32)
 CSRF_FIELD = "_token"
 CSRF_FENSTER_S = 7200
+
+
+def _sprache(form: dict[str, str] | None) -> str:
+    """Die Sprache der Seite, wie `dispatch` sie aus dem Pfad gelesen hat.
+
+    Bewusst nicht aus `form["sprache"]`: Das Feld gehoert dem Formular und
+    meint die Sprache des Reports, nicht die der Seite.
+    """
+    return sprachen.normalisieren((form or {}).get(SPRACHE_FELD))
 
 
 def _csrf_token(versatz: int = 0) -> str:
@@ -330,10 +353,26 @@ class WebSecureAuditApp:
         return decorator
 
     def dispatch(self, method: str, path: str, form: dict[str, str] | None = None) -> Response:
-        handler = self.routes.get((method, path))
+        """Sucht die Route und reicht die Sprache aus dem Pfad mit durch.
+
+        `/en/hilfe` und `/hilfe` fuehren auf denselben Handler; nur der Text
+        wechselt. Jede Route doppelt anzumelden waere die Alternative - und
+        haette bei der naechsten neuen Seite genau eine Sprache vergessen.
+        """
+        sprache, pfad = sprachen.aus_pfad(path)
+        handler = self.routes.get((method, pfad))
         if handler is None:
             return Response("Not found", 404)
-        return handler(form or {})
+        # Eine englische Adresse, deren Inhalt es noch nicht gibt, ist keine
+        # Seite. 404 statt deutschem Text unter englischer Kopfleiste.
+        if sprache != sprachen.STANDARD and pfad not in ENGLISCH_FERTIG:
+            return Response("Not found", 404)
+        daten = dict(form or {})
+        # Nach dem Uebernehmen des Formulars, nicht davor: Sonst schriebe ein
+        # Feld namens _sprache die Sprache der Seite um. Siehe SPRACHE_FELD.
+        daten[SPRACHE_FELD] = sprache
+        daten[METHODE_FELD] = method
+        return handler(daten)
 
     def run(self, host: str = "127.0.0.1", port: int = 8000) -> None:
         import http.server
@@ -842,7 +881,8 @@ def _phase_cards_html() -> str:
 
 
 def _landing_page_html(form_error: str | None = None, success_msg: str | None = None,
-                       kauf_domain: str | None = None) -> str:
+                       kauf_domain: str | None = None,
+                       sprache: str = sprachen.STANDARD) -> str:
     """kauf_domain: Das Tageskontingent ist aufgebraucht – dann steht unter
     der Fehlermeldung das Angebot, weitere Prüfungen zu kaufen. Als eigener
     Parameter und nicht als HTML in der Fehlermeldung: `form_error` wird
@@ -869,18 +909,19 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         error_box += ('<div class="kaufbox"><p>Weitere Prüfungen sind derzeit '
                       'nicht buchbar. Bitte versuch es morgen erneut.</p></div>')
     success_box = "" if not success_msg else f'<div class="status" role="status">{html.escape(success_msg)}</div>'
+    sprache = sprachen.normalisieren(sprache)
     phase_cards = _phase_cards_html()
-    topbar = _topbar("/")
+    topbar = _topbar("/", sprache)
     theme_script = THEME_SCRIPT
     return f"""
     <!doctype html>
-    <html lang="de">
+    <html lang="{sprachen.HTML_LANG[sprache]}">
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <title>{HOME_TITEL}</title>
       {FAVICON_LINKS}
-      {_head_meta(HOME_TITEL, META_BESCHREIBUNG, "/")}
+      {_head_meta(HOME_TITEL, META_BESCHREIBUNG, "/", sprache)}
       <script type="application/ld+json">{_jsonld()}</script>
       <style>
         /* Hell ist der Standard. Dunkel gibt es nur über den Umschalter,
@@ -1597,20 +1638,23 @@ THEME_SCRIPT = f"<script>{THEME_JS}</script>"
 # „Audit Start" als Beschriftung, „Der Report" statt der internen
 # Produktsprache. Die Sprungmarken #anfrage und #backend bleiben, weil das
 # Portal und die Hilfeseite darauf verweisen.
+# Seit der Zweisprachigkeit stehen hier Schluessel statt Beschriftungen; die
+# Texte liegen in sprachen.py nebeneinander, damit beim Aendern auffaellt,
+# wenn eine Sprache stehen bleibt.
 MENU = [
-    ("/#anfrage", "Audit Start"),
-    ("/#report", "Der Report"),
-    ("/#ablauf", "Ablauf"),
-    ("/#wege", "Mit oder ohne Konto"),
-    ("/#preise", "Preise"),
-    ("/#backend", "Backend-Audit"),
-    ("/beispiel-report", "Beispiel"),
-    ("/hilfe", "Hilfe"),
-    ("/kontakt", "Kontakt"),
+    ("/#anfrage", "menue.anfrage"),
+    ("/#report", "menue.report"),
+    ("/#ablauf", "menue.ablauf"),
+    ("/#wege", "menue.wege"),
+    ("/#preise", "menue.preise"),
+    ("/#backend", "menue.backend"),
+    ("/beispiel-report", "menue.beispiel"),
+    ("/hilfe", "menue.hilfe"),
+    ("/kontakt", "menue.kontakt"),
 ]
 
 
-def _topbar(aktiv: str = "") -> str:
+def _topbar(aktiv: str = "", sprache: str = sprachen.STANDARD) -> str:
     """Kopfleiste mit Sprungmarken, den beiden Portalknöpfen und Umschalter.
 
     Der Knopf „System Audit" ist am 2026-08-22 gewichen. Er führte auf ein
@@ -1624,20 +1668,52 @@ def _topbar(aktiv: str = "") -> str:
     Bildschirmhöhe. Das Konto ist der zweite Schritt, nicht der erste.
     """
 
+    sprache = sprachen.normalisieren(sprache)
+
+    def uebersetzt(pfad: str) -> str:
+        """Dasselbe Ziel in der Sprache dieser Seite.
+
+        Die Sprungmarke bleibt aussen vor: `/#preise` wird zu `/en#preise`
+        und nicht zu `/en/#preise` mit doppeltem Schraegstrich.
+        """
+        weg, raute, marke = pfad.partition("#")
+        weg = sprachen.mit_praefix(weg or "/", sprache)
+        return f"{weg}#{marke}" if raute else weg
+
     punkte = "".join(
         '<a href="{}"{}>{}</a>'.format(
-            ziel, ' aria-current="page"' if ziel == aktiv else "",
-            html.escape(text))
-        for ziel, text in MENU)
+            uebersetzt(ziel), ' aria-current="page"' if ziel == aktiv else "",
+            html.escape(sprachen.t(schluessel, sprache)))
+        for ziel, schluessel in MENU)
+
+    # Der Umschalter zeigt auf dieselbe Seite in der anderen Sprache, nicht
+    # auf die Startseite: Wer auf der Widerrufsbelehrung steht und umschaltet,
+    # will die Widerrufsbelehrung lesen, nicht neu suchen.
+    gegen = sprachen.andere(sprache)
+    hier = aktiv if aktiv.startswith("/") else "/"
+    weg, raute, marke = hier.partition("#")
+    ziel_andere = sprachen.mit_praefix(weg or "/", gegen)
+    if raute:
+        ziel_andere = f"{ziel_andere}#{marke}"
+    if (weg or "/") in ENGLISCH_FERTIG:
+        umschalter = (
+            f'<a class="sprachwahl" href="{html.escape(ziel_andere)}"'
+            f' hreflang="{gegen}" lang="{gegen}"'
+            f' title="{html.escape(sprachen.t("sprache.titel", sprache))}"'
+            f'>{html.escape(sprachen.t("sprache.umschalten", sprache))}</a>')
+    else:
+        umschalter = ""
+
     return f"""
       <div class="topbar">
         <div class="topbar-inner">
-          <a class="brand" href="/">websecureaudit</a>
-          <nav class="topnav" aria-label="Hauptmenü">{punkte}</nav>
-          <a class="btn secondary small" href="{PORTAL_URL}/anmelden">Anmelden</a>
-          <a class="btn secondary small" href="{PORTAL_URL}/registrieren">Konto anlegen</a>
+          <a class="brand" href="{sprachen.mit_praefix('/', sprache)}">websecureaudit</a>
+          <nav class="topnav" aria-label="{html.escape(sprachen.t('menue.titel', sprache))}">{punkte}</nav>
+          {umschalter}
+          <a class="btn secondary small" href="{PORTAL_URL}/anmelden">{html.escape(sprachen.t('kopf.anmelden', sprache))}</a>
+          <a class="btn secondary small" href="{PORTAL_URL}/registrieren">{html.escape(sprachen.t('kopf.registrieren', sprache))}</a>
           <button class="theme-toggle" id="theme-toggle" type="button"
-                  aria-pressed="false">Dunkel</button>
+                  aria-pressed="false">{html.escape(sprachen.t('kopf.dunkel', sprache))}</button>
         </div>
       </div>
     """
@@ -1661,6 +1737,15 @@ aria-label="websecureaudit">
         stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
 """
+
+# Pfade, deren Inhalt auf Englisch vorliegt. Der Umschalter erscheint nur
+# dort, `/en/<pfad>` antwortet nur dort, und nur diese Pfade stehen doppelt
+# in der Sitemap. Eine Seite, die hier fehlt, bleibt einsprachig - das ist
+# besser als eine englische Kopfleiste ueber deutschem Fliesstext, und es
+# haelt jeden Zwischenstand auslieferbar. Beim Uebersetzen einer Seite
+# kommt ihr Pfad hier dazu; das ist der Schalter, nicht das Vorhandensein
+# einer Funktion.
+ENGLISCH_FERTIG: set[str] = set()
 
 # Seiten, die in den Index gehören. Der Beispiel-Report fehlt bewusst: Er
 # trägt noindex und ist ein Beleg, keine Landeseite.
@@ -1688,11 +1773,16 @@ def _robots_txt() -> str:
 
 
 def _sitemap_xml() -> str:
+    adressen = []
+    for pfad in SITEMAP_PAGES:
+        adressen.append((pfad, pfad))
+        if pfad in ENGLISCH_FERTIG:
+            adressen.append((sprachen.mit_praefix(pfad, "en"), pfad))
     eintraege = "".join(
-        f"  <url><loc>{SITE_URL}{pfad}</loc>"
+        f"  <url><loc>{SITE_URL}{adresse}</loc>"
         f"<lastmod>{SITEMAP_STAND}</lastmod>"
-        f"<priority>{'1.0' if pfad == '/' else '0.6'}</priority></url>\n"
-        for pfad in SITEMAP_PAGES)
+        f"<priority>{'1.0' if quelle == '/' else '0.6'}</priority></url>\n"
+        for adresse, quelle in adressen)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
             f"{eintraege}"
@@ -1877,21 +1967,50 @@ def _json_ld(titel: str, beschreibung: str, pfad: str) -> str:
     return f'<script type="application/ld+json">{roh}</script>'
 
 
-def _head_meta(titel: str, beschreibung: str, pfad: str) -> str:
+def _hreflang(pfad: str) -> str:
+    """Verweist jede Seite auf ihre Entsprechung in der anderen Sprache.
+
+    Ohne das haelt Google die deutsche und die englische Fassung fuer zwei
+    Seiten, die dasselbe sagen, und sucht sich eine aus. `x-default` zeigt
+    auf die deutsche: Sie ist die Fassung ohne Praefix und die aeltere.
+    """
+    # Nur fuer Seiten, die es wirklich zweisprachig gibt. Ein hreflang auf
+    # eine Adresse, die 404 liefert, ist schlechter als gar keins: Google
+    # meldet es als Fehler und misstraut den uebrigen Angaben gleich mit.
+    if pfad not in ENGLISCH_FERTIG:
+        return ""
+    zeilen = []
+    for sprache in sprachen.SPRACHEN:
+        ziel = f"{SITE_URL}{sprachen.mit_praefix(pfad, sprache)}"
+        zeilen.append(f'<link rel="alternate" hreflang="{sprache}" '
+                      f'href="{html.escape(ziel)}">')
+    zeilen.append(f'<link rel="alternate" hreflang="x-default" '
+                  f'href="{html.escape(SITE_URL + pfad)}">')
+    return "".join(zeilen)
+
+
+def _head_meta(titel: str, beschreibung: str, pfad: str,
+               sprache: str = sprachen.STANDARD) -> str:
     """Kanonische URL, Beschreibung und Vorschaudaten – für jede Seite eigen."""
-    url = f"{SITE_URL}{pfad}"
+    sprache = sprachen.normalisieren(sprache)
+    # Kanonisch ist die Seite in ihrer eigenen Sprache, nicht die deutsche:
+    # Sonst zeigte die englische Fassung auf die deutsche und verschwaende
+    # sich selbst aus dem Index.
+    url = f"{SITE_URL}{sprachen.mit_praefix(pfad, sprache)}"
     return (f'<meta name="description" content="{html.escape(beschreibung)}">'
             f'<link rel="canonical" href="{html.escape(url)}">'
+            + _hreflang(pfad) +
             f'<meta property="og:type" content="website">'
             f'<meta property="og:site_name" content="websecureaudit">'
-            f'<meta property="og:locale" content="de_DE">'
+            f'<meta property="og:locale" content="{sprachen.OG_LOCALE[sprache]}">'
             f'<meta property="og:title" content="{html.escape(titel)}">'
             f'<meta property="og:description" content="{html.escape(beschreibung)}">'
             f'<meta property="og:url" content="{html.escape(url)}">'
             f'<meta name="twitter:card" content="summary">'
             f'<meta name="twitter:title" content="{html.escape(titel)}">'
             f'<meta name="twitter:description" content="{html.escape(beschreibung)}">'
-            + _json_ld(titel, beschreibung, pfad))
+            + _json_ld(titel, beschreibung,
+                       sprachen.mit_praefix(pfad, sprache)))
 
 
 
@@ -1915,19 +2034,25 @@ def _titel_tag(title: str) -> str:
 
 def _doc_page(title: str, body: str, aktiv: str = "",
               beschreibung: str = "", pfad: str = "",
-              seo_titel: str = "") -> str:
+              seo_titel: str = "", sprache: str = sprachen.STANDARD) -> str:
     """Gemeinsames Gerüst für Impressum, Datenschutz, Hilfe, Kontakt und
     System-Audit – gleiche Farbwerte und derselbe Umschalter wie die
-    Startseite."""
+    Startseite.
+
+    `sprache` steuert nur das Gerüst: Kopfleiste, `lang`, kanonische URL und
+    hreflang. Der Rumpf kommt fertig herein und bringt seine Sprache selbst
+    mit – wer eine Seite uebersetzt, uebersetzt den Rumpf.
+    """
+    sprache = sprachen.normalisieren(sprache)
     return f"""
     <!doctype html>
-    <html lang="de">
+    <html lang="{sprachen.HTML_LANG[sprache]}">
     <head>
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       {_titel_tag(seo_titel or title)}
       {FAVICON_LINKS}
-      {_head_meta(title + " – websecureaudit", beschreibung or META_BESCHREIBUNG, pfad or aktiv or "/")}
+      {_head_meta(title + " – websecureaudit", beschreibung or META_BESCHREIBUNG, pfad or aktiv or "/", sprache)}
       <style>
         {TOKENS_CSS}
         * {{ box-sizing:border-box; }}
@@ -2034,7 +2159,7 @@ def _doc_page(title: str, body: str, aktiv: str = "",
       </style>
     </head>
     <body>
-      {_topbar(aktiv)}
+      {_topbar(aktiv, sprache)}
       <main class="wrap">
         <h1>{html.escape(title)}</h1>
         {body}
@@ -2049,7 +2174,7 @@ def _doc_page(title: str, body: str, aktiv: str = "",
     """
 
 
-def _impressum_html() -> str:
+def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     return _doc_page("Impressum", f"""
         <h2>Angaben nach § 5 DDG</h2>
@@ -2087,10 +2212,10 @@ def _impressum_html() -> str:
            übernommen.</p>
     """, pfad="/impressum", aktiv="/impressum",
         beschreibung="Anbieter, Anschrift und Kontakt nach § 5 DDG, Verantwortlicher nach § 18 MStV sowie Hinweise zur Haftung für Prüfergebnisse.",
-        seo_titel="Impressum und Anbieterkennzeichnung – websecureaudit")
+        seo_titel="Impressum und Anbieterkennzeichnung – websecureaudit", sprache=sprache)
 
 
-def _datenschutz_html() -> str:
+def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     return _doc_page("Datenschutzerklärung", f"""
         <h2>1. Verantwortlicher</h2>
@@ -2495,10 +2620,10 @@ def _datenschutz_html() -> str:
            der Verarbeitung, ändern wir sie mit.</p>
     """, pfad="/datenschutz", aktiv="/datenschutz",
         beschreibung="Welche Daten Prüfung und Portal verarbeiten, wie hinterlegte Zugangsdaten geschützt sind, wie lange wir speichern und welche Rechte Sie haben.",
-        seo_titel="Datenschutzerklärung: Daten, Fristen und Ihre Rechte")
+        seo_titel="Datenschutzerklärung: Daten, Fristen und Ihre Rechte", sprache=sprache)
 
 
-def _nutzungsbedingungen_html() -> str:
+def _nutzungsbedingungen_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     return _doc_page("Nutzungsbedingungen", f"""
         <p>Diese Bedingungen gelten für die kostenlose Prüfung auf
@@ -2639,10 +2764,10 @@ def _nutzungsbedingungen_html() -> str:
            <a href="/impressum">Impressum</a></p>
     """, pfad="/nutzungsbedingungen", aktiv="/nutzungsbedingungen",
         beschreibung="Wer eine Prüfung beauftragen darf, was der Bericht leistet und was nicht, das Kontingent je 24 Stunden, Preise und Haftung.",
-        seo_titel="Nutzungsbedingungen: Kontingent, Preise und Haftung")
+        seo_titel="Nutzungsbedingungen: Kontingent, Preise und Haftung", sprache=sprache)
 
 
-def _auftragsverarbeitung_html() -> str:
+def _auftragsverarbeitung_html(sprache: str = sprachen.STANDARD) -> str:
     """Art. 28 DSGVO – gilt, sobald ein Kunde einen Backend-Zugang hinterlegt.
 
     Ab diesem Moment sehen wir Daten aus seiner Installation, die nicht ihm
@@ -2829,10 +2954,10 @@ def _auftragsverarbeitung_html() -> str:
            <a href="/nutzungsbedingungen">Nutzungsbedingungen</a></p>
     """, pfad="/auftragsverarbeitung", aktiv="/auftragsverarbeitung",
         beschreibung="Vertrag zur Auftragsverarbeitung für hinterlegte Backend-Zugänge: Gegenstand, Weisungen, technische Maßnahmen, Unterauftragsverarbeiter und Löschung.",
-        seo_titel="Auftragsverarbeitung nach Art. 28 DSGVO – websecureaudit")
+        seo_titel="Auftragsverarbeitung nach Art. 28 DSGVO – websecureaudit", sprache=sprache)
 
 
-def _widerruf_html() -> str:
+def _widerruf_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     return _doc_page("Widerrufsbelehrung", f"""
         <p>Diese Belehrung gilt für den <strong>kostenpflichtigen Kauf weiterer
@@ -2906,10 +3031,10 @@ def _widerruf_html() -> str:
            <a href="/impressum">Impressum</a></p>
     """, pfad="/widerruf", aktiv="/widerruf",
         beschreibung="Widerrufsrecht beim Kauf weiterer Prüfungen, wann es nach § 356 Abs. 5 BGB erlischt, Folgen des Widerrufs und das Musterformular zum Abschreiben.",
-        seo_titel="Widerrufsrecht und Muster-Widerrufsformular für Käufe")
+        seo_titel="Widerrufsrecht und Muster-Widerrufsformular für Käufe", sprache=sprache)
 
 
-def _kontakt_html() -> str:
+def _kontakt_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     return _doc_page("Kontakt", f"""
         <p>Fragen zum Bericht, zu einem einzelnen Befund oder zur Zusammenarbeit
@@ -2943,10 +3068,10 @@ def _kontakt_html() -> str:
         </div>
     """, pfad="/kontakt", aktiv="/kontakt",
         beschreibung="So erreichst du uns: E-Mail und Postanschrift für Fragen zur Prüfung, zum Portal, zu Rechnungen und für Anfragen zum System-Audit mit Zugang.",
-        seo_titel="Kontakt zum Website-Audit: E-Mail und Postanschrift")
+        seo_titel="Kontakt zum Website-Audit: E-Mail und Postanschrift", sprache=sprache)
 
 
-def _hilfe_html() -> str:
+def _hilfe_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     bereiche = "".join(f"<li>{html.escape(b)}</li>" for b in [
         "Sicherheit: Header, Cookies, Formulare, Mixed Content",
@@ -3143,11 +3268,12 @@ def _hilfe_html() -> str:
            kann in der Konfiguration zugelassen werden.</p>
     """, pfad="/hilfe", aktiv="/hilfe",
         beschreibung="Wie die Prüfung abläuft, welche 17 Bereiche geprüft werden, wie das Freigabeurteil zu lesen ist, was die Ladezeitwerte bedeuten und wo die Grenzen liegen.",
-        seo_titel="Hilfe: Ablauf, Prüfbereiche und Grenzen der Prüfung")
+        seo_titel="Hilfe: Ablauf, Prüfbereiche und Grenzen der Prüfung", sprache=sprache)
 
 
 def _system_audit_html(form: dict[str, str] | None = None,
-                       fehler: str = "", erfolg: str = "") -> str:
+                       fehler: str = "", erfolg: str = "",
+                       sprache: str = sprachen.STANDARD) -> str:
     form = form or {}
 
     def wert(name: str) -> str:
@@ -3309,7 +3435,7 @@ def _system_audit_html(form: dict[str, str] | None = None,
         </div>
     """, aktiv="/system-audit", pfad="/system-audit",
         beschreibung=("System-Audit mit Lesezugang für Shopsysteme, CMS, CRM und eigene Webanwendungen: Vorgehensweise in sechs Schritten, Ladezeitmessung und Anfrageformular."),
-        seo_titel="System-Audit mit Lesezugang ins Backend und Anfrage")
+        seo_titel="System-Audit mit Lesezugang ins Backend und Anfrage", sprache=sprache)
 
 
 def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
@@ -3481,7 +3607,7 @@ def create_app() -> WebSecureAuditApp:
 
     @app.route("/", methods=("GET", "POST"))
     def landing_page(form: dict[str, str]) -> Response:
-        if form:
+        if form.get(METHODE_FELD) == "POST":
             domain = (form.get("domain") or "").strip()
             email = (form.get("email") or "").strip()
             client_ip = form.get(CLIENT_IP_FIELD, "")
@@ -3496,13 +3622,13 @@ def create_app() -> WebSecureAuditApp:
                     raise ValueError("Bitte bestätige die "
                                      "Datenschutzbestimmungen.")
                 message = _queue_audit(checked_domain, checked_email, client_ip)
-                return Response(_landing_page_html(success_msg=message), 200)
+                return Response(_landing_page_html(sprache=_sprache(form), success_msg=message), 200)
             except KontingentAus as exc:
-                return Response(_landing_page_html(form_error=str(exc),
+                return Response(_landing_page_html(sprache=_sprache(form), form_error=str(exc),
                                                    kauf_domain=exc.domain), 200)
             except ValueError as exc:
-                return Response(_landing_page_html(form_error=str(exc)), 200)
-        return Response(_landing_page_html(), 200)
+                return Response(_landing_page_html(sprache=_sprache(form), form_error=str(exc)), 200)
+        return Response(_landing_page_html(sprache=_sprache(form)), 200)
 
     @app.route("/kaufen", methods=("POST",))
     def kaufen(form: dict[str, str]) -> Response:
@@ -3510,10 +3636,10 @@ def create_app() -> WebSecureAuditApp:
         try:
             _csrf_pruefen(form)
         except ValueError as exc:
-            return Response(_landing_page_html(form_error=str(exc)), 200)
+            return Response(_landing_page_html(sprache=_sprache(form), form_error=str(exc)), 200)
         domain = _validate_domain(form.get("domain", ""))
         if form.get("sofort") != "ja":
-            return Response(_landing_page_html(
+            return Response(_landing_page_html(sprache=_sprache(form), 
                 form_error="Bitte bestätige den sofortigen Beginn der "
                            "Leistung.", kauf_domain=domain), 200)
         try:
@@ -3523,7 +3649,7 @@ def create_app() -> WebSecureAuditApp:
                 abbruch=f"{SITE_URL}/?abgebrochen=1")
         except bezahlung.ZahlungFehler as exc:
             _LOG.warning("Bestellung fuer %s scheiterte: %s", domain, exc)
-            return Response(_landing_page_html(
+            return Response(_landing_page_html(sprache=_sprache(form), 
                 form_error="Die Bezahlung lässt sich gerade nicht starten. "
                            "Bitte versuch es in einigen Minuten erneut.",
                 kauf_domain=domain), 200)
@@ -3534,21 +3660,21 @@ def create_app() -> WebSecureAuditApp:
         """Der Rücksprung von PayPal. Bestätigt und schreibt gut."""
         order_id = form.get("token") or form.get("order_id") or ""
         if not order_id:
-            return Response(_landing_page_html(
+            return Response(_landing_page_html(sprache=_sprache(form), 
                 form_error="Zu dieser Rückkehr fehlt die Bestellnummer."), 200)
         try:
             erfolg, domain, stand = bezahlung.gutschreiben(order_id)
         except bezahlung.ZahlungFehler as exc:
             _LOG.warning("Rueckkehr zu %s nicht verwertbar: %s", order_id, exc)
-            return Response(_landing_page_html(
+            return Response(_landing_page_html(sprache=_sprache(form), 
                 form_error="Die Zahlung ließ sich nicht bestätigen. Falls "
                            "PayPal sie abgebucht hat, meld dich bitte – "
                            "wir schalten von Hand frei."), 200)
         if not erfolg:
-            return Response(_landing_page_html(
+            return Response(_landing_page_html(sprache=_sprache(form), 
                 form_error="Die Zahlung ist bei PayPal nicht als abgeschlossen "
                            "vermerkt. Es wurde nichts freigeschaltet."), 200)
-        return Response(_landing_page_html(success_msg=(
+        return Response(_landing_page_html(sprache=_sprache(form), success_msg=(
             f"Vielen Dank. Für {domain} stehen jetzt {stand} bezahlte "
             f"Prüfungen bereit – du kannst die Domain oben direkt erneut "
             f"eintragen.")), 200)
@@ -3614,46 +3740,46 @@ def create_app() -> WebSecureAuditApp:
 
     @app.route("/system-audit", methods=("GET", "POST"))
     def system_audit(form: dict[str, str]) -> Response:
-        if form:
+        if form.get(METHODE_FELD) == "POST":
             try:
                 meldung = _send_system_audit_request(form, form.get(CLIENT_IP_FIELD, ""))
-                return Response(_system_audit_html(erfolg=meldung), 200)
+                return Response(_system_audit_html(sprache=_sprache(form), erfolg=meldung), 200)
             except ValueError as exc:
-                return Response(_system_audit_html(form, fehler=str(exc)), 200)
+                return Response(_system_audit_html(form, sprache=_sprache(form), fehler=str(exc)), 200)
             except Exception:  # noqa: BLE001 - Versandfehler nicht durchreichen
                 _LOG.exception("System-Audit-Anfrage konnte nicht versendet werden")
-                return Response(_system_audit_html(form, fehler=(
+                return Response(_system_audit_html(form, sprache=_sprache(form), fehler=(
                     "Die Anfrage konnte gerade nicht versendet werden. Bitte "
                     f"schreib an {ANBIETER['mail']}.")), 200)
-        return Response(_system_audit_html(), 200)
+        return Response(_system_audit_html(sprache=_sprache(form)), 200)
 
     @app.route("/impressum", methods=("GET",))
     def impressum(form: dict[str, str]) -> Response:
-        return Response(_impressum_html(), 200)
+        return Response(_impressum_html(sprache=_sprache(form)), 200)
 
     @app.route("/datenschutz", methods=("GET",))
     def datenschutz(form: dict[str, str]) -> Response:
-        return Response(_datenschutz_html(), 200)
+        return Response(_datenschutz_html(sprache=_sprache(form)), 200)
 
     @app.route("/widerruf", methods=("GET",))
     def widerruf(form: dict[str, str]) -> Response:
-        return Response(_widerruf_html(), 200)
+        return Response(_widerruf_html(sprache=_sprache(form)), 200)
 
     @app.route("/nutzungsbedingungen", methods=("GET",))
     def nutzungsbedingungen(form: dict[str, str]) -> Response:
-        return Response(_nutzungsbedingungen_html(), 200)
+        return Response(_nutzungsbedingungen_html(sprache=_sprache(form)), 200)
 
     @app.route("/auftragsverarbeitung", methods=("GET",))
     def auftragsverarbeitung(form: dict[str, str]) -> Response:
-        return Response(_auftragsverarbeitung_html(), 200)
+        return Response(_auftragsverarbeitung_html(sprache=_sprache(form)), 200)
 
     @app.route("/kontakt", methods=("GET",))
     def kontakt(form: dict[str, str]) -> Response:
-        return Response(_kontakt_html(), 200)
+        return Response(_kontakt_html(sprache=_sprache(form)), 200)
 
     @app.route("/hilfe", methods=("GET",))
     def hilfe(form: dict[str, str]) -> Response:
-        return Response(_hilfe_html(), 200)
+        return Response(_hilfe_html(sprache=_sprache(form)), 200)
 
     @app.route("/beispiel-report", methods=("GET",))
     def beispiel_report(form: dict[str, str]) -> Response:
