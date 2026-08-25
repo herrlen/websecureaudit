@@ -23,6 +23,7 @@ from typing import Callable
 
 import bezahlung
 import landingtexte
+import mailtexte
 import matomo
 import seitentexte
 import speicher
@@ -715,7 +716,7 @@ def _audit_worker() -> None:
     Seite, mehrere gleichzeitig wären weder höflich noch nötig.
     """
     while True:
-        domain, recipient = _audit_queue.get()
+        domain, recipient, sprache = _audit_queue.get()
         try:
             report, summary, mail = _run_audit(domain, recipient)
             _send_report_mail(recipient, domain, report, summary, mail)
@@ -723,7 +724,7 @@ def _audit_worker() -> None:
         except Exception as exc:  # noqa: BLE001 - der Worker darf nie sterben
             _LOG.exception("Prüfung für %s fehlgeschlagen", domain)
             try:
-                _send_failure_mail(recipient, domain, str(exc))
+                _send_failure_mail(recipient, domain, str(exc), sprache)
             except Exception:  # noqa: BLE001
                 _LOG.exception("Fehlermeldung an %s nicht zustellbar", recipient)
         finally:
@@ -773,7 +774,7 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "",
 
     _ensure_worker()
     try:
-        _audit_queue.put_nowait((domain, recipient))
+        _audit_queue.put_nowait((domain, recipient, sprache))
     except queue.Full:
         raise EingabeFehler("Es warten derzeit zu viele Prüfungen. "
                             "Bitte versuch es in einigen Minuten erneut.",
@@ -862,7 +863,13 @@ def _mail_frame(inner: str) -> str:
 
 def _subject(domain: str, summary: dict, verdict: str) -> str:
     """Betreff nennt den Entscheid, nicht nur eine Zahl – erkennbar, ohne zu
-    alarmieren."""
+    alarmieren.
+
+    Bleibt deutsch, und zwar bewusst: Der Rumpf dieser Mail kommt aus dem
+    Pruefwerkzeug und ist deutsch, der Bericht im Anhang ebenfalls. Eine
+    englische Betreffzeile ueber deutschem Inhalt waere schlechter als
+    beides auf Deutsch. Wenn die 175 Befundtexte uebersetzt sind, kommt
+    dieser Betreff mit."""
     blockers = summary["counts"].get("blocker", 0)
     if blockers:
         return (f"Website-Audit {domain} – {blockers} Blocker vor der Freigabe")
@@ -880,22 +887,27 @@ def _send_report_mail(recipient: str, domain: str, report_pdf: bytes,
                attachment=(f"go-live-audit-{domain}.pdf", report_pdf))
 
 
-def _send_failure_mail(recipient: str, domain: str, reason: str) -> None:
-    safe_domain = html.escape(domain)
-    subject = f"WebSecureAudit – Prüfung für {domain} nicht möglich"
-    text = (f"Die Prüfung von {domain} konnte nicht abgeschlossen werden.\n\n"
-            f"Grund: {reason}\n\n"
-            f"Häufigste Ursache: Die Seite war nicht erreichbar oder hat die "
-            f"Prüfung blockiert.")
-    inner = f"""
-              <h1 style="margin-top:0;">Prüfung für {safe_domain} nicht möglich</h1>
-              <p>Die Analyse konnte nicht abgeschlossen werden.</p>
-              <p style="color:#b91c1c;"><strong>Grund:</strong> {html.escape(reason)}</p>
-              <p>Häufigste Ursache ist eine nicht erreichbare Seite oder eine
-              Firewall, die automatisierte Zugriffe blockiert. Du kannst es
-              später erneut versuchen.</p>
+def _send_failure_mail(recipient: str, domain: str, reason: str,
+                       sprache: str = sprachen.STANDARD) -> None:
+    """Die Sprache ist die der Seite, auf der das Formular stand.
+
+    Sie reist mit dem Auftrag durch die Warteschlange – der Worker laeuft
+    in einem eigenen Thread, wo von der Anfrage nichts mehr uebrig ist.
     """
-    _send_mail(recipient, subject, text, _mail_frame(inner))
+    T = lambda k, **w: mailtexte.t(k, sprache, **w)  # noqa: E731
+    safe_domain = html.escape(domain)
+    text = (f'{T("fehlschlag.text", domain=domain)}\n\n'
+            f'{T("fehlschlag.grund")} {reason}\n\n'
+            f'{T("fehlschlag.ursache")}')
+    inner = f"""
+              <h1 style="margin-top:0;">{T("fehlschlag.h1", domain=safe_domain)}</h1>
+              <p>{T("fehlschlag.analyse")}</p>
+              <p style="color:#b91c1c;"><strong>{T("fehlschlag.grund")}</strong>
+              {html.escape(reason)}</p>
+              <p>{T("fehlschlag.ursache_html")}</p>
+    """
+    _send_mail(recipient, T("fehlschlag.betreff", domain=domain), text,
+               _mail_frame(inner))
 
 
 def _phase_cards_html(sprache: str = sprachen.STANDARD) -> str:

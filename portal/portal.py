@@ -334,7 +334,8 @@ def registrieren_absenden():
             "haben."), **werte), 400
     try:
         anmeldung.registrieren(werte["email"], werte["benutzername"],
-                               werte["domain"], passwort, PORTAL_URL)
+                               werte["domain"], passwort, PORTAL_URL,
+                               g.sprache)
     except (anmeldung.AnmeldeFehler, domains.DomainFehler) as fehler:
         return render_template("registrieren.html", fehler=_text(fehler), **werte), 400
     except Exception:  # noqa: BLE001

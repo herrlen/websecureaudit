@@ -33,9 +33,11 @@ from datetime import datetime, timedelta, timezone
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import datenbank
+import mailtexte
 import meldungen
 import domains
 import post
+import sprachen
 
 _LOG = logging.getLogger("portal.anmeldung")
 
@@ -161,7 +163,7 @@ def _link_anlegen(sitzung, konto_id: int, zweck: str, gueltig: timedelta,
 
 
 def registrieren(email: str, benutzername: str, domain: str, passwort: str,
-                 portal_url: str) -> None:
+                 portal_url: str, sprache: str = sprachen.STANDARD) -> None:
     """Legt ein Konto an und schickt die Bestaetigungsmail.
 
     Die Antwort ist immer dieselbe – auch wenn es die Adresse schon gibt.
@@ -189,11 +191,16 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
                 token = _link_anlegen(sitzung, konto.id, "passwort",
                                       timedelta(minutes=PASSWORT_LINK_GUELTIG_MINUTEN))
                 sitzung.commit()
-                _mail_konto_besteht(email, f"{portal_url}/passwort-neu/{token}")
+                _mail_konto_besteht(email, f"{portal_url}/passwort-neu/{token}",
+                                    konto.sprache)
             return
 
         if konto is None:
-            konto = datenbank.Konto(email=email)
+            # Die Sprache der Seite wird die des Kontos. Aendern laesst
+            # sie sich unter /konto; bis dahin ist die Seite, auf der sich
+            # jemand angemeldet hat, der beste verfuegbare Hinweis.
+            konto = datenbank.Konto(email=email,
+                                    sprache=sprachen.normalisieren(sprache))
             sitzung.add(konto)
             sitzung.flush()
         elif konto.gesperrt:
@@ -233,7 +240,7 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
         sitzung.commit()
 
     _mail_bestaetigung(email, benutzername, domain_name,
-                       f"{portal_url}/bestaetigen/{token}")
+                       f"{portal_url}/bestaetigen/{token}", sprache)
 
 
 def bestaetigen(token: str) -> str:
@@ -264,9 +271,11 @@ def bestaetigung_erneut(email: str, portal_url: str) -> None:
         token = _link_anlegen(sitzung, konto.id, "bestaetigung",
                               timedelta(hours=BESTAETIGUNG_GUELTIG_STUNDEN),
                               passwort_hash=konto.passwort_hash)
+        # Vor dem Verlassen der Sitzung lesen – danach ist die Zeile los.
+        sprache = konto.sprache
         sitzung.commit()
     _mail_bestaetigung(email, benutzername, domain_name,
-                       f"{portal_url}/bestaetigen/{token}")
+                       f"{portal_url}/bestaetigen/{token}", sprache)
 
 
 # --------------------------------------------------------------------------
@@ -356,8 +365,9 @@ def passwort_vergessen(email: str, portal_url: str) -> None:
             return
         token = _link_anlegen(sitzung, konto.id, "passwort",
                               timedelta(minutes=PASSWORT_LINK_GUELTIG_MINUTEN))
+        sprache = konto.sprache
         sitzung.commit()
-    _mail_passwort(email, f"{portal_url}/passwort-neu/{token}")
+    _mail_passwort(email, f"{portal_url}/passwort-neu/{token}", sprache)
 
 
 def passwort_setzen(token: str, passwort: str) -> str:
@@ -591,90 +601,74 @@ def konto_loeschen(konto_id: int) -> None:
 # Die drei Mails
 # --------------------------------------------------------------------------
 
-_RAHMEN = ('font-family:Arial,sans-serif;color:#0b0b0b;line-height:1.6;'
-           'padding:24px;')
-_KNOPF = ('display:inline-block;background:#0369a1;color:#fff;'
-          'text-decoration:none;padding:12px 20px;border-radius:10px;'
-          'font-weight:bold;')
-_KLEIN = 'color:#41464d;font-size:14px;'
-_ROH = 'color:#6b7280;font-size:13px;word-break:break-all;'
+# Die Auszeichnung steht in mailtexte.py – beide Anwendungen nutzen sie.
 
 
-def _mail_bestaetigung(email: str, benutzername: str, domain: str, ziel: str) -> None:
-    anrede = f"Hallo {benutzername}," if benutzername else "Hallo,"
-    zur_domain = f" für {domain}" if domain else ""
+def _mail_bestaetigung(email: str, benutzername: str, domain: str, ziel: str,
+                       sprache: str = sprachen.STANDARD) -> None:
+    """Die Sprache kommt hier von der Seite, nicht vom Konto.
+
+    Beim Registrieren gibt es das Konto noch nicht – jedenfalls keines mit
+    getroffener Wahl. Die Sprache der Seite, auf der das Formular stand,
+    ist der beste verfuegbare Hinweis, und sie wird gleich die des Kontos.
+    """
+    T = lambda k, **w: mailtexte.t(k, sprache, **w)  # noqa: E731
+    anrede = (T("bestaetigung.anrede", name=benutzername) if benutzername
+              else T("bestaetigung.anrede_ohne"))
+    domainteil = T("bestaetigung.zur_domain", domain=domain) if domain else ""
+    angelegt = T("bestaetigung.angelegt", domainteil=domainteil)
+    gueltig = T("bestaetigung.gueltig", stunden=BESTAETIGUNG_GUELTIG_STUNDEN)
+    nicht_du = T("bestaetigung.nicht_du")
     post.senden(
         email,
-        "Bitte bestätige deine Anmeldung bei websecureaudit",
-        f"{anrede}\n\n"
-        f"Dein Konto{zur_domain} ist angelegt. Bitte bestätige noch deine "
-        f"E-Mail-Adresse:\n\n{ziel}\n\n"
-        f"Der Link gilt {BESTAETIGUNG_GUELTIG_STUNDEN} Stunden und genau einmal. "
-        f"Danach bist du angemeldet.\n\n"
-        f"Falls du dich nicht registriert hast, kannst du diese Nachricht "
-        f"ignorieren – ohne den Link entsteht kein nutzbares Konto.",
-        html=f"""<html><body style="{_RAHMEN}">
+        T("bestaetigung.betreff"),
+        f"{anrede}\n\n{angelegt}\n\n{ziel}\n\n{gueltig}\n\n{nicht_du}",
+        html=f"""<html><body style="{mailtexte.RAHMEN}">
         <p>{anrede}</p>
-        <p>Dein Konto{zur_domain} ist angelegt. Bitte bestätige noch deine
-        E-Mail-Adresse:</p>
-        <p><a href="{ziel}" style="{_KNOPF}">E-Mail-Adresse bestätigen</a></p>
-        <p style="{_KLEIN}">Der Link gilt {BESTAETIGUNG_GUELTIG_STUNDEN} Stunden
-        und genau einmal. Danach bist du angemeldet. Falls du dich nicht
-        registriert hast, kannst du diese Nachricht ignorieren – ohne den
-        Link entsteht kein nutzbares Konto.</p>
-        <p style="{_ROH}">{ziel}</p>
+        <p>{angelegt}</p>
+        <p><a href="{ziel}" style="{mailtexte.KNOPF}">{T("bestaetigung.knopf")}</a></p>
+        <p style="{mailtexte.KLEIN}">{gueltig} {nicht_du}</p>
+        <p style="{mailtexte.ROH}">{ziel}</p>
         </body></html>""")
 
 
-def _mail_passwort(email: str, ziel: str) -> None:
+def _mail_passwort(email: str, ziel: str,
+                   sprache: str = sprachen.STANDARD) -> None:
+    T = lambda k, **w: mailtexte.t(k, sprache, **w)  # noqa: E731
+    gueltig = T("passwort.gueltig", minuten=PASSWORT_LINK_GUELTIG_MINUTEN)
+    nicht_du = T("passwort.nicht_du")
     post.senden(
         email,
-        "Neues Passwort für websecureaudit",
-        f"Du hast ein neues Passwort angefordert. Hier ist der Link:\n\n"
-        f"{ziel}\n\n"
-        f"Er gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten und genau einmal. "
-        f"Sobald du das neue Passwort gesetzt hast, werden alle offenen "
-        f"Anmeldungen beendet.\n\n"
-        f"Falls du das nicht warst, kannst du diese Nachricht ignorieren – "
-        f"dein bisheriges Passwort gilt unverändert weiter.",
-        html=f"""<html><body style="{_RAHMEN}">
-        <p>Du hast ein neues Passwort für <strong>websecureaudit</strong>
-        angefordert.</p>
-        <p><a href="{ziel}" style="{_KNOPF}">Neues Passwort setzen</a></p>
-        <p style="{_KLEIN}">Der Link gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten
-        und genau einmal. Sobald du das neue Passwort gesetzt hast, werden
-        alle offenen Anmeldungen beendet. Falls du das nicht warst, kannst du
-        diese Nachricht ignorieren – dein bisheriges Passwort gilt unverändert
-        weiter.</p>
-        <p style="{_ROH}">{ziel}</p>
+        T("passwort.betreff"),
+        f'{T("passwort.angefordert")}\n\n{ziel}\n\n{gueltig}\n\n{nicht_du}',
+        html=f"""<html><body style="{mailtexte.RAHMEN}">
+        <p>{T("passwort.angefordert_html")}</p>
+        <p><a href="{ziel}" style="{mailtexte.KNOPF}">{T("passwort.knopf")}</a></p>
+        <p style="{mailtexte.KLEIN}">{gueltig} {nicht_du}</p>
+        <p style="{mailtexte.ROH}">{ziel}</p>
         </body></html>""")
 
 
-def _mail_konto_besteht(email: str, ziel: str) -> None:
+def _mail_konto_besteht(email: str, ziel: str,
+                        sprache: str = sprachen.STANDARD) -> None:
     """Antwort auf eine Registrierung mit bereits vergebener Adresse.
 
     Statt „Adresse schon vergeben“ auf der Seite – das waere eine Auskunft
     an jeden, der sie eintippt – geht der Hinweis ins Postfach, das dem
-    Konto gehoert.
+    Konto gehoert. Und weil es dem Konto gehoert, gilt dessen Sprache.
     """
+    T = lambda k, **w: mailtexte.t(k, sprache, **w)  # noqa: E731
+    gueltig = T("besteht.gueltig", minuten=PASSWORT_LINK_GUELTIG_MINUTEN)
+    nicht_du = T("besteht.nicht_du")
     post.senden(
         email,
-        "Du hast bereits ein Konto bei websecureaudit",
-        f"Für diese Adresse besteht bereits ein Konto. Deshalb haben wir kein "
-        f"zweites angelegt.\n\n"
-        f"Falls du dein Passwort nicht mehr weißt, setz hier ein neues:\n\n"
-        f"{ziel}\n\n"
-        f"Der Link gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten und genau einmal.\n\n"
-        f"Falls du das nicht warst, kannst du diese Nachricht ignorieren – an "
-        f"deinem Konto hat sich nichts geändert.",
-        html=f"""<html><body style="{_RAHMEN}">
-        <p>Für diese Adresse besteht bereits ein Konto bei
-        <strong>websecureaudit</strong>. Deshalb haben wir kein zweites
-        angelegt.</p>
-        <p>Falls du dein Passwort nicht mehr weißt:</p>
-        <p><a href="{ziel}" style="{_KNOPF}">Neues Passwort setzen</a></p>
-        <p style="{_KLEIN}">Der Link gilt {PASSWORT_LINK_GUELTIG_MINUTEN} Minuten
-        und genau einmal. Falls du das nicht warst, kannst du diese Nachricht
-        ignorieren – an deinem Konto hat sich nichts geändert.</p>
-        <p style="{_ROH}">{ziel}</p>
+        T("besteht.betreff"),
+        f'{T("besteht.text")}\n\n{T("besteht.falls_vergessen")}\n\n'
+        f'{ziel}\n\n{gueltig}\n\n{nicht_du}',
+        html=f"""<html><body style="{mailtexte.RAHMEN}">
+        <p>{T("besteht.html")}</p>
+        <p>{T("besteht.falls_vergessen_html")}</p>
+        <p><a href="{ziel}" style="{mailtexte.KNOPF}">{T("passwort.knopf")}</a></p>
+        <p style="{mailtexte.KLEIN}">{gueltig} {nicht_du}</p>
+        <p style="{mailtexte.ROH}">{ziel}</p>
         </body></html>""")
