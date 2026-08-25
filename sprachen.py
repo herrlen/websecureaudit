@@ -71,8 +71,11 @@ def mit_praefix(pfad: str, sprache: str) -> str:
 # nicht in app.py, weil auch das Portal die Antwort braucht: Seine Fusszeile
 # verweist auf die Verkaufsseite, und ein Verweis auf /en/impressum liefe
 # ins Leere, solange das Impressum nur deutsch ist.
-ENGLISCHE_SEITEN: set[str] = {"/", "/hilfe", "/kontakt",
-                              "/impressum", "/widerruf"}
+ENGLISCHE_SEITEN: set[str] = {
+    "/", "/hilfe", "/kontakt",
+    "/impressum", "/widerruf", "/datenschutz", "/nutzungsbedingungen",
+    "/auftragsverarbeitung",
+}
 
 
 def seiten_link(pfad: str, sprache: str) -> str:

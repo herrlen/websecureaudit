@@ -109,7 +109,6 @@ def test_fusszeile_verweist_nur_dorthin_wo_es_englisch_gibt(klient):
     for ziel in re.findall(r'href="[^"]*?(/en/[^"]*)"', seite):
         assert ziel[3:] in sprachen.ENGLISCHE_SEITEN, ziel
     assert "/en/hilfe" in seite
-    assert "/en/datenschutz" not in seite
 
 
 # ---------------------------------------------------------------------------

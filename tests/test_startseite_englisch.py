@@ -116,15 +116,18 @@ def test_kein_deutsches_wort_auf_der_englischen_seite(wort):
 def test_englische_seite_verlinkt_englische_ziele():
     """Englisch, wo es die Seite gibt – deutsch, wo nicht.
 
-    Bis zum 2026-08-25 forderte dieser Test hier `/en/datenschutz`. Das
-    war die falsche Erwartung: Die Datenschutzerklärung ist noch nicht
-    übersetzt, die Adresse lieferte 404. Der Test hatte den Fehler
-    festgeschrieben, statt ihn zu finden.
+    Geprüft wird die Regel gegen die Liste, nicht gegen eine feste
+    Auswahl: Sie ist seit dem 2026-08-25 zweimal gewachsen, und beide
+    Male stand hier die falsche Erwartung.
     """
+    import re
     seite = _seite("/en")
-    assert 'href="/en/impressum"' in seite      # übersetzt
-    assert 'href="/datenschutz"' in seite       # noch nicht übersetzt
-    assert 'href="/en/datenschutz"' not in seite
+    for ziel in re.findall(r'href="(/[^"#]*)"', seite):
+        if ziel.startswith("/en/"):
+            assert ziel[3:] in sprachen.ENGLISCHE_SEITEN, ziel
+        elif ziel in ("/beispiel-report",):
+            continue                     # kommt aus dem Werkzeug, nur deutsch
+    assert 'href="/en/impressum"' in seite
     assert 'action="/en"' in seite
 
 

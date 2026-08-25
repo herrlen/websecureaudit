@@ -125,9 +125,15 @@ def test_sitemap_fuehrt_beide_fassungen(monkeypatch):
     assert "<loc>https://websecureaudit.de/en/widerruf</loc>" not in xml
 
 
-def test_noch_nicht_uebersetzte_seiten_bleiben_verriegelt():
-    """Die Liste wächst; geprüft wird, was gerade noch fehlt."""
+def test_der_riegel_haelt_was_nicht_freigegeben_ist(monkeypatch):
+    """Gepatcht statt vom echten Stand abhängig.
+
+    Dreimal hat diese Prüfung einen Pfad als Beispiel genommen, der danach
+    übersetzt wurde. Geprüft wird die Regel: Was nicht in ENGLISCH_FERTIG
+    steht, antwortet nicht auf Englisch.
+    """
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/"})
     app = anwendung.create_app()
-    for pfad in ("/en/datenschutz", "/en/nutzungsbedingungen",
-                 "/en/auftragsverarbeitung", "/en/system-audit"):
+    for pfad in ("/en/hilfe", "/en/kontakt", "/en/datenschutz"):
         assert app.dispatch("GET", pfad).status_code == 404, pfad
+    assert app.dispatch("GET", "/en").status_code == 200

@@ -17,8 +17,9 @@ import app as anwendung          # noqa: E402
 import rechtstexte              # noqa: E402
 import sprachen                 # noqa: E402
 
-# Welche Rechtstexte es auf Englisch gibt. Wächst mit der Übersetzung.
-UEBERSETZT = ["/impressum", "/widerruf"]
+# Welche Rechtstexte es auf Englisch gibt.
+UEBERSETZT = ["/impressum", "/widerruf", "/datenschutz",
+              "/nutzungsbedingungen", "/auftragsverarbeitung"]
 
 
 def _seite(pfad: str) -> str:
@@ -65,6 +66,12 @@ def test_der_vorbehalt_steht_vor_dem_text(pfad):
     ("/impressum", "Verbraucher"), ("/impressum", "Angaben nach"),
     ("/widerruf", "Widerrufsrecht"), ("/widerruf", "Vertrag"),
     ("/widerruf", "Prüfungen"), ("/widerruf", "Verbraucher"),
+    ("/datenschutz", "Verantwortlicher"), ("/datenschutz", "Speicherdauer"),
+    ("/datenschutz", "Grundlage"), ("/datenschutz", "Einwilligung"),
+    ("/nutzungsbedingungen", "Haftung"), ("/nutzungsbedingungen", "Anbieter"),
+    ("/nutzungsbedingungen", "Kontingent"),
+    ("/auftragsverarbeitung", "Auftragnehmer"),
+    ("/auftragsverarbeitung", "Weisung"), ("/auftragsverarbeitung", "Löschung"),
 ])
 def test_kein_deutsches_wort_uebrig(pfad, wort):
     assert wort not in _sichtbarer_text(_seite("/en" + pfad))
@@ -79,19 +86,26 @@ def test_kein_verweis_auf_eine_englische_seite_die_es_nicht_gibt():
             assert rest in sprachen.ENGLISCHE_SEITEN, f"{pfad} zeigt auf {ziel}"
 
 
-def test_noch_nicht_uebersetzte_rechtstexte_bleiben_verriegelt():
+def test_die_system_audit_seite_bleibt_verriegelt():
+    """Als Einzige der Verkaufsseite noch nicht übersetzt."""
     app = anwendung.create_app()
-    for pfad in ("/en/datenschutz", "/en/nutzungsbedingungen",
-                 "/en/auftragsverarbeitung"):
-        assert app.dispatch("GET", pfad).status_code == 404, pfad
+    assert app.dispatch("GET", "/en/system-audit").status_code == 404
 
 
 def test_die_deutschen_fassungen_sind_unberuehrt():
     for pfad in UEBERSETZT:
         text = _sichtbarer_text(_seite(pfad))
         assert "courtesy translation" not in text
-    assert "Angaben nach § 5 DDG" in _sichtbarer_text(_seite("/impressum"))
-    assert "Muster-Widerrufsformular" in _sichtbarer_text(_seite("/widerruf"))
+    proben = {
+        "/impressum": "Angaben nach § 5 DDG",
+        "/widerruf": "Muster-Widerrufsformular",
+        "/datenschutz": "Das ist das Empfindlichste, was wir speichern",
+        "/nutzungsbedingungen": "Wer eine Prüfung beauftragen darf",
+        "/auftragsverarbeitung": "Der Vertrag kommt zustande",
+    }
+    for pfad, satz in proben.items():
+        text = " ".join(_sichtbarer_text(_seite(pfad)).split())
+        assert satz in text, pfad
 
 
 def test_das_musterformular_nennt_das_deutsche_original():
@@ -108,3 +122,32 @@ def test_der_vorbehalt_ist_fuer_jede_seite_derselbe():
     gesetzt = rechtstexte.mit_vorbehalt("/impressum", "<p>x</p>")
     assert 'href="/impressum"' in gesetzt
     assert gesetzt.index("courtesy") < gesetzt.index("<p>x</p>")
+
+
+def test_die_abschnittsnummern_stimmen_ueberein():
+    """Die Texte zitieren einander – „siehe Abschnitt 5" muss stimmen.
+
+    Wäre die englische Fassung anders nummeriert, zeigte jeder
+    Querverweis auf den falschen Abschnitt. Das fällt beim Lesen nicht
+    auf und beim Berufen darauf zu spät.
+    """
+    for pfad in ("/datenschutz", "/nutzungsbedingungen",
+                 "/auftragsverarbeitung"):
+        deutsch = re.findall(r"<h2>(\d+[ab]?)\.", _seite(pfad))
+        englisch = re.findall(r"<h2>(\d+[ab]?)\.", _seite("/en" + pfad))
+        assert deutsch == englisch, f"{pfad}: {deutsch} vs {englisch}"
+        assert deutsch, f"{pfad}: keine nummerierten Abschnitte gefunden"
+
+
+def test_der_avv_nennt_denselben_unterauftragsverarbeiter():
+    """Ein Vertrag, der in zwei Sprachen verschiedene Dritte nennt, wäre kaputt."""
+    for pfad in ("/auftragsverarbeitung", "/en/auftragsverarbeitung"):
+        seite = _seite(pfad)
+        assert "Mittwald CM Service GmbH" in seite
+        assert "32339 Espelkamp" in seite
+
+
+def test_die_aufsichtsbehoerde_behaelt_ihren_namen():
+    """Eigennamen werden nicht übersetzt – man muss sie finden können."""
+    englisch = _seite("/en/datenschutz")
+    assert "Der Hamburgische Beauftragte für Datenschutz" in englisch

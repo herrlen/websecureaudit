@@ -2145,21 +2145,39 @@ def _doc_page(title: str, body: str, aktiv: str = "",
     """
 
 
+def _rechtspfade(sprache: str) -> dict[str, str]:
+    """Die Querverweise zwischen den Rechtstexten, in der richtigen Sprache.
+
+    `seiten_link` und nicht `mit_praefix`: Solange nicht alle uebersetzt
+    sind, muessen die uebrigen auf die deutsche Adresse zeigen.
+    """
+    return {name: sprachen.seiten_link(pfad, sprache) for name, pfad in (
+        ("datenschutz", "/datenschutz"),
+        ("nutzung", "/nutzungsbedingungen"),
+        ("avv", "/auftragsverarbeitung"),
+        ("widerruf", "/widerruf"),
+        ("impressum", "/impressum"))}
+
+
+def _englischer_rechtstext(name: str, pfad: str, rumpf: str,
+                           sprache: str) -> str:
+    """Gemeinsames Geruest der englischen Rechtstexte samt Vorbehalt."""
+    kopf = rechtstexte.KOEPFE[name]
+    return _doc_page(kopf["titel"], rechtstexte.mit_vorbehalt(pfad, rumpf),
+                     pfad=pfad, aktiv=pfad, beschreibung=kopf["beschreibung"],
+                     seo_titel=kopf["seo_titel"], sprache=sprache)
+
+
 def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     if sprachen.normalisieren(sprache) != sprachen.STANDARD:
-        kopf = rechtstexte.KOEPFE["impressum"]
-        return _doc_page(
-            kopf["titel"],
-            rechtstexte.mit_vorbehalt(
-                "/impressum",
-                # seiten_link und nicht mit_praefix: Das Anfrageformular gibt
-            # es noch nicht auf Englisch, ein /en/system-audit waere ein 404.
+        # seiten_link: Das Anfrageformular gibt es noch nicht auf
+        # Englisch, ein /en/system-audit waere ein 404.
+        return _englischer_rechtstext(
+            "impressum", "/impressum",
             rechtstexte.impressum(a, sprachen.seiten_link("/system-audit",
-                                                          sprache))),
-            pfad="/impressum", aktiv="/impressum",
-            beschreibung=kopf["beschreibung"], seo_titel=kopf["seo_titel"],
-            sprache=sprache)
+                                                          sprache)),
+            sprache)
     return _doc_page("Impressum", f"""
         <h2>Angaben nach § 5 DDG</h2>
         <address>
@@ -2201,6 +2219,11 @@ def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
 
 def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
+    if sprachen.normalisieren(sprache) != sprachen.STANDARD:
+        return _englischer_rechtstext(
+            "datenschutz", "/datenschutz",
+            rechtstexte.datenschutz(a, _rechtspfade(sprache),
+                                    DATENSCHUTZ_STAND), sprache)
     return _doc_page("Datenschutzerklärung", f"""
         <h2>1. Verantwortlicher</h2>
         <address>
@@ -2609,6 +2632,13 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
 
 def _nutzungsbedingungen_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
+    if sprachen.normalisieren(sprache) != sprachen.STANDARD:
+        return _englischer_rechtstext(
+            "nutzungsbedingungen", "/nutzungsbedingungen",
+            rechtstexte.nutzungsbedingungen(
+                a, _rechtspfade(sprache), bezahlung.PRUEFUNGEN_JE_KAUF,
+                html.escape(bezahlung.preis_text()), DATENSCHUTZ_STAND),
+            sprache)
     return _doc_page("Nutzungsbedingungen", f"""
         <p>Diese Bedingungen gelten für die kostenlose Prüfung auf
            websecureaudit.de und für das Kundenportal auf
@@ -2760,6 +2790,11 @@ def _auftragsverarbeitung_html(sprache: str = sprachen.STANDARD) -> str:
     Art. 28 Abs. 3 diesen Vertrag in Textform.
     """
     a = ANBIETER
+    if sprachen.normalisieren(sprache) != sprachen.STANDARD:
+        return _englischer_rechtstext(
+            "auftragsverarbeitung", "/auftragsverarbeitung",
+            rechtstexte.auftragsverarbeitung(a, _rechtspfade(sprache),
+                                             DATENSCHUTZ_STAND), sprache)
     return _doc_page("Vertrag zur Auftragsverarbeitung", f"""
         <p><strong>Kurz gesagt:</strong> Diesen Vertrag brauchen Sie nur, wenn
            Sie im Portal einen Zugang zu Ihrem Redaktionssystem oder Shop
@@ -2944,19 +2979,9 @@ def _auftragsverarbeitung_html(sprache: str = sprachen.STANDARD) -> str:
 def _widerruf_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     if sprachen.normalisieren(sprache) != sprachen.STANDARD:
-        kopf = rechtstexte.KOEPFE["widerruf"]
-        # seiten_link: Nutzungsbedingungen und Datenschutz sind noch nicht
-        # uebersetzt; dorthin fuehrt weiterhin die deutsche Adresse.
-        pfade = {name: sprachen.seiten_link(pfad, sprache) for name, pfad in (
-            ("nutzung", "/nutzungsbedingungen"),
-            ("datenschutz", "/datenschutz"), ("impressum", "/impressum"))}
-        return _doc_page(
-            kopf["titel"],
-            rechtstexte.mit_vorbehalt("/widerruf",
-                                      rechtstexte.widerruf(a, pfade)),
-            pfad="/widerruf", aktiv="/widerruf",
-            beschreibung=kopf["beschreibung"], seo_titel=kopf["seo_titel"],
-            sprache=sprache)
+        return _englischer_rechtstext(
+            "widerruf", "/widerruf",
+            rechtstexte.widerruf(a, _rechtspfade(sprache)), sprache)
     return _doc_page("Widerrufsbelehrung", f"""
         <p>Diese Belehrung gilt für den <strong>kostenpflichtigen Kauf weiterer
            Prüfungen</strong>. Die kostenlose Prüfung über das Formular ist kein
