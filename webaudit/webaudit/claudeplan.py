@@ -518,5 +518,9 @@ def generate(result: ScanResult, plan: dict, out_dir: str | Path) -> dict:
         "connectors": connectors,
         "task_count": len(tasks),
         "gated": len([t for t in tasks if t["gate"]]),
+        # Die Titel und die Befunde selbst: Der Bericht setzt den Titel in
+        # seiner Sprache, "manual" bleibt der deutsche Wortlaut fuer alles,
+        # was den Plan direkt liest (tasks.json, PROJEKTPLAN.md).
         "manual": [f.title for f in result.issues if not f.claude_fixable],
+        "manual_findings": [f for f in result.issues if not f.claude_fixable],
     }

@@ -220,3 +220,42 @@ def test_jeder_nachweis_hat_titel_und_wann_auf_englisch():
     fehlt = [k for k, v in EVIDENCE_ITEMS.items()
              if not v.get("titel_en") or not v.get("wann_en")]
     assert fehlt == [], f"ohne englische Fassung: {fehlt}"
+
+
+def test_die_ausgabe_reicht_die_sprache_durch():
+    """render_html, render_markdown und die Mails nehmen `sprache` entgegen."""
+    import inspect
+
+    from webaudit.report import (render_email_html, render_email_text,
+                                 render_html, render_markdown)
+    for fn in (render_html, render_markdown, render_email_html,
+               render_email_text):
+        assert "sprache" in inspect.signature(fn).parameters, fn.__name__
+
+
+def test_markdown_nimmt_den_englischen_befundtext():
+    from webaudit.models import Category, Finding, ScanResult, Severity
+    from webaudit.report import render_markdown
+
+    befund = Finding(id="mail.spf.missing", category=Category.SECURITY,
+                     severity=Severity.MEDIUM, title="Kein SPF-Eintrag",
+                     summary="Ohne SPF gibt es keine Angabe darüber.")
+    ergebnis = ScanResult(target="https://beispiel.de", findings=[befund])
+    # Die echten Bauteile statt einer nachgebauten Zusammenfassung – so
+    # prüft der Test denselben Weg, den die Anwendung geht.
+    import tempfile
+    from pathlib import Path
+
+    from webaudit import claudeplan, roadmap, scoring
+    from webaudit.config import RateCard
+
+    zusammen = scoring.summarize(ergebnis)
+    plan = roadmap.build(ergebnis, RateCard())
+    with tempfile.TemporaryDirectory() as ordner:
+        claude = claudeplan.generate(ergebnis, plan, Path(ordner))
+
+    deutsch = render_markdown(ergebnis, zusammen, plan, claude)
+    englisch = render_markdown(ergebnis, zusammen, plan, claude, sprache="en")
+    assert "Kein SPF-Eintrag" in deutsch
+    assert "No SPF record" in englisch
+    assert "Kein SPF-Eintrag" not in englisch

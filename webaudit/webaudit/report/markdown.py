@@ -1,6 +1,7 @@
 """Markdown-Report – für Tickets, E-Mails und Versionierung im Repo."""
 from __future__ import annotations
 
+from .. import befundtexte
 from ..models import Category, ScanResult, Severity
 
 ICON = {Severity.BLOCKER: "⛔", Severity.CRITICAL: "🔴", Severity.HIGH: "🟠",
@@ -28,7 +29,7 @@ def _money(v: float) -> str:
 
 
 def render_markdown(result: ScanResult, summary: dict, plan: dict,
-                    claude: dict) -> str:
+                    claude: dict, sprache: str = "de") -> str:
     L: list[str] = []
     stack = result.stack
     gate = result.gate
@@ -53,7 +54,7 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
         if gate.blockers:
             L += ["### Blocker", ""]
             for f in gate.blockers:
-                L.append(f"- ⛔ **{f.title}** (`{f.id}`)"
+                L.append(f"- ⛔ **{befundtexte.text(f, 'title', sprache)}** (`{f.id}`)"
                          + (f" – {', '.join(f.frameworks[:3])}" if f.frameworks else ""))
             L.append("")
         if gate.open_scope:
@@ -94,7 +95,7 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
                 continue
             L += [f"### {cat.label_de}", ""]
             for f in cat_findings:
-                L.append(f"#### {ICON[f.severity]} {f.title}")
+                L.append(f"#### {ICON[f.severity]} {befundtexte.text(f, 'title', sprache)}")
                 L.append("")
                 meta = [f"`{f.id}`",
                         f"Aufwand {f.effort_hours[0]}–{f.effort_hours[1]} h",
@@ -126,7 +127,7 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
               f"{plan['currency']}", "",
               "| Maßnahme | Schwere | Stunden | Kosten |", "|---|---|---|---|"]
         for item in phase.items:
-            L.append(f"| {item.finding.title} | {item.finding.severity.label_de} | "
+            L.append(f"| {befundtexte.text(item.finding, 'title', sprache)} | {item.finding.severity.label(sprache)} | "
                      f"{item.hours_min}–{item.hours_max} | "
                      f"{_money(item.cost_min)}–{_money(item.cost_max)} |")
         L.append("")
@@ -152,6 +153,12 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
     L += ["", f"Artefakte: `{claude['dir']}`", ""]
     if claude["manual"]:
         L += ["**Manuell einzuplanen:**", ""]
-        L += [f"- {m}" for m in claude["manual"]]
+        # Ueber die Befunde statt ueber die fertigen Titel – nur so greift
+        # der Katalog. Aeltere Ergebnisdateien haben das Feld nicht.
+        manuell = claude.get("manual_findings")
+        if manuell:
+            L += [f"- {befundtexte.text(f, 'title', sprache)}" for f in manuell]
+        else:
+            L += [f"- {m}" for m in claude["manual"]]
         L.append("")
     return "\n".join(L)

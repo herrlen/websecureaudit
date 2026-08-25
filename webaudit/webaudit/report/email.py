@@ -14,6 +14,7 @@ from __future__ import annotations
 import html as html_mod
 from typing import Any
 
+from .. import befundtexte
 from ..models import ScanResult, Severity
 
 VERDICT = {
@@ -130,7 +131,7 @@ def _ladezeit_block(result: ScanResult) -> str:
 
 def render_email_html(result: ScanResult, summary: dict, plan: dict,
                       claude: dict, report_url: str = "",
-                      absender: str = "") -> str:
+                      absender: str = "", sprache: str = "de") -> str:
     gate = result.gate
     verdict = gate.verdict if gate else "REVIEW_REQUIRED"
     farbe, hintergrund, kurz = VERDICT.get(verdict, VERDICT["REVIEW_REQUIRED"])
@@ -152,8 +153,8 @@ def render_email_html(result: ScanResult, summary: dict, plan: dict,
         f'<tr><td style="padding:9px 12px;border-bottom:1px solid #eceae4;">'
         f'<span style="display:inline-block;font-size:11px;font-weight:700;'
         f'color:{SEV_COLOR.get(f.severity.key, "#52514e")};text-transform:uppercase;'
-        f'letter-spacing:.04em;">{_e(f.severity.label_de)}</span><br>'
-        f'<span style="font-size:14px;color:#0b0b0b;">{_e(f.title)}</span><br>'
+        f'letter-spacing:.04em;">{_e(f.severity.label(sprache))}</span><br>'
+        f'<span style="font-size:14px;color:#0b0b0b;">{_e(befundtexte.text(f, 'title', sprache))}</span><br>'
         f'<span style="font-size:12px;color:#898781;">'
         f'{_e(f.category.label_de)} · {f.effort_hours[0]}–{f.effort_hours[1]} h</span>'
         f'</td></tr>'
@@ -307,7 +308,8 @@ def _ladezeit_zeilen(result: ScanResult) -> list[str]:
 
 
 def render_email_text(result: ScanResult, summary: dict, plan: dict,
-                      claude: dict, report_url: str = "") -> str:
+                      claude: dict, report_url: str = "",
+                      sprache: str = "de") -> str:
     gate = result.gate
     counts = summary["counts"]
     host = result.target.replace("https://", "").replace("http://", "").rstrip("/")
@@ -345,7 +347,7 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
         "-" * 62,
     ]
     for i, f in enumerate(top, 1):
-        zeilen += [f"{i}. [{f.severity.label_de}] {f.title}",
+        zeilen += [f"{i}. [{f.severity.label(sprache)}] {befundtexte.text(f, 'title', sprache)}",
                    f"   {f.category.label_de} · {f.effort_hours[0]}-{f.effort_hours[1]} h"
                    f" · {f.id}"]
     zeilen.append("")

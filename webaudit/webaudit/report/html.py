@@ -10,6 +10,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
+from .. import befundtexte
 from ..models import Category, ScanResult, Severity
 
 TEMPLATES = Path(__file__).parent / "templates"
@@ -244,7 +245,14 @@ def _environment() -> Environment:
 
 
 def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
-                version: str = "1.0") -> str:
+                version: str = "1.0", sprache: str = "de") -> str:
+    """Der Bericht als HTML.
+
+    `sprache` steuert die Befundtexte und die Beschriftungen der
+    Aufzaehlungen. Der Rumpf der Vorlage ist derzeit deutsch – deshalb
+    steht REPORTSPRACHEN in app.py noch auf ("de",) und die Sprachwahl
+    erscheint nicht.
+    """
     from ..controls import LEGAL_BASELINE, STANDARDS
     from ..scope import QUESTIONS
 
@@ -261,7 +269,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
     verdict = (result.gate.verdict if result.gate else "REVIEW_REQUIRED")
     v_color, v_bg, v_mark = VERDICT_STYLE.get(verdict, VERDICT_STYLE["REVIEW_REQUIRED"])
 
-    legend = [(s.key, s.label_de, SEVERITY_COLOR[s.key])
+    legend = [(s.key, s.label(sprache), SEVERITY_COLOR[s.key])
               for s in (Severity.BLOCKER, Severity.CRITICAL, Severity.HIGH,
                         Severity.MEDIUM, Severity.LOW, Severity.CONDITIONAL,
                         Severity.OK)]
@@ -275,7 +283,12 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         verdict_text=_verdict_text(result, summary), gate=result.gate,
         verdict_color=v_color, verdict_bg=v_bg, verdict_mark=v_mark,
         severity_glyph=SEVERITY_GLYPH, status_label=STATUS_LABEL,
-        severity_label={s.key: s.label_de for s in Severity},
+        severity_label={s.key: s.label(sprache) for s in Severity},
+        sprache=sprache,
+        # Die Vorlage liest die Befundtexte hierueber statt direkt vom
+        # Objekt – so greift der Katalog aus befundtexte.py.
+        btext=lambda befund, feld: befundtexte.text(befund, feld, sprache),
+        kategorie_label={c.key: c.label(sprache) for c in Category},
         severity_legend=legend, donut=donut, psi=psi,
         stufen_farbe=STUFEN_FARBE, stufen_label=STUFEN_LABEL,
         scope=scope_data, scope_questions=QUESTIONS,
