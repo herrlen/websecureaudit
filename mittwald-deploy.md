@@ -23,7 +23,11 @@ REMOTE=ssh.schmalge.project.host:/home/p-apz27n/html/websecureaudit-y4irc
 SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
 
 # Landingpage
-rsync -av -e "$SSH_P" app.py start.sh requirements.txt README.md "$REMOTE/"
+# Die Textmodule gehoeren dazu: app.py importiert sie, ohne sie startet
+# die Seite nicht. Am 2026-08-25 kamen sechs neue hinzu.
+rsync -av -e "$SSH_P" app.py start.sh requirements.txt README.md \
+  sprachen.py landingtexte.py seitentexte.py rechtstexte.py \
+  mailtexte.py meldungen.py portaltexte.py "$REMOTE/"
 
 # Prüfwerkzeug (nur nötig, wenn sich webaudit/ geändert hat)
 rsync -a --delete --exclude __pycache__ -e "$SSH_P" webaudit/ "$REMOTE/webaudit-src/"
@@ -215,7 +219,10 @@ SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
 ZIEL=ssh.schmalge.project.host:/home/p-apz27n/html/websecureaudit-jgns3
 
 rsync -a --exclude __pycache__ -e "$SSH_P" portal/ "$ZIEL/"
-rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py post.py auftraege.py "$ZIEL/"
+rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py post.py auftraege.py \
+  sprachen.py portaltexte.py mailtexte.py meldungen.py landingtexte.py \
+  seitentexte.py rechtstexte.py bezahlung.py geheimnis.py zugaenge.py \
+  matomo.py pdf_fallback.py app.py "$ZIEL/"
 ```
 
 **`PORTAL_SECRET` und `CSRF_SECRET` müssen in der `.env` des Portals stehen.**
