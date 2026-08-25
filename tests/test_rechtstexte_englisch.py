@@ -86,10 +86,17 @@ def test_kein_verweis_auf_eine_englische_seite_die_es_nicht_gibt():
             assert rest in sprachen.ENGLISCHE_SEITEN, f"{pfad} zeigt auf {ziel}"
 
 
-def test_die_system_audit_seite_bleibt_verriegelt():
-    """Als Einzige der Verkaufsseite noch nicht übersetzt."""
+def test_die_verkaufsseite_ist_vollstaendig():
+    """Seit dem 2026-08-25 gibt es jede Seite auch auf Englisch.
+
+    Was fehlt, ist der Beispiel-Report – er kommt aus dem Prüfwerkzeug und
+    ist mit dessen 175 Befundtexten deutsch.
+    """
     app = anwendung.create_app()
-    assert app.dispatch("GET", "/en/system-audit").status_code == 404
+    for pfad in sorted(sprachen.ENGLISCHE_SEITEN):
+        adresse = sprachen.mit_praefix(pfad, "en")
+        assert app.dispatch("GET", adresse).status_code == 200, adresse
+    assert app.dispatch("GET", "/en/beispiel-report").status_code == 404
 
 
 def test_die_deutschen_fassungen_sind_unberuehrt():

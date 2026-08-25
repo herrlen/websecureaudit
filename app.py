@@ -3201,179 +3201,157 @@ def _system_audit_html(form: dict[str, str] | None = None,
     elif erfolg:
         hinweis = f'<div class="status" role="status">{html.escape(erfolg)}</div>'
 
-    return _doc_page("System Audit", f"""
-        <p>Das kostenlose Audit prüft, was von außen sichtbar ist. Das System-Audit geht
-           mit einem Lesezugang hinter die Anmeldung – für Shopsysteme, CMS, CRM und
-           eigene Webanwendungen. Es ist kostenpflichtig und beginnt immer mit einer
-           Anfrage, nie mit einem Zugang.</p>
+    T = seitentexte.texte(
+        seitentexte.SYSTEMAUDIT, sprache,
+        datenschutz=sprachen.seiten_link("/datenschutz", sprache),
+        beispiel=BEISPIEL_REPORT, mail=ANBIETER["mail"])
+    p_selbst = sprachen.seiten_link("/system-audit", sprache)
+    return _doc_page(T["titel"], f"""
+        <p>{T['einleitung']}</p>
 
-        <h2>Vorgehensweise</h2>
+        <h2>{T['h_vorgehen']}</h2>
         <ol class="steps">
           <li><span class="step" aria-hidden="true">1</span>
-            <h3>Anfrage</h3>
-            <p>Du schilderst kurz, um welches System es geht und worum es dir dabei
-               geht. Zugangsdaten gehören <strong>nicht</strong> in dieses Formular.</p></li>
+            <h3>{T['s1.h3']}</h3>
+            <p>{T['s1.p']}</p></li>
           <li><span class="step" aria-hidden="true">2</span>
-            <h3>Vorgespräch und Angebot</h3>
-            <p>Wir klären den Umfang und was geprüft werden soll. Du bekommst ein
-               schriftliches Angebot mit Aufwand und Preis. Erst danach geht es weiter.</p></li>
+            <h3>{T['s2.h3']}</h3>
+            <p>{T['s2.p']}</p></li>
           <li><span class="step" aria-hidden="true">3</span>
-            <h3>Zugang einrichten</h3>
-            <p>Du legst ein eigenes Konto mit Leserechten an – kein geteiltes
-               Admin-Passwort. Je nach System auch API-Token, Basic-Auth oder
-               Session-Cookie. Der Zugang gilt nur für den vereinbarten Zeitraum.</p></li>
+            <h3>{T['s3.h3']}</h3>
+            <p>{T['s3.p']}</p></li>
           <li><span class="step" aria-hidden="true">4</span>
-            <h3>Prüfung</h3>
-            <p>Öffentlicher Teil automatisiert, Backend je nach System automatisiert oder
-               manuell. Es wird nur gelesen: nichts geändert, nichts installiert,
-               nichts gelöscht.</p></li>
+            <h3>{T['s4.h3']}</h3>
+            <p>{T['s4.p']}</p></li>
           <li><span class="step" aria-hidden="true">5</span>
-            <h3>Bericht und Besprechung</h3>
-            <p>Du bekommst den Bericht mit Freigabeurteil, Einzelbefunden, Phasenplan
-               und Kostenindikation – auf Wunsch mit Durchsprache.</p></li>
+            <h3>{T['s5.h3']}</h3>
+            <p>{T['s5.p']}</p></li>
           <li><span class="step" aria-hidden="true">6</span>
-            <h3>Zugang entziehen</h3>
-            <p>Nach Abschluss löschst du das Konto beziehungsweise widerrufst den Token.
-               Das ist Teil des Ablaufs, keine Bitte am Rande.</p></li>
+            <h3>{T['s6.h3']}</h3>
+            <p>{T['s6.p']}</p></li>
         </ol>
 
-        <h2>Ladezeit: gemessen, nicht geschätzt</h2>
-        <p>Beim System-Audit gilt dasselbe wie bei der kostenlosen Prüfung: Die
-           Ladezeit kommt aus <strong>Google PageSpeed Insights</strong> und nicht
-           aus einer eigenen Faustregel. Der Bericht führt dazu getrennt auf:</p>
+        <h2>{T['h_ladezeit']}</h2>
+        <p>{T['ladezeit.intro']}</p>
         <ul>
-          <li><strong>Den Laborwert.</strong> Google Lighthouse misst unter
-            genormten Bedingungen – gedrosseltes Mobilfunknetz,
-            Mittelklassegerät, leerer Cache. Reproduzierbar, und damit die
-            Grundlage, um vorher und nachher zu vergleichen. Enthalten sind
-            LCP, FCP, Speed Index, Total Blocking Time und CLS mit
-            Einzelbewertung.</li>
-          <li><strong>Die Felddaten.</strong> Was echte Besucher in den letzten
-            28 Tagen erlebt haben, aus dem Chrome UX Report. Das ist der Wert,
-            nach dem Google rankt. Jede Metrik erscheint als
-            <strong>Tortendiagramm</strong>: wie viele Besucher gut,
-            verbesserungswürdig oder schlecht bedient wurden. Eine einzelne Zahl
-            verschweigt genau das – ein mittelmäßiger Schnitt kann heißen, dass
-            alle mittelmäßig laden, oder dass die meisten sehr schnell laden und
-            eine Minderheit sehr langsam. Nur der zweite Fall hat eine klare
-            Ursache.</li>
-          <li><strong>Die Einzelmaßnahmen.</strong> Lighthouse beziffert je
-            Maßnahme den Zeitgewinn in Sekunden und das eingesparte Volumen. Der
-            Bericht sortiert danach, sodass die Reihenfolge der Arbeit
-            feststeht.</li>
+          <li>{T['ladezeit.labor']}</li>
+          <li>{T['ladezeit.feld']}</li>
+          <li>{T['ladezeit.massnahmen']}</li>
         </ul>
-        <p>Hat eine Domain zu wenig Verkehr, veröffentlicht Google keine
-           Felddaten. Der Bericht sagt das dann ausdrücklich, statt eine Lücke zu
-           lassen – es ist keine schlechte Note, sondern eine Auskunft über die
-           Datenlage.</p>
+        <p>{T['ladezeit.wenig']}</p>
 
-        <h2>Anfrage stellen</h2>
+        <h2>{T['h_anfrage']}</h2>
         <div class="card">
-          <form method="post" action="/system-audit">
+          <form method="post" action="{p_selbst}">
             {_csrf_feld()}
             <div class="form-grid">
               <div>
-                <label for="sa-name">Name</label>
+                <label for="sa-name">{T['f.name']}</label>
                 <input id="sa-name" name="name" type="text" value="{wert("name")}" required>
               </div>
               <div>
-                <label for="sa-firma">Firma <span class="field-hint inline">(optional)</span></label>
+                <label for="sa-firma">{T['f.firma']} <span class="field-hint inline">{T['f.optional']}</span></label>
                 <input id="sa-firma" name="firma" type="text" value="{wert("firma")}">
               </div>
               <div>
-                <label for="sa-domain">Domain</label>
+                <label for="sa-domain">{T['f.domain']}</label>
                 <input id="sa-domain" name="domain" type="text" placeholder="beispiel.de"
                        value="{wert("domain")}" required>
               </div>
               <div>
-                <label for="sa-system">Eingesetztes System</label>
+                <label for="sa-system">{T['f.system']}</label>
                 <input id="sa-system" name="system" type="text"
-                       placeholder="WooCommerce, Shopware, TYPO3, eigene Anwendung …"
+                       placeholder="{T['f.system_platzhalter']}"
                        value="{wert("system")}" required>
               </div>
               <div>
-                <label for="sa-email">E-Mail</label>
+                <label for="sa-email">{T['f.email']}</label>
                 <input id="sa-email" name="email" type="email" value="{wert("email")}" required>
               </div>
               <div>
-                <label for="sa-nachricht">Worum geht es?</label>
+                <label for="sa-nachricht">{T['f.nachricht']}</label>
                 <textarea id="sa-nachricht" name="nachricht" aria-describedby="sa-hint"
                           required>{wert("nachricht")}</textarea>
-                <p class="field-hint" id="sa-hint">Bitte keine Zugangsdaten, keine
-                  Passwörter, keine Token. Der Zugang wird später separat vereinbart.</p>
+                <p class="field-hint" id="sa-hint">{T['f.nachricht_hinweis']}</p>
               </div>
               <div class="consent">
                 <input id="sa-consent" name="consent" type="checkbox" value="ja" required>
-                <label for="sa-consent">Ich habe die
-                  <a href="/datenschutz">Datenschutzbestimmungen</a> gelesen und bin damit
-                  einverstanden, dass meine Angaben zur Bearbeitung dieser Anfrage
-                  verarbeitet werden.</label>
+                <label for="sa-consent">{T['f.consent']}</label>
               </div>
-              <button type="submit">Anfrage senden</button>
+              <button type="submit">{T['f.absenden']}</button>
             </div>
           </form>
           {hinweis}
         </div>
 
-        <h2>Code-Analyse</h2>
-        <p>Von außen ist der Quelltext unsichtbar – die häufigsten schweren Fehler
-           stecken aber genau dort. Liegt der Code vor (Repository-Zugang oder
-           Archiv), wird er zusätzlich gegen einen festen Regelkatalog geprüft:</p>
+        <h2>{T['h_code']}</h2>
+        <p>{T['code.intro']}</p>
         <ul>
-          <li><strong>Geheimnisse im Code</strong> – Schlüssel, Token, Passwörter,
-            versehentlich eingecheckte <code>.env</code>-Dateien</li>
-          <li><strong>SQL ohne Platzhalter</strong>, unescapte Ausgaben, fehlende
-            Eingabebereinigung – die Wege zu SQL-Injection und XSS</li>
-          <li><strong>Fehlende Rechte- und Nonce-Prüfungen</strong> vor
-            schreibenden Aktionen</li>
-          <li><strong>Tracking vor der Einwilligung</strong> im Template</li>
-          <li><strong>Entwicklungsartefakte</strong> im Auslieferungsstand:
-            Debug-Ausgaben, Testzugänge, offene Konfiguration</li>
+          <li>{T['code.1']}</li>
+          <li>{T['code.2']}</li>
+          <li>{T['code.3']}</li>
+          <li>{T['code.4']}</li>
+          <li>{T['code.5']}</li>
         </ul>
-        <p>Das Ergebnis ist eine Liste mit Datei und Zeile, dazu die Regel, die
-           verletzt wurde – nachvollziehbar und wiederholbar prüfbar.</p>
+        <p>{T['code.ergebnis']}</p>
 
-        <h2>Was du bekommst</h2>
+        <h2>{T['h_bekommst']}</h2>
         <ul>
-          <li>Bericht über den öffentlichen und den angemeldeten Teil</li>
-          <li>Befunde aus der Code-Analyse mit Datei und Zeile, sofern Code vorliegt</li>
-          <li>Benutzerkonten, Rollen und verwaiste Zugänge</li>
-          <li>Plugin- und Theme-Stände samt bekannter Schwachstellen</li>
-          <li>Ausstehende Updates mit Dringlichkeit</li>
-          <li>Konfigurationsfehler und Systemdiagnose</li>
-          <li>Phasenplan mit Aufwand und Kostenindikation</li>
+          <li>{T['b.1']}</li>
+          <li>{T['b.2']}</li>
+          <li>{T['b.3']}</li>
+          <li>{T['b.4']}</li>
+          <li>{T['b.5']}</li>
+          <li>{T['b.6']}</li>
+          <li>{T['b.7']}</li>
         </ul>
 
         <div class="note">
-          <p>Wie ein Bericht aussieht, zeigt der
-             <a href="/beispiel-report">Beispiel-Report</a>. Fragen vorab beantworten wir
-             unter <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a>.</p>
+          <p>{T['schluss']}</p>
         </div>
     """, aktiv="/system-audit", pfad="/system-audit",
-        beschreibung=("System-Audit mit Lesezugang für Shopsysteme, CMS, CRM und eigene Webanwendungen: Vorgehensweise in sechs Schritten, Ladezeitmessung und Anfrageformular."),
-        seo_titel="System-Audit mit Lesezugang ins Backend und Anfrage", sprache=sprache)
+        beschreibung=T["beschreibung"],
+        seo_titel=T["seo_titel"], sprache=sprache)
 
 
-def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
-    """Prüft die Anfrage und schickt sie an den Anbieter."""
-    pflicht = {"name": "deinen Namen", "domain": "die Domain",
-               "system": "das eingesetzte System", "email": "deine E-Mail-Adresse",
-               "nachricht": "eine kurze Beschreibung"}
+def _send_system_audit_request(form: dict[str, str], client_ip: str,
+                               sprache: str = sprachen.STANDARD) -> str:
+    """Prüft die Anfrage und schickt sie an den Anbieter.
+
+    Die Mail selbst bleibt deutsch: Sie geht an den Anbieter, nicht an den
+    Absender. Uebersetzt werden nur die Meldungen, die der Absender auf der
+    Seite zu sehen bekommt.
+    """
+    # Feldname -> (deutscher Einschub, Schluessel fuers englische Wort)
+    pflicht = {"name": ("deinen Namen", "feld.name"),
+               "domain": ("die Domain", "feld.domain"),
+               "system": ("das eingesetzte System", "feld.system"),
+               "email": ("deine E-Mail-Adresse", "feld.email"),
+               "nachricht": ("eine kurze Beschreibung", "feld.nachricht")}
     _csrf_pruefen(form)
-    for feld, text in pflicht.items():
+    for feld, (text, schluessel) in pflicht.items():
         if not (form.get(feld) or "").strip():
-            raise ValueError(f"Bitte gib {text} an.")
+            # Der Schluessel statt des deutschen Worts: sprachen.t setzt
+            # ihn in der Zielsprache ein. Auf Deutsch bleibt der fertige
+            # Satz an der Ausnahme stehen, wie ueberall.
+            raise EingabeFehler(f"Bitte gib {text} an.", "sa.feld_fehlt",
+                                feld=sprachen.t(schluessel, "en"))
     email = form["email"].strip()
     if email.count("@") != 1 or "." not in email.split("@")[1]:
-        raise ValueError("Bitte gib eine gültige E-Mail-Adresse ein.")
+        raise EingabeFehler("Bitte gib eine gültige E-Mail-Adresse ein.",
+                            "fehler.email_ungueltig")
     if form.get("consent") != "ja":
-        raise ValueError("Bitte bestätige die Datenschutzbestimmungen.")
+        raise EingabeFehler("Bitte bestätige die Datenschutzbestimmungen.",
+                            "fehler.consent")
     if not _smtp_configured():
-        raise ValueError("Der Versand ist derzeit nicht konfiguriert. Bitte "
-                         f"schreib an {ANBIETER['mail']}.")
+        raise EingabeFehler("Der Versand ist derzeit nicht konfiguriert. Bitte "
+                            f"schreib an {ANBIETER['mail']}.",
+                            "sa.kein_versand", mail=ANBIETER["mail"])
     if client_ip and _rate_limited(f"sa:{client_ip}"):
-        raise ValueError(f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Anfragen pro Stunde "
-                         "möglich. Bitte später erneut versuchen.")
+        raise EingabeFehler(
+            f"Es sind maximal {AUDIT_MAX_PER_WINDOW} Anfragen pro Stunde "
+            "möglich. Bitte später erneut versuchen.",
+            "sa.zu_viele", anzahl=AUDIT_MAX_PER_WINDOW)
 
     felder = [("Name", form["name"]), ("Firma", form.get("firma", "–")),
               ("Domain", form["domain"]), ("System", form["system"]),
@@ -3388,8 +3366,7 @@ def _send_system_audit_request(form: dict[str, str], client_ip: str) -> str:
         f"<h2>Nachricht</h2><p>{html.escape(form['nachricht'].strip())}</p>")
     _send_mail(ANBIETER["mail"], f"System-Audit-Anfrage: {form['domain'].strip()}",
                text, koerper, reply_to=email)
-    return ("Danke, deine Anfrage ist angekommen. Wir melden uns in der Regel "
-            "innerhalb von zwei Werktagen.")
+    return sprachen.t("sa.erfolg", sprache)
 
 
 # Der Beispiel-Report ist ein eigenstaendiges Dokument mit eigener
@@ -3664,15 +3641,19 @@ def create_app() -> WebSecureAuditApp:
     def system_audit(form: dict[str, str]) -> Response:
         if form.get(METHODE_FELD) == "POST":
             try:
-                meldung = _send_system_audit_request(form, form.get(CLIENT_IP_FIELD, ""))
+                meldung = _send_system_audit_request(
+                    form, form.get(CLIENT_IP_FIELD, ""), _sprache(form))
                 return Response(_system_audit_html(sprache=_sprache(form), erfolg=meldung), 200)
             except ValueError as exc:
-                return Response(_system_audit_html(form, sprache=_sprache(form), fehler=str(exc)), 200)
+                return Response(_system_audit_html(
+                    form, sprache=_sprache(form),
+                    fehler=_fehlertext(exc, _sprache(form))), 200)
             except Exception:  # noqa: BLE001 - Versandfehler nicht durchreichen
                 _LOG.exception("System-Audit-Anfrage konnte nicht versendet werden")
-                return Response(_system_audit_html(form, sprache=_sprache(form), fehler=(
-                    "Die Anfrage konnte gerade nicht versendet werden. Bitte "
-                    f"schreib an {ANBIETER['mail']}.")), 200)
+                return Response(_system_audit_html(
+                    form, sprache=_sprache(form),
+                    fehler=sprachen.t("sa.versand_fehl", _sprache(form),
+                                      mail=ANBIETER["mail"])), 200)
         return Response(_system_audit_html(sprache=_sprache(form)), 200)
 
     @app.route("/impressum", methods=("GET",))

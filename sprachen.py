@@ -72,7 +72,7 @@ def mit_praefix(pfad: str, sprache: str) -> str:
 # verweist auf die Verkaufsseite, und ein Verweis auf /en/impressum liefe
 # ins Leere, solange das Impressum nur deutsch ist.
 ENGLISCHE_SEITEN: set[str] = {
-    "/", "/hilfe", "/kontakt",
+    "/", "/hilfe", "/kontakt", "/system-audit",
     "/impressum", "/widerruf", "/datenschutz", "/nutzungsbedingungen",
     "/auftragsverarbeitung",
 }
@@ -230,6 +230,38 @@ TEXTE: dict[str, dict[str, str]] = {
               "Minuten an {empfaenger} gesendet.",
         "en": "The report for {domain} is being generated and will be sent "
               "to {empfaenger} within a few minutes."},
+
+    # Anfrage zum System-Audit
+    "feld.name": {"de": "deinen Namen", "en": "your name"},
+    "feld.domain": {"de": "die Domain", "en": "the domain"},
+    "feld.system": {
+        "de": "das eingesetzte System", "en": "the system in use"},
+    "feld.email": {
+        "de": "deine E-Mail-Adresse", "en": "your email address"},
+    "feld.nachricht": {
+        "de": "eine kurze Beschreibung", "en": "a short description"},
+    "sa.feld_fehlt": {
+        "de": "Bitte gib {feld} an.", "en": "Please provide {feld}."},
+    "sa.kein_versand": {
+        "de": "Der Versand ist derzeit nicht konfiguriert. Bitte schreib an "
+              "{mail}.",
+        "en": "Sending is not configured at the moment. Please write to "
+              "{mail}."},
+    "sa.zu_viele": {
+        "de": "Es sind maximal {anzahl} Anfragen pro Stunde möglich. Bitte "
+              "später erneut versuchen.",
+        "en": "At most {anzahl} enquiries per hour are possible. Please try "
+              "again later."},
+    "sa.versand_fehl": {
+        "de": "Die Anfrage konnte gerade nicht versendet werden. Bitte "
+              "schreib an {mail}.",
+        "en": "The enquiry could not be sent just now. Please write to "
+              "{mail}."},
+    "sa.erfolg": {
+        "de": "Danke, deine Anfrage ist angekommen. Wir melden uns in der "
+              "Regel innerhalb von zwei Werktagen.",
+        "en": "Thank you, your enquiry has arrived. We usually get back "
+              "within two working days."},
 
     # Das Angebot, wenn das Tageskontingent aufgebraucht ist
     "kauf.angebot": {

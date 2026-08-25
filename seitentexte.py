@@ -487,6 +487,244 @@ HILFE: dict[str, dict[str, str]] = {
 }
 
 
+SYSTEMAUDIT: dict[str, dict[str, str]] = {
+    "titel": {"de": "System Audit", "en": "System audit"},
+    "seo_titel": {
+        "de": "System-Audit mit Lesezugang ins Backend und Anfrage",
+        "en": "System audit with read access to the backend, and enquiry"},
+    "beschreibung": {
+        "de": "System-Audit mit Lesezugang für Shopsysteme, CMS, CRM und "
+              "eigene Webanwendungen: Vorgehensweise in sechs Schritten, "
+              "Ladezeitmessung und Anfrageformular.",
+        "en": "System audit with read access for shop platforms, CMS, CRM "
+              "and custom web applications: six-step procedure, load time "
+              "measurement and enquiry form."},
+    "einleitung": {
+        "de": "Das kostenlose Audit prüft, was von außen sichtbar ist. Das "
+              "System-Audit geht mit einem Lesezugang hinter die Anmeldung – "
+              "für Shopsysteme, CMS, CRM und eigene Webanwendungen. Es ist "
+              "kostenpflichtig und beginnt immer mit einer Anfrage, nie mit "
+              "einem Zugang.",
+        "en": "The free audit checks what is visible from outside. The "
+              "system audit goes behind the login with read access – for "
+              "shop platforms, CMS, CRM and custom web applications. It is "
+              "paid and always begins with an enquiry, never with an "
+              "access."},
+
+    "h_vorgehen": {"de": "Vorgehensweise", "en": "How it proceeds"},
+    "s1.h3": {"de": "Anfrage", "en": "Enquiry"},
+    "s1.p": {
+        "de": "Du schilderst kurz, um welches System es geht und worum es dir "
+              "dabei geht. Zugangsdaten gehören <strong>nicht</strong> in "
+              "dieses Formular.",
+        "en": "You briefly describe which system is involved and what matters "
+              "to you about it. Credentials do <strong>not</strong> belong in "
+              "this form."},
+    "s2.h3": {
+        "de": "Vorgespräch und Angebot", "en": "Initial talk and quotation"},
+    "s2.p": {
+        "de": "Wir klären den Umfang und was geprüft werden soll. Du bekommst "
+              "ein schriftliches Angebot mit Aufwand und Preis. Erst danach "
+              "geht es weiter.",
+        "en": "We settle the scope and what is to be checked. You get a "
+              "written quotation with effort and price. Only after that does "
+              "it continue."},
+    "s3.h3": {"de": "Zugang einrichten", "en": "Set up access"},
+    "s3.p": {
+        "de": "Du legst ein eigenes Konto mit Leserechten an – kein geteiltes "
+              "Admin-Passwort. Je nach System auch API-Token, Basic-Auth oder "
+              "Session-Cookie. Der Zugang gilt nur für den vereinbarten "
+              "Zeitraum.",
+        "en": "You create a dedicated account with read rights – not a shared "
+              "admin password. Depending on the system also an API token, "
+              "basic auth or a session cookie. The access applies only for "
+              "the agreed period."},
+    "s4.h3": {"de": "Prüfung", "en": "The audit"},
+    "s4.p": {
+        "de": "Öffentlicher Teil automatisiert, Backend je nach System "
+              "automatisiert oder manuell. Es wird nur gelesen: nichts "
+              "geändert, nichts installiert, nichts gelöscht.",
+        "en": "The public part automated, the backend automated or manual "
+              "depending on the system. Only reading takes place: nothing "
+              "changed, nothing installed, nothing deleted."},
+    "s5.h3": {
+        "de": "Bericht und Besprechung", "en": "Report and discussion"},
+    "s5.p": {
+        "de": "Du bekommst den Bericht mit Freigabeurteil, Einzelbefunden, "
+              "Phasenplan und Kostenindikation – auf Wunsch mit Durchsprache.",
+        "en": "You get the report with a release verdict, individual "
+              "findings, a phase plan and a cost indication – with a "
+              "walkthrough if you want one."},
+    "s6.h3": {"de": "Zugang entziehen", "en": "Revoke access"},
+    "s6.p": {
+        "de": "Nach Abschluss löschst du das Konto beziehungsweise widerrufst "
+              "den Token. Das ist Teil des Ablaufs, keine Bitte am Rande.",
+        "en": "When it is done you delete the account or revoke the token. "
+              "That is part of the procedure, not a request on the side."},
+
+    "h_ladezeit": {
+        "de": "Ladezeit: gemessen, nicht geschätzt",
+        "en": "Load time: measured, not estimated"},
+    "ladezeit.intro": {
+        "de": "Beim System-Audit gilt dasselbe wie bei der kostenlosen "
+              "Prüfung: Die Ladezeit kommt aus <strong>Google PageSpeed "
+              "Insights</strong> und nicht aus einer eigenen Faustregel. Der "
+              "Bericht führt dazu getrennt auf:",
+        "en": "The same applies to the system audit as to the free scan: "
+              "load time comes from <strong>Google PageSpeed Insights</strong> "
+              "and not from a rule of thumb of our own. The report lists "
+              "separately:"},
+    "ladezeit.labor": {
+        "de": "<strong>Den Laborwert.</strong> Google Lighthouse misst unter "
+              "genormten Bedingungen – gedrosseltes Mobilfunknetz, "
+              "Mittelklassegerät, leerer Cache. Reproduzierbar, und damit die "
+              "Grundlage, um vorher und nachher zu vergleichen. Enthalten "
+              "sind LCP, FCP, Speed Index, Total Blocking Time und CLS mit "
+              "Einzelbewertung.",
+        "en": "<strong>The lab value.</strong> Google Lighthouse measures "
+              "under standardised conditions – throttled mobile network, "
+              "mid-range device, empty cache. Reproducible, and therefore the "
+              "basis for comparing before and after. Included are LCP, FCP, "
+              "Speed Index, Total Blocking Time and CLS, each rated "
+              "individually."},
+    "ladezeit.feld": {
+        "de": "<strong>Die Felddaten.</strong> Was echte Besucher in den "
+              "letzten 28 Tagen erlebt haben, aus dem Chrome UX Report. Das "
+              "ist der Wert, nach dem Google rankt. Jede Metrik erscheint als "
+              "<strong>Tortendiagramm</strong>: wie viele Besucher gut, "
+              "verbesserungswürdig oder schlecht bedient wurden. Eine "
+              "einzelne Zahl verschweigt genau das – ein mittelmäßiger "
+              "Schnitt kann heißen, dass alle mittelmäßig laden, oder dass "
+              "die meisten sehr schnell laden und eine Minderheit sehr "
+              "langsam. Nur der zweite Fall hat eine klare Ursache.",
+        "en": "<strong>The field data.</strong> What real visitors "
+              "experienced over the past 28 days, from the Chrome UX Report. "
+              "That is the number Google ranks on. Each metric appears as a "
+              "<strong>pie chart</strong>: how many visitors were served "
+              "well, adequately or badly. A single number hides exactly that "
+              "– a mediocre average can mean everyone loads mediocrely, or "
+              "that most load very fast and a minority very slowly. Only the "
+              "second case has a clear cause."},
+    "ladezeit.massnahmen": {
+        "de": "<strong>Die Einzelmaßnahmen.</strong> Lighthouse beziffert je "
+              "Maßnahme den Zeitgewinn in Sekunden und das eingesparte "
+              "Volumen. Der Bericht sortiert danach, sodass die Reihenfolge "
+              "der Arbeit feststeht.",
+        "en": "<strong>The individual actions.</strong> Lighthouse quantifies "
+              "the time saved in seconds and the bytes saved for each action. "
+              "The report sorts by that, so the order of work is settled."},
+    "ladezeit.wenig": {
+        "de": "Hat eine Domain zu wenig Verkehr, veröffentlicht Google keine "
+              "Felddaten. Der Bericht sagt das dann ausdrücklich, statt eine "
+              "Lücke zu lassen – es ist keine schlechte Note, sondern eine "
+              "Auskunft über die Datenlage.",
+        "en": "If a domain has too little traffic, Google publishes no field "
+              "data. The report then says so explicitly instead of leaving a "
+              "gap – it is not a bad mark but a statement about the data "
+              "available."},
+
+    "h_anfrage": {"de": "Anfrage stellen", "en": "Make an enquiry"},
+    "f.name": {"de": "Name", "en": "Name"},
+    "f.firma": {"de": "Firma", "en": "Company"},
+    "f.optional": {"de": "(optional)", "en": "(optional)"},
+    "f.domain": {"de": "Domain", "en": "Domain"},
+    "f.system": {"de": "Eingesetztes System", "en": "System in use"},
+    "f.system_platzhalter": {
+        "de": "WooCommerce, Shopware, TYPO3, eigene Anwendung …",
+        "en": "WooCommerce, Shopware, TYPO3, custom application …"},
+    "f.email": {"de": "E-Mail", "en": "Email"},
+    "f.nachricht": {"de": "Worum geht es?", "en": "What is it about?"},
+    "f.nachricht_hinweis": {
+        "de": "Bitte keine Zugangsdaten, keine Passwörter, keine Token. Der "
+              "Zugang wird später separat vereinbart.",
+        "en": "Please no credentials, no passwords, no tokens. Access is "
+              "agreed separately later."},
+    "f.consent": {
+        "de": "Ich habe die <a href=\"{datenschutz}\">Datenschutzbestimmungen</a> "
+              "gelesen und bin damit einverstanden, dass meine Angaben zur "
+              "Bearbeitung dieser Anfrage verarbeitet werden.",
+        "en": "I have read the <a href=\"{datenschutz}\">privacy policy</a> and "
+              "agree that my details are processed in order to handle this "
+              "enquiry."},
+    "f.absenden": {"de": "Anfrage senden", "en": "Send enquiry"},
+
+    "h_code": {"de": "Code-Analyse", "en": "Code analysis"},
+    "code.intro": {
+        "de": "Von außen ist der Quelltext unsichtbar – die häufigsten "
+              "schweren Fehler stecken aber genau dort. Liegt der Code vor "
+              "(Repository-Zugang oder Archiv), wird er zusätzlich gegen "
+              "einen festen Regelkatalog geprüft:",
+        "en": "From outside the source code is invisible – yet the most "
+              "common serious faults sit precisely there. If the code is "
+              "available (repository access or an archive), it is checked "
+              "additionally against a fixed set of rules:"},
+    "code.1": {
+        "de": "<strong>Geheimnisse im Code</strong> – Schlüssel, Token, "
+              "Passwörter, versehentlich eingecheckte "
+              "<code>.env</code>-Dateien",
+        "en": "<strong>Secrets in the code</strong> – keys, tokens, "
+              "passwords, <code>.env</code> files checked in by accident"},
+    "code.2": {
+        "de": "<strong>SQL ohne Platzhalter</strong>, unescapte Ausgaben, "
+              "fehlende Eingabebereinigung – die Wege zu SQL-Injection und "
+              "XSS",
+        "en": "<strong>SQL without placeholders</strong>, unescaped output, "
+              "missing input sanitisation – the routes to SQL injection and "
+              "XSS"},
+    "code.3": {
+        "de": "<strong>Fehlende Rechte- und Nonce-Prüfungen</strong> vor "
+              "schreibenden Aktionen",
+        "en": "<strong>Missing permission and nonce checks</strong> before "
+              "writing actions"},
+    "code.4": {
+        "de": "<strong>Tracking vor der Einwilligung</strong> im Template",
+        "en": "<strong>Tracking before consent</strong> in the template"},
+    "code.5": {
+        "de": "<strong>Entwicklungsartefakte</strong> im Auslieferungsstand: "
+              "Debug-Ausgaben, Testzugänge, offene Konfiguration",
+        "en": "<strong>Development leftovers</strong> in the shipped state: "
+              "debug output, test accounts, open configuration"},
+    "code.ergebnis": {
+        "de": "Das Ergebnis ist eine Liste mit Datei und Zeile, dazu die "
+              "Regel, die verletzt wurde – nachvollziehbar und wiederholbar "
+              "prüfbar.",
+        "en": "The result is a list with file and line, plus the rule that "
+              "was broken – traceable and repeatably verifiable."},
+
+    "h_bekommst": {"de": "Was du bekommst", "en": "What you get"},
+    "b.1": {
+        "de": "Bericht über den öffentlichen und den angemeldeten Teil",
+        "en": "Report on the public and the signed-in part"},
+    "b.2": {
+        "de": "Befunde aus der Code-Analyse mit Datei und Zeile, sofern Code "
+              "vorliegt",
+        "en": "Findings from the code analysis with file and line, if code is "
+              "available"},
+    "b.3": {
+        "de": "Benutzerkonten, Rollen und verwaiste Zugänge",
+        "en": "User accounts, roles and orphaned access"},
+    "b.4": {
+        "de": "Plugin- und Theme-Stände samt bekannter Schwachstellen",
+        "en": "Plugin and theme versions with their known vulnerabilities"},
+    "b.5": {
+        "de": "Ausstehende Updates mit Dringlichkeit",
+        "en": "Pending updates with their urgency"},
+    "b.6": {
+        "de": "Konfigurationsfehler und Systemdiagnose",
+        "en": "Configuration errors and system diagnostics"},
+    "b.7": {
+        "de": "Phasenplan mit Aufwand und Kostenindikation",
+        "en": "Phase plan with effort and cost indication"},
+    "schluss": {
+        "de": "Wie ein Bericht aussieht, zeigt der "
+              "<a href=\"{beispiel}\">Beispiel-Report</a>. Fragen vorab "
+              "beantworten wir unter <a href=\"mailto:{mail}\">{mail}</a>.",
+        "en": "What a report looks like is shown by the "
+              "<a href=\"{beispiel}\">example report</a>. We answer questions "
+              "beforehand at <a href=\"mailto:{mail}\">{mail}</a>."},
+}
+
+
 def texte(tabelle: dict[str, dict[str, str]], sprache: str,
           **werte) -> dict[str, str]:
     """Eine Seitentabelle in einer Sprache, Platzhalter eingesetzt."""
