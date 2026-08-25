@@ -140,6 +140,142 @@ TEXTE.update({
     },
 })
 
+# --- TLS und Zertifikat (checks/tls.py) -------------------------------------
+TEXTE.update({
+    "sec.tls.verification_off": {
+        "title": {"en": "Certificate validation disabled for this scan"},
+        "summary": {"en": "The scan ran with --insecure. Statements about the "
+                          "validity of the certificate chain are therefore "
+                          "not dependable."},
+    },
+    "sec.tls.invalid_cert": {
+        "title": {"en": "TLS certificate is invalid"},
+        "summary": {"en": "Browsers show a security warning – a killer for "
+                          "trust and conversion, business-critical for "
+                          "shops."},
+        "recommendation": {"en": "Check the certificate chain and host name, "
+                                 "reissue the certificate (Let's Encrypt with "
+                                 "auto-renewal, for instance)."},
+    },
+    "sec.tls.unreachable": {
+        "title": {"en": "TLS check not possible"},
+        "summary": {"en": "Connection to {host}:{port} failed."},
+    },
+    "sec.tls.expiry": {
+        "title": {"en": {
+            "abgelaufen": "TLS certificate has expired",
+            "kuerze": "TLS certificate expires very soon",
+            "bald": "TLS certificate expires soon",
+            "ok": "TLS certificate valid"}},
+        "summary": {"en": "Remaining validity: {tage} days (valid until "
+                          "{bis})."},
+        "recommendation": {"en": {
+            "abgelaufen": "Set up automatic renewal (certbot/ACME) and "
+                          "monitoring for remaining validity below 21 days.",
+            "kuerze": "Set up automatic renewal (certbot/ACME) and monitoring "
+                      "for remaining validity below 21 days.",
+            "bald": "Set up automatic renewal (certbot/ACME) and monitoring "
+                    "for remaining validity below 21 days."}},
+    },
+    "sec.tls.weak_protocol": {
+        "title": {"en": "Outdated TLS protocol ({protokoll})"},
+        "summary": {"en": "Old TLS versions are considered insecure and are "
+                          "no longer accepted under PCI DSS."},
+        "recommendation": {"en": "Allow only TLS 1.2 and 1.3."},
+    },
+    "sec.tls.protocol": {
+        "title": {"en": "TLS protocol up to date ({protokoll})"},
+        "summary": {"en": "Cipher: {cipher} ({bits} bit)"},
+    },
+    "sec.tls.legacy_enabled": {
+        "title": {"en": "Outdated TLS versions are still enabled"},
+        "summary": {"en": "The server accepts {versionen} – downgrade attacks "
+                          "and a compliance breach (PCI DSS)."},
+        "recommendation": {"en": "In nginx/Apache allow only `TLSv1.2 "
+                                 "TLSv1.3`."},
+    },
+})
+
+# --- Offen erreichbare Pfade (checks/exposure.py) ---------------------------
+# Die Titel kommen aus den Tabellen im Modul; eine ID trifft dabei zwei Faelle
+# (vorhanden ist bei security.txt gut, sonst schlecht) - deshalb Varianten.
+def _offen(titel_en: str) -> dict:
+    """Ein Pfad, der nicht offen sein sollte. Immer derselbe Aufbau."""
+    return {
+        "title": {"en": {"offen": titel_en}},
+        "summary": {"en": {"offen": "`{pfad}` returns HTTP 200 with the "
+                                    "expected content."}},
+    }
+
+
+TEXTE.update({
+    "expo.git": _offen("Git repository publicly reachable"),
+    "expo.env": _offen(".env file publicly reachable"),
+    "expo.svn": _offen("SVN metadata public"),
+    "expo.dsstore": _offen(".DS_Store public"),
+    "expo.composer": _offen("composer.json publicly readable"),
+    "expo.packagejson": _offen("package.json publicly readable"),
+    "expo.phpinfo": _offen("phpinfo() publicly reachable"),
+    "expo.serverstatus": _offen("Apache server-status public"),
+    "expo.wpconfig.bak": _offen("Backup of wp-config.php reachable"),
+    "expo.wpconfig.tilde": _offen("wp-config.php~ reachable"),
+    "expo.wpconfig.txt": _offen("wp-config.txt reachable"),
+    "expo.debuglog": _offen("WordPress debug.log public"),
+    "expo.uploads_listing": _offen("Directory listing in /uploads/"),
+    "expo.wp_users": _offen("User list through the WP REST API"),
+    "expo.xmlrpc": _offen("XML-RPC active"),
+    "expo.wp_readme": _offen("WordPress readme.html (reveals the version)"),
+    "expo.wp_install": _offen("install.php reachable"),
+    "expo.securitytxt": {
+        "title": {"en": {"ok": "security.txt present"}},
+        "summary": {"en": {"ok": "Good evidence of sound practice."}},
+    },
+    "expo.securitytxt.missing": {
+        "title": {"en": "security.txt missing"},
+        "summary": {"en": "Without /.well-known/security.txt, security "
+                          "researchers have no defined route for reporting."},
+        "recommendation": {"en": "Create `/.well-known/security.txt` with "
+                                 "Contact, Policy and Expires fields "
+                                 "(RFC 9116)."},
+    },
+    "expo.backup_archive": {
+        "title": {"en": "Backup archive publicly downloadable"},
+        "summary": {"en": "A publicly reachable backup typically contains "
+                          "database credentials, customer data and the "
+                          "complete source code."},
+        "recommendation": {"en": "Remove the archive immediately, rotate "
+                                 "credentials, check access logs for "
+                                 "downloads."},
+    },
+})
+
+# Die Empfehlungen zu den offenen Pfaden. Im Modul stehen sie in REMEDIATION;
+# was dort fehlt, bekommt den allgemeinen Satz.
+_EXPO_EMPFEHLUNG = {
+    "expo.git": "Remove the `.git` directory from the web root or block it "
+                "server-side (`location ~ /\\.git {{ deny all; }}`) and "
+                "rotate every secret contained in the repository.",
+    "expo.env": "Move `.env` out of the web root, block access to it and "
+                "rotate **every** credential it contains immediately.",
+    "expo.wp_users": "Block the REST API user endpoint for signed-out users "
+                     "(`rest_endpoints` filter) – it makes targeted password "
+                     "guessing harder.",
+    "expo.xmlrpc": "Block xmlrpc.php unless it is needed for Jetpack or an "
+                   "app.",
+    "expo.debuglog": "Disable `WP_DEBUG_LOG` or place the log file outside "
+                     "the web root, and delete the old file.",
+    "expo.uploads_listing": "Switch off directory listing (`autoindex off;` / "
+                            "`Options -Indexes`).",
+}
+for _id, _text in _EXPO_EMPFEHLUNG.items():
+    TEXTE[_id]["recommendation"] = {"en": {"offen": _text}}
+for _id in ("expo.svn", "expo.dsstore", "expo.composer", "expo.packagejson",
+            "expo.phpinfo", "expo.serverstatus", "expo.wpconfig.bak",
+            "expo.wpconfig.tilde", "expo.wpconfig.txt", "expo.wp_readme",
+            "expo.wp_install"):
+    TEXTE[_id]["recommendation"] = {"en": {
+        "offen": "Block access to `{pfad}` server-side or remove the file."}}
+
 FELDER = ("title", "summary", "recommendation", "manual_check")
 
 

@@ -82,8 +82,9 @@ def test_label_de_bleibt_erhalten():
 # Die schon übersetzten Module müssen vollständig sein
 # ---------------------------------------------------------------------------
 
-# Wächst mit jedem übersetzten Prüfmodul.
-FERTIGE_MODULE = ["mail"]
+# Wächst mit jedem übersetzten Prüfmodul. Der Wert ist das ID-Präfix:
+# tls.py vergibt IDs unter `sec.tls.`, nicht unter `tls.`.
+FERTIGE_MODULE = {"mail": "mail.", "tls": "sec.tls.", "exposure": "expo."}
 
 
 def _alle_befunde_des_moduls(name: str) -> list[Finding]:
@@ -110,7 +111,7 @@ def _alle_befunde_des_moduls(name: str) -> list[Finding]:
     return befunde
 
 
-@pytest.mark.parametrize("modul", FERTIGE_MODULE)
+@pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
 def test_fertiges_modul_ist_vollstaendig_uebersetzt(modul):
     offen = []
     for bid, gesetzt, _ in _alle_befunde_des_moduls(modul):
@@ -124,13 +125,55 @@ def test_fertiges_modul_ist_vollstaendig_uebersetzt(modul):
     assert offen == [], f"noch ohne englische Fassung: {offen}"
 
 
-@pytest.mark.parametrize("modul", FERTIGE_MODULE)
+@pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
 def test_kein_eintrag_ohne_zugehoerigen_befund(modul):
     """Ein Katalogeintrag ohne Befund ist toter Text."""
-    vorhanden = {bid for bid, _, _ in _alle_befunde_des_moduls(modul)}
+    praefix = FERTIGE_MODULE[modul]
+    vorhanden = ({bid for bid, _, _ in _alle_befunde_des_moduls(modul)}
+                 | set(_ids_aus_tabellen(modul)))
     verwaist = [k for k in bt.TEXTE
-                if k.split(".")[0] == modul and k not in vorhanden]
+                if k.startswith(praefix) and k not in vorhanden]
     assert verwaist == [], f"ohne zugehörigen Befund: {verwaist}"
+
+
+def _ids_aus_tabellen(name: str) -> list[str]:
+    """Befund-IDs, die nicht im Finding-Aufruf stehen, sondern in einer Tabelle.
+
+    exposure.py geht eine Liste von Pfaden durch und baut daraus die
+    Befunde; die ID ist dort eine Schleifenvariable. Der Sammler oben sieht
+    sie deshalb nicht – hier werden die Tabellen selbst gelesen.
+    """
+    import ast
+    import pathlib
+
+    quelle = pathlib.Path(__file__).resolve().parents[1] / "webaudit" / "checks"
+    baum = ast.parse((quelle / f"{name}.py").read_text(encoding="utf-8"))
+    ids = []
+    for k in ast.walk(baum):
+        if not isinstance(k, ast.Assign):
+            continue
+        ziel = getattr(k.targets[0], "id", "")
+        if not ziel.isupper() or not isinstance(k.value, ast.List):
+            continue
+        for eintrag in k.value.elts:
+            if isinstance(eintrag, ast.Tuple) and len(eintrag.elts) >= 2:
+                zweites = eintrag.elts[1]
+                if isinstance(zweites, ast.Constant) and isinstance(zweites.value, str):
+                    ids.append(zweites.value)
+    return ids
+
+
+def test_die_tabellengetriebenen_pfade_sind_uebersetzt():
+    """exposure.py: jede ID aus COMMON und WORDPRESS braucht einen Eintrag."""
+    offen = [i for i in _ids_aus_tabellen("exposure") if i not in bt.TEXTE]
+    assert offen == [], f"ohne englische Fassung: {offen}"
+    # Und jede davon muss die Variante "offen" oder "ok" bedienen.
+    ohne_variante = []
+    for i in _ids_aus_tabellen("exposure"):
+        titel = bt.TEXTE[i].get("title", {}).get("en")
+        if not isinstance(titel, dict) or not titel:
+            ohne_variante.append(i)
+    assert ohne_variante == [], f"ohne Variante: {ohne_variante}"
 
 
 def test_der_katalog_nennt_keine_unbekannten_felder():

@@ -86,9 +86,13 @@ def _check_path(ctx: Context, path: str, fid: str, title: str,
     if severity is Severity.OK:
         return Finding(id=fid, category=C, severity=Severity.OK,
                        title=f"{title} vorhanden", url=url,
+                       # Dieselbe ID trifft beide Faelle - vorhanden ist hier
+                       # gut, sonst schlecht. Die Variante entscheidet.
+                       werte={"pfad": path, "variante": "ok"},
                        summary="Guter Praxis-Nachweis.", effort_hours=(0, 0))
     return Finding(
         id=fid, category=C, severity=severity, title=title, url=url,
+        werte={"pfad": path, "variante": "offen"},
         summary=f"`{path}` liefert HTTP 200 mit erwartetem Inhalt.",
         evidence=[f"{url} → 200 ({page.bytes} Bytes)", body[:200].strip()],
         recommendation=REMEDIATION.get(

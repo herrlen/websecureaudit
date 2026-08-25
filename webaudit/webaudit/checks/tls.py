@@ -75,7 +75,8 @@ def run(ctx: Context) -> list[Finding]:
         return [Finding(
             id="sec.tls.unreachable", category=C, severity=Severity.INFO,
             title="TLS-Prüfung nicht möglich",
-            summary=f"Verbindung zu {host}:{port} fehlgeschlagen.",
+            werte={"host": host, "port": port},
+        summary=f"Verbindung zu {host}:{port} fehlgeschlagen.",
             evidence=[str(exc)], effort_hours=(0, 0))]
 
     cert = info.get("cert") or {}
@@ -89,16 +90,23 @@ def run(ctx: Context) -> list[Finding]:
             expires = dt.datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z").replace(
                 tzinfo=dt.timezone.utc)
             days = (expires - dt.datetime.now(dt.timezone.utc)).days
+            # Die Variante steht neben dem Titel, damit die englische
+            # Fassung dieselbe Unterscheidung treffen kann.
             if days < 0:
                 sev, title = Severity.CRITICAL, "TLS-Zertifikat ist abgelaufen"
+                stufe = "abgelaufen"
             elif days < 14:
                 sev, title = Severity.HIGH, "TLS-Zertifikat läuft in Kürze ab"
+                stufe = "kuerze"
             elif days < 30:
                 sev, title = Severity.MEDIUM, "TLS-Zertifikat läuft bald ab"
+                stufe = "bald"
             else:
                 sev, title = Severity.OK, "TLS-Zertifikat gültig"
+                stufe = "ok"
             out.append(Finding(
                 id="sec.tls.expiry", category=C, severity=sev, title=title,
+                werte={"tage": days, "bis": not_after, "variante": stufe},
                 summary=f"Restlaufzeit: {days} Tage (gültig bis {not_after}).",
                 evidence=[f"Aussteller: {_issuer(cert)}", f"Gültig bis: {not_after}"],
                 recommendation=("Automatische Erneuerung (certbot/ACME) einrichten "
@@ -117,6 +125,7 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="sec.tls.weak_protocol", category=C, severity=Severity.HIGH,
             title=f"Veraltetes TLS-Protokoll ({protocol})",
+            werte={"protokoll": protocol},
             summary="Alte TLS-Versionen gelten als unsicher und werden von "
                     "PCI-DSS nicht mehr akzeptiert.",
             evidence=[f"Ausgehandelt: {protocol}"],
@@ -128,6 +137,7 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="sec.tls.protocol", category=C, severity=Severity.OK,
             title=f"TLS-Protokoll aktuell ({protocol})",
+        werte={"protokoll": protocol, "cipher": cipher[0], "bits": cipher[2]},
             summary=f"Cipher: {cipher[0]} ({cipher[2]} Bit)",
             evidence=[f"{protocol} / {cipher[0]}"], effort_hours=(0, 0)))
 
@@ -141,6 +151,7 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="sec.tls.legacy_enabled", category=C, severity=Severity.MEDIUM,
             title="Veraltete TLS-Versionen sind weiterhin aktiviert",
+            werte={"versionen": ", ".join(legacy)},
             summary="Der Server akzeptiert " + ", ".join(legacy) +
                     " – Downgrade-Angriffe und Compliance-Verstoß (PCI-DSS).",
             evidence=legacy,
