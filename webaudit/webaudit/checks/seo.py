@@ -13,8 +13,10 @@ C = Category.SEO
 def _agg(ctx: Context, fid: str, title: str, severity: Severity, summary: str,
          evidence: list[str], recommendation: str,
          effort: tuple[float, float] = (1.0, 4.0),
-         fix_prompt: str = "", tags: list[str] | None = None) -> Finding:
+         fix_prompt: str = "", tags: list[str] | None = None,
+         werte: dict | None = None) -> Finding:
     return Finding(id=fid, category=C, severity=severity, title=title,
+                   werte=werte or {},
                    summary=summary, evidence=evidence[:12],
                    recommendation=recommendation, effort_hours=effort,
                    tags=tags or ["seo"], claude_fixable=bool(fix_prompt),
@@ -194,7 +196,8 @@ def _onpage(ctx: Context) -> list[Finding]:
                         "mit `alt=\"\"` auszeichnen.",
                         (2.0, 10.0),
                         "Ergänze beschreibende alt-Attribute für Produkt- und "
-                        "Inhaltsbilder; dekorative Bilder erhalten alt=\"\"."))
+                        "Inhaltsbilder; dekorative Bilder erhalten alt=\"\".",
+                        werte={"ohne": img_no_alt_total, "gesamt": img_total}))
     if thin and len(thin) > n * 0.4:
         out.append(_agg(ctx, "seo.thin_content", "Sehr wenig Textinhalt",
                         Severity.MEDIUM,
@@ -389,7 +392,8 @@ def _links(ctx: Context) -> list[Finding]:
             "Ziel korrigieren oder mit 301 auf die passende Nachfolgeseite "
             "weiterleiten.", (1.0, 6.0),
             "Korrigiere die toten internen Links bzw. richte 301-"
-            "Weiterleitungen auf die passenden Nachfolgeseiten ein."))
+            "Weiterleitungen auf die passenden Nachfolgeseiten ein.",
+            werte={"anzahl": len(tot_intern)}))
 
     if tot_extern:
         out.append(_agg(
@@ -401,7 +405,8 @@ def _links(ctx: Context) -> list[Finding]:
             tot_extern,
             "Ziel aktualisieren, auf eine Archivfassung verweisen oder den "
             "Link entfernen.", (0.5, 3.0),
-            "Prüfe die toten externen Links und aktualisiere oder entferne sie."))
+            "Prüfe die toten externen Links und aktualisiere oder entferne sie.",
+            werte={"anzahl": len(tot_extern)}))
 
     if ketten:
         out.append(_agg(
@@ -415,7 +420,7 @@ def _links(ctx: Context) -> list[Finding]:
             "Direkt auf das Endziel verlinken; serverseitige Ketten zu einer "
             "einzigen Weiterleitung zusammenfassen.", (0.5, 4.0),
             "Ersetze verkettete Weiterleitungen durch einen direkten Verweis "
-            "auf das Endziel."))
+            "auf das Endziel.", werte={"anzahl": len(ketten)}))
 
     if unsicher:
         out.append(_agg(
@@ -428,13 +433,16 @@ def _links(ctx: Context) -> list[Finding]:
             unsicher,
             "Interne Verweise auf https:// umstellen oder relativ notieren.",
             (0.5, 3.0),
-            "Stelle interne Verweise von http:// auf https:// um."))
+            "Stelle interne Verweise von http:// auf https:// um.",
+            werte={"anzahl": len(unsicher)}))
 
     # Keine stillen Grenzen: Wenn das Budget nicht gereicht hat, steht das da.
     if ungeprueft:
         out.append(Finding(
             id="seo.links.budget", category=C, severity=Severity.INFO,
             title=f"{ungeprueft} weitere Links nicht geprüft",
+            werte={"offen": ungeprueft, "geprueft": len(zu_pruefen),
+                   "gefunden": len(intern) + len(extern)},
             summary=f"Geprüft wurden {len(zu_pruefen)} von "
                     f"{len(intern) + len(extern)} gefundenen Links – zuerst die "
                     f"eigenen. Die Grenze steht in der Konfiguration "

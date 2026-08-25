@@ -1322,6 +1322,347 @@ TEXTE.update({
     },
 })
 
+# --- GEO: KI-Sichtbarkeit und Lokalisierung (checks/geo.py) -----------------
+TEXTE.update({
+    "geo.ai.blocked_crawlers": {
+        "title": {"en": "{anzahl} AI crawlers are blocked by robots.txt"},
+        "summary": {"en": "Systems that are locked out can neither cite nor "
+                          "link the site in AI answers. That may be "
+                          "deliberate (content protection) – for visibility "
+                          "it is a knock-out criterion."},
+        "recommendation": {"en": "Document the deliberate decision. For "
+                                 "visibility: allow search bots "
+                                 "(OAI-SearchBot, PerplexityBot, "
+                                 "Google-Extended) and handle pure training "
+                                 "bots separately if needed."},
+    },
+    "geo.ai.crawlers_ok": {
+        "title": {"en": "AI crawlers are not blocked"},
+        "summary": {"en": "robots.txt contains no explicit blocks for AI "
+                          "systems."},
+    },
+    "geo.ai.llms_txt": {
+        "title": {"en": "llms.txt missing"},
+        "summary": {"en": "llms.txt is the emerging convention by which AI "
+                          "systems receive a curated overview of the most "
+                          "important content in Markdown – instead of "
+                          "fighting through navigation HTML."},
+        "recommendation": {"en": "Create `/llms.txt` with a short description "
+                                 "of the company and annotated links to core "
+                                 "pages (products, pricing, FAQ, contact); "
+                                 "optionally `/llms-full.txt` with the full "
+                                 "texts."},
+    },
+    "geo.ai.llms_txt.ok": {
+        "title": {"en": "llms.txt present"},
+        "summary": {"en": "{zeichen} characters"},
+    },
+    "geo.ai.schema.missing": {
+        "title": {"en": "No structured data (JSON-LD)"},
+        "summary": {"en": "Without schema.org markup, AI systems have to "
+                          "guess facts such as price, availability, opening "
+                          "hours or author from the running text – the "
+                          "likelihood of being cited drops noticeably."},
+        "recommendation": {"en": "At least Organization + WebSite globally, "
+                                 "Product/Offer on product pages, FAQPage for "
+                                 "questions, Article for guides, "
+                                 "BreadcrumbList in the navigation."},
+    },
+    "geo.ai.schema.incomplete": {
+        "title": {"en": "Structured data incomplete"},
+        "summary": {"en": "The markup present does not cover central entity "
+                          "types."},
+        "recommendation": {"en": "Add the missing types and check against the "
+                                 "Schema.org validator."},
+    },
+    "geo.ai.schema.ok": {
+        "title": {"en": "Structured data broadly covered"},
+        "summary": {"en": "Types: {typen}"},
+    },
+    "geo.ai.schema.invalid": {
+        "title": {"en": "Malformed JSON-LD"},
+        "summary": {"en": "JSON-LD that cannot be parsed is ignored "
+                          "entirely."},
+        "recommendation": {"en": "Repair and validate the JSON-LD."},
+    },
+    "geo.ai.js_rendered": {
+        "title": {"en": "Content is only produced by JavaScript"},
+        "summary": {"en": "There is hardly any text in the delivered HTML. "
+                          "Many AI crawlers do not render JavaScript – for "
+                          "them the page is practically empty."},
+        "recommendation": {"en": "Use server-side rendering, static "
+                                 "generation or prerendering for crawlers."},
+    },
+    "geo.ai.citability": {
+        "title": {"en": "Content is poorly prepared for citation"},
+        "summary": {"en": "AI systems preferentially extract clearly "
+                          "delimited, dated and evidenced statements – "
+                          "unstructured running text is rarely cited."},
+        "recommendation": {"en": "Add question-based subheadings, short "
+                                 "answer paragraphs directly beneath them, "
+                                 "comparison tables, an update date and "
+                                 "author attribution."},
+    },
+    "geo.ai.entity": {
+        "title": {"en": "No recognisable about/entity page"},
+        "summary": {"en": "AI systems need an unambiguous description of who "
+                          "the company is in order to anchor it as an "
+                          "entity."},
+        "recommendation": {"en": "Create an about page with clear "
+                                 "positioning, year of founding, location, "
+                                 "contacts and sameAs references (LinkedIn, "
+                                 "Wikipedia, industry directories)."},
+    },
+    "geo.local.hreflang.issues": {
+        "title": {"en": "hreflang markup faulty"},
+        "summary": {"en": "Faulty hreflang entries mean users land on the "
+                          "wrong language version or pages are treated as "
+                          "duplicate content."},
+        "recommendation": {"en": "Absolute URLs, mutual return references, "
+                                 "add `x-default`, use valid ISO codes."},
+    },
+    "geo.local.hreflang.ok": {
+        "title": {"en": "hreflang cleanly marked up"},
+        "summary": {"en": "Language versions: {sprachen}"},
+    },
+    "geo.local.hreflang.missing": {
+        "title": {"en": "Multilingual site without hreflang"},
+        "summary": {"en": "There are solid indications of several language "
+                          "versions but no hreflang markup – search engines "
+                          "then assign the versions wrongly."},
+        "recommendation": {"en": "Implement an hreflang cluster with mutual "
+                                 "references and x-default."},
+    },
+    "geo.local.html_lang": {
+        "title": {"en": "Language attribute missing from the <html> tag"},
+        "summary": {"en": "Without a lang attribute, search engines, screen "
+                          "readers and AI systems all lack the language "
+                          "assignment."},
+        "recommendation": {"en": "Set `<html lang=\"de-DE\">`."},
+    },
+    "geo.local.nap": {
+        "title": {"en": "Location data not marked up machine-readably"},
+        "summary": {"en": "Name, address and phone number (NAP) are missing "
+                          "as structured data. For local search, map listings "
+                          "and AI answers to questions like “providers near "
+                          "me”, that is the foundation."},
+        "recommendation": {"en": "Add LocalBusiness or Organization markup "
+                                 "with PostalAddress, geo coordinates, "
+                                 "openingHoursSpecification and areaServed; "
+                                 "keep the NAP data identical across the site "
+                                 "and reconcile it with the Google Business "
+                                 "Profile."},
+    },
+    "geo.local.content_language": {
+        "title": {"en": "No content language signal"},
+        "summary": {"en": "Neither an HTTP header nor a lang attribute states "
+                          "the language."},
+        "recommendation": {"en": "Set a `Content-Language` header or a lang "
+                                 "attribute."},
+    },
+    "geo.local.currency": {
+        "title": {"en": "Currency not marked up machine-readably"},
+        "summary": {"en": "Without `priceCurrency`, search engines and AI "
+                          "systems cannot assign prices to a market."},
+        "recommendation": {"en": "Output `priceCurrency` in the Offer markup "
+                                 "and add regional price and shipping "
+                                 "information."},
+    },
+})
+
+# --- Technisches SEO (checks/seo.py) ----------------------------------------
+TEXTE.update({
+    "seo.title.missing": {
+        "title": {"en": "Pages without a title tag"},
+        "summary": {"en": "The title is the most important on-page signal and "
+                          "the headline in the search result."},
+        "recommendation": {"en": "Give every page a unique title of 50–60 "
+                                 "characters with the main keyword and the "
+                                 "brand."},
+    },
+    "seo.title.length": {
+        "title": {"en": "Title length outside the optimum"},
+        "summary": {"en": "Titles that are too short give away relevance, "
+                          "titles that are too long get cut off in the "
+                          "SERPs."},
+        "recommendation": {"en": "Optimise to 50–60 characters."},
+    },
+    "seo.title.duplicate": {
+        "title": {"en": "Duplicate title tags"},
+        "summary": {"en": "Identical titles lead to keyword "
+                          "cannibalisation."},
+        "recommendation": {"en": "Differentiate titles per page."},
+    },
+    "seo.description.missing": {
+        "title": {"en": "Pages without a meta description"},
+        "summary": {"en": "Without a description Google generates an "
+                          "arbitrary snippet – the click rate suffers."},
+        "recommendation": {"en": "Write a description of 120–155 characters "
+                                 "per page with a benefit and a call to "
+                                 "action."},
+    },
+    "seo.description.length": {
+        "title": {"en": "Meta description too short or too long"},
+        "summary": {"en": "The snippet gets cut off or looks thin."},
+        "recommendation": {"en": "Bring it to 120–155 characters."},
+    },
+    "seo.h1.missing": {
+        "title": {"en": "Pages without an H1"},
+        "summary": {"en": "The H1 defines the main topic for users, search "
+                          "engines and screen readers."},
+        "recommendation": {"en": "Set exactly one meaningful H1 per page."},
+    },
+    "seo.h1.multiple": {
+        "title": {"en": "Several H1 headings"},
+        "summary": {"en": "An unclear document hierarchy."},
+        "recommendation": {"en": "Only one H1 per page, further levels as "
+                                 "H2/H3."},
+    },
+    "seo.canonical.missing": {
+        "title": {"en": "Canonical tag missing"},
+        "summary": {"en": "Without a canonical, filter and parameter URLs "
+                          "create duplicate content problems – particularly "
+                          "common in a shop."},
+        "recommendation": {"en": "Output a self-referencing `<link "
+                                 "rel=\"canonical\">` with an absolute URL."},
+    },
+    "seo.noindex": {
+        "title": {"en": "Pages set to noindex"},
+        "summary": {"en": "These pages are excluded from the index – if "
+                          "carried over from staging by accident, that is a "
+                          "total loss of visibility."},
+        "recommendation": {"en": "Check whether the exclusion is "
+                                 "intended."},
+    },
+    "seo.lang.missing": {
+        "title": {"en": "`<html lang>` missing"},
+        "summary": {"en": "The language declaration is missing – relevant for "
+                          "search engines, screen readers and AI systems."},
+        "recommendation": {"en": "Set `<html lang=\"de\">` (or "
+                                 "`de-DE`)."},
+    },
+    "seo.viewport.missing": {
+        "title": {"en": "Viewport meta tag missing"},
+        "summary": {"en": "Without a viewport meta tag the page is not "
+                          "properly usable on mobile devices – Google indexes "
+                          "mobile-first."},
+        "recommendation": {"en": "Add `<meta name=\"viewport\" "
+                                 "content=\"width=device-width, "
+                                 "initial-scale=1\">`."},
+    },
+    "seo.img.alt": {
+        "title": {"en": "{ohne} of {gesamt} images without an alt attribute"},
+        "summary": {"en": "Alt text is a ranking factor for image search and "
+                          "mandatory for accessibility (BFSG/EAA)."},
+        "recommendation": {"en": "Maintain descriptive alt text; mark "
+                                 "decorative images with `alt=\"\"`."},
+    },
+    "seo.thin_content": {
+        "title": {"en": "Very little text content"},
+        "summary": {"en": "Thin pages rank poorly and give AI systems nothing "
+                          "worth citing."},
+        "recommendation": {"en": "Increase depth: use cases, FAQ, "
+                                 "specifications, guide content."},
+    },
+    "seo.robots.missing": {
+        "title": {"en": "robots.txt missing"},
+        "summary": {"en": "Without robots.txt there is no crawl control and "
+                          "no sitemap reference."},
+        "recommendation": {"en": "Create a robots.txt with a sitemap "
+                                 "reference."},
+    },
+    "seo.robots.blocks_all": {
+        "title": {"en": "robots.txt blocks the entire site"},
+        "summary": {"en": "`Disallow: /` prevents indexing completely."},
+        "recommendation": {"en": "Remove the rule – a typical leftover from "
+                                 "the staging phase."},
+    },
+    "seo.robots.no_sitemap": {
+        "title": {"en": "No sitemap reference in robots.txt"},
+        "summary": {"en": "Search engines find the sitemap more slowly."},
+        "recommendation": {"en": "Add `Sitemap: https://…/sitemap.xml`."},
+    },
+    "seo.sitemap.missing": {
+        "title": {"en": "No XML sitemap found"},
+        "summary": {"en": "Without a sitemap, new and deeply linked pages are "
+                          "picked up markedly more slowly."},
+        "recommendation": {"en": "Generate an XML sitemap "
+                                 "(Yoast/RankMath/Shopify produce one "
+                                 "automatically) and submit it in Search "
+                                 "Console."},
+    },
+    "seo.host.duplicate": {
+        "title": {"en": "Site reachable with and without www"},
+        "summary": {"en": "Both host variants return status 200 – duplicate "
+                          "content and split link equity."},
+        "recommendation": {"en": "Define one variant as canonical and 301 the "
+                                 "other to it."},
+    },
+    "seo.soft404": {
+        "title": {"en": "Soft 404: non-existent pages return status 200"},
+        "summary": {"en": "Search engines index error pages as full content – "
+                          "it dilutes the quality assessment of the "
+                          "domain."},
+        "recommendation": {"en": "Deliver error pages with HTTP 404 (or "
+                                 "410)."},
+    },
+    "seo.opengraph": {
+        "title": {"en": "Open Graph data incomplete"},
+        "summary": {"en": "Sharing on social networks and messengers produces "
+                          "no appealing preview image."},
+        "recommendation": {"en": "Add og:title, og:description, og:image "
+                                 "(1200×630) and og:url to the template."},
+    },
+    "seo.twittercard": {
+        "title": {"en": "Twitter Card tags missing"},
+        "summary": {"en": "The preview on X/Twitter stays incomplete."},
+        "recommendation": {"en": "Add `twitter:card`, `twitter:title` and "
+                                 "`twitter:image`."},
+    },
+    "seo.broken_links.intern": {
+        "title": {"en": "{anzahl} dead links within your own website"},
+        "summary": {"en": "These references point to your own pages that no "
+                          "longer exist. Visitors land nowhere, and search "
+                          "engines lose the path to the content behind "
+                          "them."},
+        "recommendation": {"en": "Correct the target or 301 it to the "
+                                 "appropriate successor page."},
+    },
+    "seo.broken_links.extern": {
+        "title": {"en": "{anzahl} dead links to the outside"},
+        "summary": {"en": "References to third-party pages that are no longer "
+                          "reachable. Not a fault of your own website, but "
+                          "visible to every visitor."},
+        "recommendation": {"en": "Update the target, point to an archived "
+                                 "version, or remove the link."},
+    },
+    "seo.redirect_chains": {
+        "title": {"en": "{anzahl} links with a redirect chain"},
+        "summary": {"en": "Every hop is an extra request before the content "
+                          "arrives – noticeable on mobile networks. Search "
+                          "engines abandon long chains at some point."},
+        "recommendation": {"en": "Link directly to the final target; collapse "
+                                 "server-side chains into a single "
+                                 "redirect."},
+    },
+    "seo.interne_http_links": {
+        "title": {"en": "{anzahl} internal links still point to http://"},
+        "summary": {"en": "Every call runs unencrypted first and is then "
+                          "redirected. That costs a hop and opens a window in "
+                          "which the request can be diverted."},
+        "recommendation": {"en": "Switch internal references to https:// or "
+                                 "write them relative."},
+    },
+    "seo.links.budget": {
+        "title": {"en": "{offen} further links not checked"},
+        "summary": {"en": "{geprueft} of {gefunden} links found were checked "
+                          "– your own first. The limit is set in the "
+                          "configuration (max_link_checks)."},
+        "manual_check": {"en": "For a complete check, raise max_link_checks; "
+                               "every link costs a request."},
+    },
+})
+
 FELDER = ("title", "summary", "recommendation", "manual_check")
 
 

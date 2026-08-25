@@ -81,6 +81,7 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="geo.ai.blocked_crawlers", category=AI, severity=Severity.HIGH,
             title=f"{len(blocked)} KI-Crawler werden per robots.txt ausgesperrt",
+            werte={"anzahl": len(blocked)},
             summary="Ausgesperrte Systeme können die Seite in KI-Antworten weder "
                     "zitieren noch verlinken. Das kann bewusst gewollt sein "
                     "(Content-Schutz) – für Sichtbarkeit ist es ein Ausschlusskriterium.",
@@ -125,6 +126,7 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="geo.ai.llms_txt.ok", category=AI, severity=Severity.OK,
             title="llms.txt vorhanden", summary=f"{len(llms.html)} Zeichen",
+            werte={"zeichen": len(llms.html)},
             url=ctx.url("/llms.txt"), effort_hours=(0, 0)))
 
     # 3) Strukturierte Daten
@@ -173,7 +175,8 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="geo.ai.schema.ok", category=AI, severity=Severity.OK,
                 title="Strukturierte Daten breit abgedeckt",
-                summary=f"Typen: {', '.join(sorted(useful))}", effort_hours=(0, 0)))
+                summary=f"Typen: {', '.join(sorted(useful))}",
+            werte={"typen": ", ".join(sorted(useful))}, effort_hours=(0, 0)))
     if errors:
         out.append(Finding(
             id="geo.ai.schema.invalid", category=AI, severity=Severity.MEDIUM,
@@ -341,7 +344,8 @@ def _geo_targeting(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="geo.local.hreflang.ok", category=LOCAL, severity=Severity.OK,
                 title="hreflang sauber ausgezeichnet",
-                summary=f"Sprachversionen: {', '.join(langs)}", effort_hours=(0, 0)))
+                summary=f"Sprachversionen: {', '.join(langs)}",
+            werte={"sprachen": ", ".join(langs)}, effort_hours=(0, 0)))
     elif multilingual_hint:
         out.append(Finding(
             id="geo.local.hreflang.missing", category=LOCAL, severity=Severity.HIGH,
