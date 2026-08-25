@@ -44,6 +44,23 @@ AUDIT_MAX_PER_WINDOW = int(os.getenv("AUDIT_MAX_PER_HOUR", "3"))
 MAIL_SENDER_NAME = os.getenv("MAIL_SENDER_NAME", "WebSecureAudit")
 MAX_BODY_BYTES = 64 * 1024
 
+# Nachweis fuer die Google Search Console. Google prueft das Tag nicht nur
+# einmal: Verschwindet es, faellt die Bestaetigung wieder weg - deshalb
+# bleibt es dauerhaft stehen und nicht nur bis zum ersten Haken.
+#
+# Es steht in _head_meta und damit auf jeder Seite, nicht nur auf der
+# Startseite. Verlangt ist nur die Startseite; ueberall zu stehen kostet
+# 90 Byte je Seite und uebersteht einen Umbau, bei dem jemand den Kopf der
+# Startseite anfasst.
+#
+# Bestaetigt wird damit die URL-Praefix-Property https://websecureaudit.de/ -
+# die englischen Seiten unter /en/ fallen darunter. Eine Domain-Property
+# ueber alle Subdomains, also inklusive app.websecureaudit.de, ginge nur
+# ueber einen TXT-Eintrag im DNS.
+GOOGLE_SITE_VERIFICATION = os.getenv(
+    "GOOGLE_SITE_VERIFICATION",
+    "DtNbKiirpL8WK4lRQllaB2-UqFeUi58FK66o-IjFNgo")
+
 # Rechtsstand, auf den sich die geprüften Normen beziehen.
 RECHTSSTAND = "2026-08-16"
 BEISPIEL_REPORT = "/beispiel-report"
@@ -1971,7 +1988,11 @@ def _head_meta(titel: str, beschreibung: str, pfad: str,
     # Sonst zeigte die englische Fassung auf die deutsche und verschwaende
     # sich selbst aus dem Index.
     url = f"{SITE_URL}{sprachen.mit_praefix(pfad, sprache)}"
-    return (f'<meta name="description" content="{html.escape(beschreibung)}">'
+    nachweis = (f'<meta name="google-site-verification" '
+                f'content="{html.escape(GOOGLE_SITE_VERIFICATION)}">'
+                if GOOGLE_SITE_VERIFICATION else "")
+    return (nachweis
+            + f'<meta name="description" content="{html.escape(beschreibung)}">'
             f'<link rel="canonical" href="{html.escape(url)}">'
             + _hreflang(pfad) +
             f'<meta property="og:type" content="website">'

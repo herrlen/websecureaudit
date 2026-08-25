@@ -220,3 +220,21 @@ def test_seiten_link_praefixt_nur_was_es_gibt():
     assert sprachen.seiten_link("/gibt-es-nicht", "en") == "/gibt-es-nicht"
     # Auf Deutsch bleibt ohnehin alles, wie es ist.
     assert sprachen.seiten_link("/hilfe", "de") == "/hilfe"
+
+
+def test_der_search_console_nachweis_steht_im_kopf():
+    """Google prüft das Tag laufend – verschwindet es, fällt die
+    Bestätigung weg. Deshalb ein Test und kein Vertrauen darauf, dass es
+    beim nächsten Umbau des Kopfes stehen bleibt.
+    """
+    import re
+
+    app = anwendung.create_app()
+    for pfad in ("/", "/en", "/hilfe", "/impressum", "/en/datenschutz"):
+        seite = app.dispatch("GET", pfad, {}).data.decode("utf-8")
+        kopf = seite.split("</head>")[0]
+        assert "<body" not in kopf, f"{pfad}: kein <head> gefunden"
+        treffer = re.search(
+            r'<meta name="google-site-verification" content="([^"]+)">', kopf)
+        assert treffer, f"{pfad}: Nachweis fehlt im <head>"
+        assert treffer.group(1) == anwendung.GOOGLE_SITE_VERIFICATION
