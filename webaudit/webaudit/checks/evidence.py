@@ -71,6 +71,11 @@ def run(ctx: Context) -> list[Finding]:
                 id=f"evid.{key}.ok", category=E, severity=Severity.OK,
                 title=(f"Nachweis erklärt: {item['titel']}" if selbstauskunft
                        else f"Nachweis vorhanden: {item['titel']}"),
+                werte={"titel": item.get("titel_en", item["titel"]),
+                       "wann": item.get("wann_en", item["wann"]),
+                       "detail": detail, "schluessel": key,
+                       "variante": "erklaert" if selbstauskunft
+                       else "vorhanden"},
                 summary=f"Hinterlegt als: {detail}",
                 frameworks=list(item["frameworks"]),
                 effort_hours=(0, 0), automated=False,
@@ -88,6 +93,8 @@ def run(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id=f"evid.{key}.na", category=E, severity=Severity.INFO,
                 title=f"Nachweis derzeit nicht erforderlich: {item['titel']}",
+                werte={"titel": item.get("titel_en", item["titel"]),
+                       "wann": item.get("wann_en", item["wann"])},
                 summary=f"Erforderlich {item['wann']}. Nach aktuellem Scope "
                         f"nicht einschlägig – bei Scope-Änderung neu bewerten.",
                 frameworks=list(item["frameworks"]), effort_hours=(0, 0),
@@ -98,6 +105,9 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id=f"evid.{key}", category=E, severity=severity,
             title=f"Nachweis fehlt: {item['titel']}",
+            werte={"titel": item.get("titel_en", item["titel"]),
+                   "wann": item.get("wann_en", item["wann"]),
+                   "schluessel": key},
             summary=f"Erforderlich {item['wann']}. Diese Anforderung lässt sich "
                     f"technisch nicht von außen prüfen – ohne hinterlegten "
                     f"Nachweis bleibt die Rechenschaftspflicht offen.",

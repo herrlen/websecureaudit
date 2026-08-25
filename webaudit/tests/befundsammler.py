@@ -125,3 +125,35 @@ def tabellen_ids(modul: str) -> list[str]:
 
 def alle_ids(modul: str) -> set[str]:
     return {b["id"] for b in befunde(modul)} | set(tabellen_ids(modul))
+
+
+def helfer_setzt_werte(modul: str) -> bool:
+    """Setzt ein Helfer im Modul `werte` selbst?
+
+    exposure baut seine Befunde in `_check_path`, und dort steht auch das
+    `werte=`. Am Aufruf ist davon nichts zu sehen – wer nur dort schaut,
+    haelt die Werte fuer fehlend.
+    """
+    baum = ast.parse((WURZEL / f"{modul}.py").read_text(encoding="utf-8"))
+    for k in ast.walk(baum):
+        if (isinstance(k, ast.Call) and getattr(k.func, "id", "") == "Finding"
+                and any(kw.arg == "werte" for kw in k.keywords)):
+            return True
+    return False
+
+
+def nachweis_ids() -> set[str]:
+    """Die IDs aus checks/evidence.py.
+
+    Eine fuenfte Bauart: Das Modul geht EVIDENCE_ITEMS aus scope.py durch
+    und baut daraus drei Befunde je Nachweis – `evid.<key>`,
+    `evid.<key>.ok` und `evid.<key>.na`. Im Quelltext von evidence.py steht
+    keine einzige feste ID; wer nur dort sucht, findet nichts.
+    """
+    import sys
+
+    sys.path.insert(0, str(WURZEL.parents[1]))
+    from webaudit.scope import EVIDENCE_ITEMS
+
+    return {f"evid.{k}{zusatz}" for k in EVIDENCE_ITEMS
+            for zusatz in ("", ".ok", ".na")}

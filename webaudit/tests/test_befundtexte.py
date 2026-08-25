@@ -97,7 +97,8 @@ FERTIGE_MODULE = {"mail": "mail.", "tls": "sec.tls.", "exposure": "expo.",
                   "authn": "auth.",
                   "scope_gates": "dsa.", "currency": "cur.",
                   "security_headers": "sec.", "geo": "geo.",
-                  "seo": "seo."}
+                  "seo": "seo.", "performance": "perf.",
+                  "backend": "backend."}
 
 
 @pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
@@ -130,7 +131,7 @@ def test_kein_eintrag_ohne_zugehoerigen_befund():
     """
     import pathlib
 
-    vorhanden = set()
+    vorhanden = befundsammler.nachweis_ids()
     for p in sorted(befundsammler.WURZEL.glob("*.py")):
         if p.name != "__init__.py":
             vorhanden |= befundsammler.alle_ids(p.stem)
@@ -159,3 +160,63 @@ def test_der_sammler_findet_alle_drei_bauarten():
     assert "seo.title.missing" in seo, "Positionsargumente werden übersehen"
     assert len(seo) >= 20
     assert len(befundsammler.tabellen_ids("exposure")) >= 17
+
+
+def test_platzhalter_im_katalog_hat_werte_am_befund():
+    """Ein Eintrag mit `{...}` braucht einen Befund, der die Werte mitgibt.
+
+    Sonst faellt `text()` still auf Deutsch zurück, und die
+    Vollständigkeitsprüfung merkt nichts: Sie sieht den Eintrag im
+    Katalog, nicht den fehlenden Wert. Genau so wäre `_agg` in seo.py
+    durchgerutscht, das den Parameter `werte` gar nicht kannte.
+    """
+    import re
+
+    mit_werten = set()
+    for modul in sorted(FERTIGE_MODULE):
+        for b in befundsammler.befunde(modul):
+            if b["hat_werte"]:
+                mit_werten.add(b["id"])
+        # Setzt ein Helfer die Werte selbst, gilt das fuer alle Befunde des
+        # Moduls – exposure macht das in `_check_path`.
+        if befundsammler.helfer_setzt_werte(modul):
+            mit_werten |= befundsammler.alle_ids(modul)
+
+    fehlt = []
+    for bid, eintrag in bt.TEXTE.items():
+        for feld, sprachen in eintrag.items():
+            englisch = sprachen.get("en")
+            fassungen = (list(englisch.values()) if isinstance(englisch, dict)
+                         else [englisch])
+            for fassung in fassungen:
+                if fassung and re.search(r"\{[a-z_]+\}", fassung):
+                    if bid not in mit_werten:
+                        fehlt.append(f"{bid}.{feld}")
+                    break
+    # Nur die Module prüfen, die als fertig gelten – der Rest hat noch
+    # gar keine Einträge.
+    praefixe = tuple(FERTIGE_MODULE.values())
+    fehlt = sorted({f for f in fehlt if f.startswith(praefixe)})
+    assert fehlt == [], f"Platzhalter ohne Werte am Befund: {fehlt}"
+
+
+def test_jeder_nachweis_hat_drei_uebersetzte_befunde():
+    """checks/evidence.py baut drei Befunde je Eintrag in EVIDENCE_ITEMS.
+
+    Im Quelltext des Moduls steht keine feste ID – die Vollständigkeits-
+    prüfung der übrigen Module greift hier also nicht.
+    """
+    offen = sorted(i for i in befundsammler.nachweis_ids() if i not in bt.TEXTE)
+    assert offen == [], f"ohne englische Fassung: {offen}"
+
+
+def test_jeder_nachweis_hat_titel_und_wann_auf_englisch():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from webaudit.scope import EVIDENCE_ITEMS
+
+    fehlt = [k for k, v in EVIDENCE_ITEMS.items()
+             if not v.get("titel_en") or not v.get("wann_en")]
+    assert fehlt == [], f"ohne englische Fassung: {fehlt}"

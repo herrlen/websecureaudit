@@ -25,6 +25,7 @@ def _basics(ctx: Context) -> list[Finding]:
     out.append(Finding(
         id="perf.ttfb", category=C, severity=sev,
         title=f"Serverantwortzeit: {ttfb:.0f} ms",
+            werte={"ms": f"{ttfb:.0f}", "variante": "ok" if sev is Severity.OK else "langsam"},
         summary="Die Antwortzeit des Servers geht direkt in LCP ein. "
                 "Google empfiehlt unter 800 ms, gut sind unter 300 ms."
         if sev is not Severity.OK else "Serverantwortzeit im guten Bereich.",
@@ -54,6 +55,7 @@ def _basics(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="perf.html_size", category=C, severity=Severity.MEDIUM,
             title=f"HTML-Dokument sehr groß ({home.bytes / 1024:.0f} KB)",
+            werte={"kb": f"{home.bytes / 1024:.0f}"},
             summary="Großes HTML verzögert den ersten Rendervorgang, besonders "
                     "auf mobilen Verbindungen.",
             recommendation="Inline-CSS/JS auslagern, Page-Builder-Ballast reduzieren, "
@@ -101,6 +103,7 @@ def _basics(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="perf.render_blocking", category=C, severity=Severity.MEDIUM,
                 title=f"{len(blocking_js)} render-blockierende Skripte im <head>",
+            werte={"anzahl": len(blocking_js)},
                 summary="Blockierende Skripte verzögern das erste Rendering "
                         "und verschlechtern LCP direkt.",
                 evidence=[s.get("src", "")[:120] for s in blocking_js[:8]],
@@ -128,6 +131,7 @@ def _basics(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="perf.img.dimensions", category=C, severity=Severity.MEDIUM,
                 title=f"{len(no_dims)} Bilder ohne width/height",
+            werte={"anzahl": len(no_dims)},
                 summary="Fehlende Maßangaben verursachen Layout-Sprünge (CLS) – "
                         "einer der drei Core Web Vitals.",
                 recommendation="width/height (oder aspect-ratio) an allen "
@@ -169,6 +173,7 @@ def _third_party(ctx: Context) -> list[Finding]:
         return [Finding(
             id="perf.third_party", category=C, severity=Severity.MEDIUM,
             title=f"{len(domains)} Drittanbieter-Domains eingebunden",
+            werte={"anzahl": len(domains)},
             summary="Jede zusätzliche Domain kostet DNS-Lookup, Verbindungsaufbau "
                     "und Ausführungszeit – und ist zugleich ein Sicherheits- und "
                     "Datenschutzrisiko.",
@@ -281,6 +286,8 @@ def _lab(data: dict) -> list[Finding]:
     return [Finding(
         id="perf.lighthouse", category=C, severity=sev,
         title=f"Lighthouse-Performance (mobil): {score:.0f}/100",
+            werte={"punkte": f"{score:.0f}", "lcp": lcp, "cls": cls, "tbt": tbt,
+                    "variante": "ok" if sev is Severity.OK else "schlecht"},
         summary=f"Labormessung unter genormten Bedingungen – gedrosseltes "
                 f"Mobilfunknetz, Mittelklassegerät. LCP {lcp}, CLS {cls}, "
                 f"Total Blocking Time {tbt}.",
@@ -355,6 +362,8 @@ def _feld(data: dict) -> list[Finding]:
     return [Finding(
         id="perf.crux", category=C, severity=schlechteste,
         title=f"Core Web Vitals aus echtem Nutzerverkehr: {urteil}",
+            werte={"urteil": urteil, "herkunft": herkunft,
+                    "variante": "ok" if schlechteste is Severity.OK else "schlecht"},
         summary=f"Gemessen an echten Besuchern {herkunft} über die letzten "
                 f"28 Tage. Das ist der Wert, nach dem Google rankt – der "
                 f"Laborwert von Lighthouse ist nur die Simulation dazu.",
@@ -402,6 +411,7 @@ def _massnahmen(data: dict) -> list[Finding]:
     return [Finding(
         id="perf.massnahmen", category=C, severity=sev,
         title=f"{len(chancen)} Einzelmaßnahmen mit rund {gesamt:.1f} s Zeitgewinn",
+            werte={"anzahl": len(chancen), "sekunden": f"{gesamt:.1f}"},
         summary="Lighthouse beziffert, was jede Maßnahme einspart. Die Summe "
                 "ist eine Obergrenze – die Posten überschneiden sich teilweise.",
         evidence=zeilen,
@@ -646,6 +656,7 @@ def _psi(ctx: Context) -> list[Finding]:
         return [Finding(
             id="perf.psi.fehler", category=C, severity=Severity.INFO,
             title="PageSpeed Insights nicht erreichbar",
+            werte={"grund": grund},
             summary="Die Abfrage bei Google lieferte kein verwertbares "
                     f"Ergebnis. {grund} Die übrigen Performance-Befunde sind "
                     "davon unberührt.",

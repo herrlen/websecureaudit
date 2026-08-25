@@ -44,6 +44,9 @@ def _wp_updates(ctx: Context) -> list[Finding]:
             id="backend.wp.core_update", category=CUR, severity=Severity.HIGH,
             title="WordPress-Core-Update steht aus"
                   + (f" (Version {core_update.group(1)})" if core_update.group(1) else ""),
+            werte={"version": core_update.group(1) or "",
+                   "variante": "mit_version" if core_update.group(1)
+                   else "ohne_version"},
             summary="Im Backend ist ein Kern-Update verfügbar und wurde noch "
                     "nicht eingespielt.",
             evidence=[text[:300]],
@@ -60,6 +63,7 @@ def _wp_updates(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.plugin_updates", category=CUR, severity=Severity.HIGH,
             title=f"{count} ausstehende Plugin-Updates",
+            werte={"anzahl": count},
             summary="Ausstehende Plugin-Updates sind der häufigste "
                     "Kompromittierungsweg bei WordPress.",
             evidence=[f"Backend meldet {count} verfügbare Plugin-Updates"],
@@ -108,6 +112,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.plugins.pending", category=CUR, severity=Severity.HIGH,
             title=f"{len(needs_update)} Plugins mit verfügbarem Update",
+            werte={"anzahl": len(needs_update)},
             summary="Exakte Liste aus dem Backend (zuverlässiger als die "
                     "Erkennung von außen).",
             evidence=needs_update[:20],
@@ -120,6 +125,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.plugins.inactive", category=SEC, severity=Severity.MEDIUM,
             title=f"{len(inactive)} inaktive Plugins installiert",
+            werte={"anzahl": len(inactive)},
             summary="Deaktivierte Plugins bleiben im Dateisystem und sind bei "
                     "einer Schwachstelle in bestimmten Fällen trotzdem "
                     "direkt aufrufbar. Sie werden zudem selten aktualisiert.",
@@ -134,6 +140,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
         id="backend.wp.plugins.inventory", category=C, severity=Severity.INFO,
         title=f"Plugin-Inventar: {len(plugins)} Plugins "
               f"({len(plugins) - len(inactive)} aktiv)",
+        werte={"gesamt": len(plugins), "aktiv": len(plugins) - len(inactive)},
         summary="Vollständige Liste aus dem Backend.",
         evidence=[f"{n} {p['version']}{' (inaktiv)' if not p['active'] else ''}"
                   for n, p in sorted(plugins.items())][:40],
@@ -142,6 +149,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.plugins.bloat", category=C, severity=Severity.MEDIUM,
             title=f"Sehr viele Plugins ({len(plugins)})",
+            werte={"anzahl": len(plugins)},
             summary="Jedes Plugin ist Angriffsfläche, Performance-Last und "
                     "Update-Aufwand. Über 30 Plugins deuten auf gewachsenen "
                     "Wildwuchs hin.",
@@ -172,6 +180,7 @@ def _wp_site_health(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.database", category=C, severity=Severity.INFO,
             title=f"Datenbank: {db.group(1)} {db.group(2)}",
+            werte={"system": db.group(1), "version": db.group(2)},
             summary="Aus Site Health ausgelesen.", effort_hours=(0, 0)))
 
     if re.search(r"WP_DEBUG\s*(:|=)?\s*(true|1|aktiviert)", text, re.I):
@@ -214,6 +223,7 @@ def _wp_users(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.many_admins", category=SEC, severity=Severity.MEDIUM,
             title=f"{len(admins)} Benutzer mit Administratorrechten",
+            werte={"anzahl": len(admins)},
             summary="Jedes Admin-Konto ist ein vollwertiger Angriffsvektor. "
                     "Viele Admin-Konten sind fast immer historisch gewachsen.",
             evidence=admins[:20],
@@ -251,6 +261,8 @@ def _shopify(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="backend.shopify.theme", category=C, severity=Severity.INFO,
                 title=f"Aktives Theme: {theme.get('name')}",
+                werte={"name": theme.get("name"), "geaendert": updated,
+                       "store_id": theme.get("theme_store_id") or "Custom"},
                 summary=f"Zuletzt geändert: {updated}. "
                         f"Theme-Store-ID: {theme.get('theme_store_id') or 'Custom'}",
                 evidence=[f"ID {theme.get('id')}", f"Rolle: {theme.get('role')}"],
@@ -264,6 +276,7 @@ def _shopify(ctx: Context) -> list[Finding]:
                     id="backend.shopify.theme_stale", category=CUR,
                     severity=Severity.MEDIUM,
                     title=f"Theme seit {age // 30} Monaten nicht aktualisiert",
+            werte={"monate": age // 30},
                     summary="Theme-Updates enthalten Performance-, Accessibility- "
                             "und Feature-Verbesserungen (z.B. neue Liquid-Objekte).",
                     recommendation="Theme-Stand gegen die aktuelle Version der "
@@ -281,6 +294,7 @@ def _shopify(ctx: Context) -> list[Finding]:
             id="backend.shopify.script_tags", category=Category.PERFORMANCE,
             severity=Severity.MEDIUM,
             title=f"{len(tags)} ScriptTags aktiv",
+            werte={"anzahl": len(tags)},
             summary="Von Apps eingefügte Skripte bleiben oft nach der "
                     "Deinstallation zurück und belasten jede Seite.",
             evidence=[t.get("src", "")[:110] for t in tags[:15]],
@@ -307,6 +321,9 @@ def _shopify(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.shopify.shop", category=C, severity=Severity.INFO,
             title=f"Shop: {shop.get('name')} ({shop.get('plan_display_name')})",
+            werte={"name": shop.get("name"), "plan": shop.get("plan_display_name"),
+                   "domain": shop.get("domain"), "waehrung": shop.get("currency"),
+                   "land": shop.get("country_name")},
             summary=f"Domain: {shop.get('domain')}, Währung: "
                     f"{shop.get('currency')}, Land: {shop.get('country_name')}",
             evidence=[f"Erstellt: {str(shop.get('created_at', ''))[:10]}",
@@ -370,6 +387,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
             id="backend.wp.rest.plugins_veraltet", category=CUR,
             severity=Severity.HIGH,
             title=f"{len(veraltet)} Plugins sind nicht auf dem Stand",
+            werte={"anzahl": len(veraltet)},
             summary="Die Versionen stammen aus dem Backend und sind damit "
                     "exakt – nicht geraten. Veraltete Plugins sind der mit "
                     "Abstand häufigste Einbruchsweg in WordPress.",
@@ -385,6 +403,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
             id="backend.wp.rest.plugins_inaktiv", category=SEC,
             severity=Severity.MEDIUM,
             title=f"{len(inaktiv)} inaktive Plugins liegen installiert herum",
+            werte={"anzahl": len(inaktiv)},
             summary="Inaktive Plugins werden nicht ausgeführt, aber ihre "
                     "Dateien liegen im Webverzeichnis und werden oft auch "
                     "nicht aktualisiert. Eine Lücke darin ist trotzdem "
@@ -397,6 +416,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
     out.append(Finding(
         id="backend.wp.rest.bestand", category=C, severity=Severity.INFO,
         title=f"{len(plugins)} Plugins installiert",
+            werte={"anzahl": len(plugins)},
         summary="Vollständiger Bestand aus dem Backend.",
         evidence=sorted(bestand)[:40], effort_hours=(0, 0),
         platform="wordpress"))
@@ -425,6 +445,7 @@ def _wp_rest_themes(ctx: Context) -> list[Finding]:
         id="backend.wp.rest.themes_veraltet", category=CUR,
         severity=Severity.MEDIUM,
         title=f"{len(veraltet)} Themes sind nicht auf dem Stand",
+            werte={"anzahl": len(veraltet)},
         summary="Auch ein nicht aktives Theme wird mit ausgeliefert und kann "
                 "eine Lücke enthalten.",
         evidence=veraltet[:10],
@@ -445,6 +466,7 @@ def _wp_rest_users(ctx: Context) -> list[Finding]:
             id="backend.wp.rest.viele_admins", category=Category.AUTH,
             severity=Severity.MEDIUM,
             title=f"{len(admins)} Benutzer mit Administratorrechten",
+            werte={"anzahl": len(admins)},
             summary="Jedes Administratorkonto ist ein vollwertiger Zugang zur "
                     "Website. Je mehr davon, desto grösser die Angriffsfläche "
                     "– und desto wahrscheinlicher, dass eines davon niemandem "

@@ -1663,6 +1663,367 @@ TEXTE.update({
     },
 })
 
+# --- Performance und Core Web Vitals (checks/performance.py) ----------------
+TEXTE.update({
+    "perf.ttfb": {
+        "title": {"en": "Server response time: {ms} ms"},
+        "summary": {"en": {
+            "langsam": "The server's response time feeds directly into LCP. "
+                       "Google recommends under 800 ms; under 300 ms is good.",
+            "ok": "Server response time in the good range."}},
+        "recommendation": {"en": {
+            "langsam": "Server caching (object/page cache, Redis), PHP "
+                       "OPcache, better hosting or a CDN with edge "
+                       "caching."}},
+    },
+    "perf.compression": {
+        "title": {"en": "No compression active"},
+        "summary": {"en": "HTML is delivered uncompressed – typically 60–80 % "
+                          "of avoidable transfer volume."},
+        "recommendation": {"en": "Enable Brotli (preferred) or gzip for text "
+                                 "assets."},
+    },
+    "perf.html_size": {
+        "title": {"en": "HTML document very large ({kb} KB)"},
+        "summary": {"en": "Large HTML delays the first render, especially on "
+                          "mobile connections."},
+        "recommendation": {"en": "Move inline CSS/JS out, reduce page builder "
+                                 "ballast, paginate content."},
+    },
+    "perf.static_cache": {
+        "title": {"en": "Static assets without browser caching"},
+        "summary": {"en": "Returning visitors reload CSS/JS on every call."},
+        "recommendation": {"en": "Set `Cache-Control: public, "
+                                 "max-age=31536000, immutable` for versioned "
+                                 "assets."},
+    },
+    "perf.render_blocking": {
+        "title": {"en": "{anzahl} render-blocking scripts in the <head>"},
+        "summary": {"en": "Blocking scripts delay the first render and worsen "
+                          "LCP directly."},
+        "recommendation": {"en": "Set `defer` or `async`, or move scripts to "
+                                 "the end of the page; inline critical CSS."},
+    },
+    "perf.img.dimensions": {
+        "title": {"en": "{anzahl} images without width/height"},
+        "summary": {"en": "Missing dimensions cause layout shifts (CLS) – one "
+                          "of the three Core Web Vitals."},
+        "recommendation": {"en": "Set width/height (or aspect-ratio) on all "
+                                 "<img> elements."},
+    },
+    "perf.img.lazy": {
+        "title": {"en": "Images without lazy loading"},
+        "summary": {"en": "Images outside the visible area are loaded "
+                          "immediately."},
+        "recommendation": {"en": "`loading=\"lazy\"` below the fold; "
+                                 "expressly do **not** lazy-load the LCP "
+                                 "image, use `fetchpriority=\"high\"` "
+                                 "instead."},
+    },
+    "perf.img.format": {
+        "title": {"en": "No modern image formats (WebP/AVIF)"},
+        "summary": {"en": "JPEG/PNG instead of WebP/AVIF typically means "
+                          "25–50 % of unnecessary data volume."},
+        "recommendation": {"en": "Deliver images as WebP/AVIF with a "
+                                 "<picture> fallback; in a shop, automated "
+                                 "through the platform's image service."},
+    },
+    "perf.third_party": {
+        "title": {"en": "{anzahl} third-party domains embedded"},
+        "summary": {"en": "Every additional domain costs a DNS lookup, a "
+                          "connection setup and execution time – and is at "
+                          "the same time a security and data protection "
+                          "risk."},
+        "recommendation": {"en": "Inventory the scripts, remove those no "
+                                 "longer needed, load the rest deferred "
+                                 "through consent management."},
+    },
+    "perf.lighthouse": {
+        "title": {"en": "Lighthouse performance (mobile): {punkte}/100"},
+        "summary": {"en": "A lab measurement under standardised conditions – "
+                          "throttled mobile network, mid-range device. LCP "
+                          "{lcp}, CLS {cls}, Total Blocking Time {tbt}."},
+        "recommendation": {"en": {
+            "schlecht": "Work through the individual actions listed – they "
+                        "are sorted by the share of load time saved."}},
+    },
+    "perf.crux": {
+        "title": {"en": "Core Web Vitals from real traffic: {urteil}"},
+        "summary": {"en": "Measured on real visitors {herkunft} over the past "
+                          "28 days. That is the number Google ranks on – the "
+                          "Lighthouse lab value is only the simulation of "
+                          "it."},
+        "recommendation": {"en": {
+            "schlecht": "Tackle the metric rated poor first; the individual "
+                        "actions from Lighthouse show where the time is "
+                        "lost."}},
+    },
+    "perf.crux.keine_daten": {
+        "title": {"en": "No field data from real users available"},
+        "summary": {"en": "Google publishes Core Web Vitals from real traffic "
+                          "only above a minimum number of visits. For this "
+                          "domain the traffic is not enough – the Lighthouse "
+                          "lab value remains."},
+    },
+    "perf.massnahmen": {
+        "title": {"en": "{anzahl} individual actions worth roughly "
+                        "{sekunden} s"},
+        "summary": {"en": "Lighthouse quantifies what each action saves. The "
+                          "sum is an upper bound – the items partly "
+                          "overlap."},
+        "recommendation": {"en": "Work from top to bottom. In practice the "
+                                 "first two or three items account for most "
+                                 "of it."},
+    },
+    "perf.psi.kein_schluessel": {
+        "title": {"en": "Lighthouse and Core Web Vitals not retrieved"},
+        "summary": {"en": "Measuring with Google Lighthouse and the field "
+                          "data from real users needs a PageSpeed Insights "
+                          "key. Without it the performance statements rest "
+                          "only on what can be read from the server and the "
+                          "markup."},
+        "manual_check": {"en": "Store PSI_API_KEY in the environment (Google "
+                               "Cloud Console, PageSpeed Insights API)."},
+    },
+    "perf.psi.fehler": {
+        "title": {"en": "PageSpeed Insights not reachable"},
+        "summary": {"en": "The query to Google returned no usable result. "
+                          "{grund} The other performance findings are "
+                          "unaffected."},
+        "manual_check": {"en": "Check the key in the Google Cloud Console: "
+                               "API restriction to the PageSpeed Insights API "
+                               "and IP restriction to the server's outgoing "
+                               "address, IPv4 and IPv6."},
+    },
+})
+
+# --- Backend und Betrieb (checks/backend.py) --------------------------------
+TEXTE.update({
+    "backend.wp.core_update": {
+        "title": {"en": {
+            "mit_version": "WordPress core update pending (version {version})",
+            "ohne_version": "WordPress core update pending"}},
+        "summary": {"en": "A core update is available in the backend and has "
+                          "not been applied yet."},
+        "recommendation": {"en": "Apply the update on staging after a backup "
+                                 "and test it."},
+    },
+    "backend.wp.plugin_updates": {
+        "title": {"en": "{anzahl} pending plugin updates"},
+        "summary": {"en": "Pending plugin updates are the most common route "
+                          "to compromise in WordPress."},
+        "recommendation": {"en": "Apply the updates in a batch; afterwards "
+                                 "enable auto-updates for non-critical "
+                                 "plugins."},
+    },
+    "backend.wp.plugins.pending": {
+        "title": {"en": "{anzahl} plugins with an available update"},
+        "summary": {"en": "An exact list from the backend (more reliable than "
+                          "detection from outside)."},
+        "recommendation": {"en": "Update on staging after a backup and test "
+                                 "it."},
+    },
+    "backend.wp.plugins.inactive": {
+        "title": {"en": "{anzahl} inactive plugins installed"},
+        "summary": {"en": "Deactivated plugins remain in the file system and, "
+                          "with certain vulnerabilities, can still be called "
+                          "directly. They are also rarely updated."},
+        "recommendation": {"en": "Uninstall plugins that are not needed "
+                                 "entirely."},
+    },
+    "backend.wp.plugins.inventory": {
+        "title": {"en": "Plugin inventory: {gesamt} plugins ({aktiv} active)"},
+        "summary": {"en": "The complete list from the backend."},
+    },
+    "backend.wp.plugins.bloat": {
+        "title": {"en": "Very many plugins ({anzahl})"},
+        "summary": {"en": "Every plugin is attack surface, performance load "
+                          "and update effort. More than 30 plugins point to "
+                          "growth without pruning."},
+        "recommendation": {"en": "A plugin audit: function, necessity, "
+                                 "whether theme code could replace it."},
+    },
+    "backend.wp.database": {
+        "title": {"en": "Database: {system} {version}"},
+        "summary": {"en": "Read from Site Health."},
+    },
+    "backend.wp.debug_on": {
+        "title": {"en": "WP_DEBUG is enabled in production"},
+        "summary": {"en": "Debug output can reveal paths, SQL errors and "
+                          "configuration to visitors."},
+        "recommendation": {"en": "Set `WP_DEBUG` and `WP_DEBUG_DISPLAY` to "
+                                 "false in wp-config.php; keep logging "
+                                 "outside the web root."},
+    },
+    "backend.wp.file_edit": {
+        "title": {"en": "File editor active in the backend"},
+        "summary": {"en": "A compromised admin account can inject malicious "
+                          "code directly through the theme or plugin "
+                          "editor."},
+        "recommendation": {"en": "`define('DISALLOW_FILE_EDIT', true);` in "
+                                 "wp-config.php."},
+    },
+    "backend.wp.many_admins": {
+        "title": {"en": "{anzahl} users with administrator rights"},
+        "summary": {"en": "Every admin account is a full attack vector. Many "
+                          "admin accounts are almost always a historical "
+                          "accumulation."},
+        "recommendation": {"en": "Reduce rights on the least-privilege "
+                                 "principle, delete accounts of people who "
+                                 "have left, make 2FA mandatory for all "
+                                 "remaining admins."},
+    },
+    "backend.wp.default_admin": {
+        "title": {"en": "Default username “admin” present"},
+        "summary": {"en": "The username is half the work for brute force "
+                          "attacks."},
+        "recommendation": {"en": "Rename the account, or create a new admin "
+                                 "account with an individual name and remove "
+                                 "the old one."},
+    },
+    "backend.wp.rest.plugins_verwehrt": {
+        "title": {"en": "Plugin overview not retrievable over REST"},
+        "summary": {"en": "The stored access is not allowed to read "
+                          "/wp-json/wp/v2/plugins. That needs the "
+                          "administrator role; some security plugins block "
+                          "the endpoint additionally."},
+    },
+    "backend.wp.rest.bestand": {
+        "title": {"en": "{anzahl} plugins installed"},
+        "summary": {"en": "The complete inventory from the backend."},
+    },
+    "backend.wp.rest.plugins_veraltet": {
+        "title": {"en": "{anzahl} plugins are not up to date"},
+        "summary": {"en": "The versions come from the backend and are "
+                          "therefore exact – not guessed. Outdated plugins "
+                          "are by far the most common way into WordPress."},
+        "recommendation": {"en": "Apply the updates on a copy, test, then put "
+                                 "them live. Switch on automatic updates for "
+                                 "security releases."},
+    },
+    "backend.wp.rest.plugins_inaktiv": {
+        "title": {"en": "{anzahl} inactive plugins lying around installed"},
+        "summary": {"en": "Inactive plugins are not executed, but their files "
+                          "sit in the web directory and often go unupdated "
+                          "too. A hole in them is reachable nonetheless."},
+        "recommendation": {"en": "Delete plugins that are not needed, do not "
+                                 "merely deactivate them."},
+    },
+    "backend.wp.rest.themes_veraltet": {
+        "title": {"en": "{anzahl} themes are not up to date"},
+        "summary": {"en": "Even a theme that is not active is shipped along "
+                          "and can contain a hole."},
+        "recommendation": {"en": "Update the themes, delete unused ones – "
+                                 "except one current default theme as a "
+                                 "fallback."},
+    },
+    "backend.wp.rest.viele_admins": {
+        "title": {"en": "{anzahl} users with administrator rights"},
+        "summary": {"en": "Every administrator account is a full route into "
+                          "the website. The more of them, the larger the "
+                          "attack surface – and the more likely that one of "
+                          "them belongs to nobody any more."},
+        "recommendation": {"en": "Cut roles back to what is needed: editorial "
+                                 "staff need the editor role, not "
+                                 "administrator. Delete the accounts of "
+                                 "people who have left."},
+    },
+    "backend.wp.rest.standardname": {
+        "title": {"en": "User account with a guessable name"},
+        "summary": {"en": "Accounts such as “admin” are the first line of "
+                          "every sign-in list that gets tried. The attacker "
+                          "then only has to guess the password instead of "
+                          "both."},
+        "recommendation": {"en": "Create a new administrator account with its "
+                                 "own name, transfer the content, delete the "
+                                 "old one."},
+    },
+    "backend.wp.rest.groessen": {
+        "title": {"en": "Storage used by the installation"},
+        "summary": {"en": "From the Site Health interface."},
+    },
+    "backend.shopify.theme": {
+        "title": {"en": "Active theme: {name}"},
+        "summary": {"en": "Last changed: {geaendert}. Theme store ID: "
+                          "{store_id}"},
+    },
+    "backend.shopify.theme_stale": {
+        "title": {"en": "Theme not updated for {monate} months"},
+        "summary": {"en": "Theme updates contain performance, accessibility "
+                          "and feature improvements (new Liquid objects, for "
+                          "instance)."},
+        "recommendation": {"en": "Compare the theme against the current "
+                                 "version of the theme base and merge the "
+                                 "customisations."},
+    },
+    "backend.shopify.script_tags": {
+        "title": {"en": "{anzahl} ScriptTags active"},
+        "summary": {"en": "Scripts inserted by apps often remain after "
+                          "uninstallation and burden every page."},
+        "recommendation": {"en": "Inventory the ScriptTags and remove the "
+                                 "orphaned ones (Admin API DELETE "
+                                 "/script_tags/{{id}})."},
+    },
+    "backend.shopify.webhooks": {
+        "title": {"en": "No webhooks configured"},
+        "summary": {"en": "Without webhooks, integrations (ERP, accounting, "
+                          "fulfilment) run on polling only."},
+        "recommendation": {"en": "Set up webhooks for the relevant events "
+                                 "(orders/create, products/update, "
+                                 "app/uninstalled)."},
+    },
+    "backend.shopify.shop": {
+        "title": {"en": "Shop: {name} ({plan})"},
+        "summary": {"en": "Domain: {domain}, currency: {waehrung}, country: "
+                          "{land}"},
+    },
+})
+
+# --- Dokumentarische Nachweise (checks/evidence.py) -------------------------
+# Drei Befunde je Nachweis, und die Nachweise stehen in scope.py. Statt 60
+# Eintraege von Hand werden sie hier erzeugt - der Titel des Nachweises
+# kommt als Wert mit, die Huelle drumherum ist immer dieselbe.
+def _nachweise_eintragen() -> None:
+    from .scope import EVIDENCE_ITEMS
+
+    for schluessel in EVIDENCE_ITEMS:
+        TEXTE[f"evid.{schluessel}"] = {
+            "title": {"en": "Evidence missing: {titel}"},
+            "summary": {"en": "Required {wann}. This requirement cannot be "
+                              "checked technically from outside – without "
+                              "evidence on file, accountability stays open."},
+            "recommendation": {"en": "Produce or obtain {titel} and store it "
+                                     "in the scope file under "
+                                     "`evidence.{schluessel}`."},
+            "manual_check": {"en": "Request the document, check it is "
+                                   "current and link it under "
+                                   "`evidence.{schluessel}`."},
+        }
+        TEXTE[f"evid.{schluessel}.ok"] = {
+            "title": {"en": {
+                "erklaert": "Evidence declared: {titel}",
+                "vorhanden": "Evidence on file: {titel}"}},
+            "summary": {"en": "Stored as: {detail}"},
+            "manual_check": {"en": {
+                "erklaert": "A self-declaration without a stored artefact. "
+                            "For accountability, request the document and "
+                            "store it under `evidence.{schluessel}` as a path "
+                            "or URL.",
+                "vorhanden": "Checking the content for currency and "
+                             "completeness remains a task for the "
+                             "responsible function."}},
+        }
+        TEXTE[f"evid.{schluessel}.na"] = {
+            "title": {"en": "Evidence not currently required: {titel}"},
+            "summary": {"en": "Required {wann}. Not applicable under the "
+                              "current scope – reassess if the scope "
+                              "changes."},
+        }
+
+
+_nachweise_eintragen()
+
+
 FELDER = ("title", "summary", "recommendation", "manual_check")
 
 
