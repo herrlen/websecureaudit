@@ -104,7 +104,8 @@ def _login_analysis(ctx: Context) -> list[Finding]:
             severity=Severity.HIGH if not ctx.scope.is_unknown("nis2_status")
             else Severity.CONDITIONAL,
             title="Kein zweiter Faktor erkennbar",
-            summary="Auf den gefundenen Anmeldeseiten deutet nichts auf einen "
+            werte={"variante": "nis2" if nis2 else "allgemein"},
+        summary="Auf den gefundenen Anmeldeseiten deutet nichts auf einen "
                     "zweiten Faktor hin. Eine pauschale 2FA-Pflicht für "
                     "Kundenkonten gibt es nicht – für NIS2-pflichtige "
                     "Einrichtungen nennt § 30 BSIG Multi-Faktor- bzw. "
@@ -131,6 +132,8 @@ def _login_analysis(ctx: Context) -> list[Finding]:
             id="auth.mfa.detected", category=A,
             severity=Severity.OK if strong else Severity.LOW,
             title=f"Zweiter Faktor erkennbar: {', '.join(methods)}",
+            werte={"methoden": ", ".join(methods),
+                   "variante": "stark" if strong else "schwach"},
             summary="Hinweise auf einen zweiten Faktor gefunden."
                     + ("" if strong else " Es wurde kein phishingresistentes "
                                          "Verfahren (WebAuthn/Passkey) erkannt – "
@@ -203,6 +206,7 @@ def _login_analysis(ctx: Context) -> list[Finding]:
                         id="auth.password.maxlength", category=A,
                         severity=Severity.MEDIUM,
                         title=f"Passwortlänge auf {maxlen} Zeichen begrenzt",
+            werte={"laenge": maxlen},
                         summary="Kurze Maximallängen verhindern Passphrasen und "
                                 "deuten häufig auf unsichere Speicherung hin.",
                         evidence=[f"{url}: maxlength={maxlen}"], url=url,
@@ -229,6 +233,7 @@ def _login_analysis(ctx: Context) -> list[Finding]:
                 out.append(Finding(
                     id="auth.session.cookie_flags", category=A, severity=Severity.HIGH,
                     title=f"Session-Cookie ohne {', '.join(problems)}",
+            werte={"fehlend": ", ".join(problems)},
                     summary="Session-Cookies ohne diese Attribute sind bei XSS "
                             "oder Cross-Site-Requests direkt angreifbar.",
                     evidence=[f"{url}: {name} – fehlend: {', '.join(problems)}"],
@@ -349,7 +354,8 @@ def _admin_exposure(ctx: Context) -> list[Finding]:
                 Severity.HIGH if scope_known else Severity.CONDITIONAL)
     out.append(Finding(
         id="auth.admin.exposed_no_protection", category=A, severity=severity,
-        title=f"Administrationsinterface aus dem Internet erreichbar "
+        werte={"anzahl": len(reachable)},
+            title=f"Administrationsinterface aus dem Internet erreichbar "
               f"({len(reachable)} Pfade)",
         summary="Öffentlich erreichbare Administration ist dauerhaftem "
                 "automatisiertem Passwort-Raten ausgesetzt. Ohne zusätzliche "

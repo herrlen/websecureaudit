@@ -218,6 +218,7 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="consent.unclassified_cookies", category=C, severity=Severity.MEDIUM,
             title=f"{len(unclear_cookies)} Cookies ohne erkennbare Einordnung",
+            werte={"anzahl": len(unclear_cookies)},
             summary="Diese Cookies werden vor jeder Einwilligung gesetzt und "
                     "lassen sich anhand des Namens weder eindeutig als technisch "
                     "notwendig noch als einwilligungspflichtig einordnen.",
@@ -285,6 +286,8 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="consent.cmp_detected", category=C, severity=Severity.INFO,
             title=f"Consent-Tool erkannt: {', '.join(cmps)}",
+            werte={"tools": ", ".join(cmps), "anzahl": len(blocked),
+                   "variante": "mit_blocking" if blocked else "ohne_blocking"},
             summary="Ein Consent-Management ist eingebunden."
                     + (f" {len(blocked)} Dienste sind erkennbar korrekt "
                        f"vorab geblockt." if blocked else ""),

@@ -91,7 +91,10 @@ def test_label_de_bleibt_erhalten():
 # Wächst mit jedem übersetzten Prüfmodul. Der Wert ist das ID-Präfix:
 # tls.py vergibt IDs unter `sec.tls.`, nicht unter `tls.`.
 FERTIGE_MODULE = {"mail": "mail.", "tls": "sec.tls.", "exposure": "expo.",
-                  "accessibility": "a11y.", "privacy": "privacy."}
+                  "accessibility": "a11y.", "privacy": "privacy.",
+                  "consent": "consent.", "legal": "legal.",
+                  "mobile": "mobile.", "ai_systems": "ai.",
+                  "authn": "auth."}
 
 
 @pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
@@ -115,13 +118,20 @@ def test_auch_die_tabellen_ids_sind_uebersetzt(modul):
     assert offen == [], f"ohne englische Fassung: {offen}"
 
 
-@pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
-def test_kein_eintrag_ohne_zugehoerigen_befund(modul):
-    """Ein Katalogeintrag ohne Befund ist toter Text."""
-    praefix = FERTIGE_MODULE[modul]
-    vorhanden = befundsammler.alle_ids(modul)
-    verwaist = [k for k in bt.TEXTE
-                if k.startswith(praefix) and k not in vorhanden]
+def test_kein_eintrag_ohne_zugehoerigen_befund():
+    """Ein Katalogeintrag ohne Befund ist toter Text.
+
+    Geprüft wird gegen **alle** Module, nicht je Modul gegen sein
+    Präfix: `privacy.dsar_contact` steht in legal.py, nicht in
+    privacy.py. Die ID gehört zum Projekt, nicht zur Datei.
+    """
+    import pathlib
+
+    vorhanden = set()
+    for p in sorted(befundsammler.WURZEL.glob("*.py")):
+        if p.name != "__init__.py":
+            vorhanden |= befundsammler.alle_ids(p.stem)
+    verwaist = sorted(k for k in bt.TEXTE if k not in vorhanden)
     assert verwaist == [], f"ohne zugehörigen Befund: {verwaist}"
 
 

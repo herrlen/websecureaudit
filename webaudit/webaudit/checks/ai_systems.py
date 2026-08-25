@@ -274,6 +274,9 @@ def run(ctx: Context) -> list[Finding]:
             id=fid, category=category,
             severity=Severity.OK if have else severity,
             title=title + (" – Nachweis vorhanden" if have else ""),
+            # Die Variante entscheidet, ob die englische Fassung den Zusatz
+            # "evidence on file" traegt.
+            werte={"variante": "nachgewiesen" if have else "offen"},
             summary=summary,
             evidence=[ctx.scope.evidence_detail(evidence_key)] if evidence_key else [],
             recommendation="" if have else recommendation,

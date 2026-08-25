@@ -111,6 +111,7 @@ def _imprint(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="legal.imprint.incomplete", category=L, severity=Severity.HIGH,
             title=f"Impressum unvollständig ({len(hard_missing)} Pflichtangaben fehlen)",
+            werte={"anzahl": len(hard_missing)},
             summary="Im Impressum wurden nicht alle nach § 5 DDG erwarteten "
                     "Angaben gefunden.",
             evidence=[f"Nicht gefunden: {m}" for m in hard_missing]
@@ -130,6 +131,7 @@ def _imprint(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="legal.imprint.ok", category=L, severity=Severity.OK,
             title="Impressum vorhanden und formal vollständig",
+            werte={"status": status},
             summary=f"Alle geprüften Pflichtangaben gefunden (HTTP {status}).",
             url=url, effort_hours=(0, 0), confidence=0.7,
             manual_check="Inhaltliche Richtigkeit gegen Registerdaten prüfen."))
@@ -185,6 +187,7 @@ def _privacy_policy(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="legal.privacy_policy.incomplete", category=P, severity=sev,
             title=f"Datenschutzerklärung unvollständig ({len(missing)} Pflichtinhalte)",
+            werte={"anzahl": len(missing)},
             summary="Nicht alle nach Art. 13 DSGVO erforderlichen Angaben wurden "
                     "gefunden.",
             evidence=[f"Nicht gefunden: {m}" for m in missing], url=url,
@@ -221,6 +224,7 @@ def _privacy_policy(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="legal.vendor_disclosure_gap", category=P,
             severity=Severity.HIGH if len(undisclosed) > 3 else Severity.MEDIUM,
+            werte={"anzahl": len(undisclosed)},
             title=f"{len(undisclosed)} eingebundene Dienste nicht in der "
                   f"Datenschutzerklärung genannt",
             summary="Diese Drittanbieter werden technisch eingebunden, tauchen im "

@@ -75,6 +75,7 @@ def _viewport(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="mobile.viewport.zoom", category=C, severity=Severity.HIGH,
             title=f"Zoom ist unterdrückt ({grund})",
+            werte={"grund": grund},
             summary="Wer schlecht sieht, kann die Seite nicht vergrößern. "
                     "WCAG 2.1 fordert unter 1.4.4 mindestens 200 % – seit dem "
                     "BFSG ist das für B2C-Shops eine Rechtspflicht, nicht nur "
@@ -129,6 +130,7 @@ def _feste_breiten(ctx: Context) -> list[Finding]:
     return [Finding(
         id="mobile.feste_breite", category=C, severity=Severity.MEDIUM,
         title=f"{len(treffer)} Elemente mit fester Breite über {SCHMALSTES_GERAET} px",
+        werte={"anzahl": len(treffer), "breite": SCHMALSTES_GERAET},
         summary="Feste Pixelbreiten passen sich schmalen Geräten nicht an. "
                 "Die Folge ist waagerechtes Scrollen – der Besucher schiebt "
                 "die Seite hin und her, um einen Satz zu Ende zu lesen.",
@@ -168,6 +170,7 @@ def _tastaturen(ctx: Context) -> list[Finding]:
     return [Finding(
         id="mobile.tastatur", category=C, severity=Severity.LOW,
         title=f"{len(falsch)} Eingabefelder öffnen die falsche Tastatur",
+        werte={"anzahl": len(falsch)},
         summary="Auf dem Telefon bestimmt der Feldtyp die Tastatur. Eine "
                 "Telefonnummer auf der Buchstabentastatur einzutippen, kostet "
                 "Zeit und erzeugt Fehleingaben – im Checkout kostet es "

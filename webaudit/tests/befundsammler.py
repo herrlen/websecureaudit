@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import re
 
 WURZEL = pathlib.Path(__file__).resolve().parents[1] / "webaudit" / "checks"
 
@@ -85,6 +86,12 @@ def befunde(modul: str) -> list[dict]:
     return raus
 
 
+# Eine Befund-ID sieht immer gleich aus: Kleinbuchstaben, mindestens ein
+# Punkt. Ohne diese Schranke hielt der Sammler in mobile.py jeden zweiten
+# Tupeleintrag fuer eine ID und meldete "email" als fehlende Uebersetzung.
+_ID = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$")
+
+
 def tabellen_ids(modul: str) -> list[str]:
     """IDs, die nur in einer Tabelle stehen – exposure baut daraus Befunde."""
     baum = ast.parse((WURZEL / f"{modul}.py").read_text(encoding="utf-8"))
@@ -99,7 +106,9 @@ def tabellen_ids(modul: str) -> list[str]:
         for eintrag in k.value.elts:
             if isinstance(eintrag, ast.Tuple) and len(eintrag.elts) >= 2:
                 zweites = eintrag.elts[1]
-                if isinstance(zweites, ast.Constant) and isinstance(zweites.value, str):
+                if (isinstance(zweites, ast.Constant)
+                        and isinstance(zweites.value, str)
+                        and _ID.match(zweites.value)):
                     ids.append(zweites.value)
     return ids
 
