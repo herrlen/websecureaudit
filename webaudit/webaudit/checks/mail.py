@@ -103,6 +103,7 @@ def _spf(domain: str) -> list[Finding]:
         return [Finding(
             id="mail.spf.mehrfach", category=C, severity=Severity.HIGH,
             title=f"{len(eintraege)} SPF-Einträge – SPF ist damit unwirksam",
+            werte={"anzahl": len(eintraege)},
             summary="Mehr als ein v=spf1-Eintrag ist nach RFC 7208 ein "
                     "permerror. Auswertende Server verwerfen dann die gesamte "
                     "SPF-Prüfung, der Schutz fällt aus.",
@@ -128,6 +129,7 @@ def _spf(domain: str) -> list[Finding]:
                     if zeichen is None else
                     "+all erlaubt ausdrücklich jedem Server, im Namen dieser "
                     "Domain zu versenden.",
+            werte={"variante": "fehlt" if zeichen is None else "plus"},
             evidence=[f"TXT {domain}: {spf}"],
             recommendation="Eintrag mit -all abschließen, nach einer "
                            "Übergangszeit mit ~all und ausgewerteten "
@@ -137,6 +139,7 @@ def _spf(domain: str) -> list[Finding]:
         out.append(Finding(
             id="mail.spf.ok", category=C, severity=Severity.OK,
             title=f"SPF vorhanden und endet mit {zeichen}all",
+            werte={"zeichen": zeichen},
             summary="Die zugelassenen Versandwege sind benannt.",
             evidence=[f"TXT {domain}: {spf}"], effort_hours=(0, 0),
             tags=["dns", "email"]))
@@ -145,6 +148,7 @@ def _spf(domain: str) -> list[Finding]:
         out.append(Finding(
             id="mail.spf.lookups", category=C, severity=Severity.MEDIUM,
             title=f"SPF überschreitet das DNS-Abfragelimit ({lookups} von 10)",
+            werte={"anzahl": lookups},
             summary="RFC 7208 erlaubt höchstens zehn Abfragen. Darüber "
                     "verwerfen Empfänger die Prüfung als permerror – der "
                     "Eintrag steht da, wirkt aber nicht mehr.",
@@ -195,6 +199,7 @@ def _dmarc(domain: str) -> list[Finding]:
 
     out = [Finding(
         id="mail.dmarc", category=C, severity=sev, title=titel,
+        werte={"variante": wert},
         summary={"reject": "Gefälschte Mails werden abgewiesen.",
                  "quarantine": "Gefälschte Mails landen im Spam-Ordner, werden "
                                "aber zugestellt. Der Schritt auf p=reject fehlt "

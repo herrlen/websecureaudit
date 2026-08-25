@@ -15,19 +15,29 @@ class Severity(enum.Enum):
     Freigabe erst nach Klärung".
     """
 
-    BLOCKER = ("blocker", 6, "Blocker")
-    CRITICAL = ("critical", 5, "Kritisch")
-    HIGH = ("high", 4, "Hoch")
-    MEDIUM = ("medium", 3, "Mittel")
-    LOW = ("low", 2, "Niedrig")
-    CONDITIONAL = ("conditional", 1.5, "Klärung nötig")
-    INFO = ("info", 1, "Info")
+    BLOCKER = ("blocker", 6, "Blocker", "Blocker")
+    CRITICAL = ("critical", 5, "Kritisch", "Critical")
+    HIGH = ("high", 4, "Hoch", "High")
+    MEDIUM = ("medium", 3, "Mittel", "Medium")
+    LOW = ("low", 2, "Niedrig", "Low")
+    CONDITIONAL = ("conditional", 1.5, "Klärung nötig", "Needs clarification")
+    INFO = ("info", 1, "Info", "Info")
     OK = ("ok", 0, "Bestanden")
 
-    def __init__(self, key: str, weight: float, label_de: str):
+    def __init__(self, key: str, weight: float, label_de: str,
+                 label_en: str = ""):
         self.key = key
         self.weight = weight
         self.label_de = label_de
+        self.label_en = label_en or label_de
+
+    def label(self, sprache: str = "de") -> str:
+        """Die Beschriftung in der gewünschten Sprache.
+
+        `label_de` bleibt als Feld bestehen: Ergebnisdateien aelterer Laeufe
+        und der Vergleich zweier Laeufe greifen darauf zu.
+        """
+        return self.label_en if sprache == "en" else self.label_de
 
     @classmethod
     def from_key(cls, key: str) -> "Severity":
@@ -41,29 +51,46 @@ class Severity(enum.Enum):
 
 
 class Category(enum.Enum):
-    SECURITY = ("security", "Sicherheit", "security")
-    AUTH = ("auth", "Authentifizierung & Zugriff", "security")
-    CURRENCY = ("currency", "Aktualität / Entwicklungsstand", "currency")
-    SEO = ("seo", "SEO", "visibility")
-    GEO_AI = ("geo_ai", "GEO – KI-Sichtbarkeit", "visibility")
-    GEO_LOCAL = ("geo_local", "GEO – Geo-Targeting / i18n", "visibility")
-    PERFORMANCE = ("performance", "Performance & Core Web Vitals", "visibility")
-    MOBILE = ("mobile", "Mobile Nutzbarkeit", "visibility")
-    ACCESSIBILITY = ("accessibility", "Barrierefreiheit / BFSG", "legal")
-    BACKEND = ("backend", "Backend / Betrieb", "currency")
-    PRIVACY = ("privacy", "Datenschutz / DSGVO", "legal")
-    CONSENT = ("consent", "Consent & TDDDG §25", "legal")
-    LEGAL = ("legal", "Pflichtangaben & Informationspflichten", "legal")
-    NIS2 = ("nis2", "NIS2 / BSIG", "legal")
-    DSA = ("dsa", "Digital Services Act", "legal")
-    AI_GOVERNANCE = ("ai_governance", "KI-Governance / AI Act", "ai")
-    AI_SECURITY = ("ai_security", "KI-Sicherheit", "ai")
-    EVIDENCE = ("evidence", "Nachweise & Dokumentation", "evidence")
+    SECURITY = ("security", "Sicherheit", "security", "Security")
+    AUTH = ("auth", "Authentifizierung & Zugriff", "security",
+            "Authentication & access")
+    CURRENCY = ("currency", "Aktualität / Entwicklungsstand", "currency",
+                "Currency / development status")
+    SEO = ("seo", "SEO", "visibility", "SEO")
+    GEO_AI = ("geo_ai", "GEO – KI-Sichtbarkeit", "visibility",
+              "GEO – AI visibility")
+    GEO_LOCAL = ("geo_local", "GEO – Geo-Targeting / i18n", "visibility",
+                 "GEO – geo-targeting / i18n")
+    PERFORMANCE = ("performance", "Performance & Core Web Vitals", "visibility",
+                   "Performance & Core Web Vitals")
+    MOBILE = ("mobile", "Mobile Nutzbarkeit", "visibility", "Mobile usability")
+    ACCESSIBILITY = ("accessibility", "Barrierefreiheit / BFSG", "legal",
+                     "Accessibility / BFSG")
+    BACKEND = ("backend", "Backend / Betrieb", "currency",
+               "Backend / operations")
+    PRIVACY = ("privacy", "Datenschutz / DSGVO", "legal",
+               "Data protection / GDPR")
+    CONSENT = ("consent", "Consent & TDDDG §25", "legal",
+               "Consent & TDDDG § 25")
+    LEGAL = ("legal", "Pflichtangaben & Informationspflichten", "legal",
+             "Mandatory disclosures & information duties")
+    NIS2 = ("nis2", "NIS2 / BSIG", "legal", "NIS2 / BSIG")
+    DSA = ("dsa", "Digital Services Act", "legal", "Digital Services Act")
+    AI_GOVERNANCE = ("ai_governance", "KI-Governance / AI Act", "ai",
+                     "AI governance / AI Act")
+    AI_SECURITY = ("ai_security", "KI-Sicherheit", "ai", "AI security")
+    EVIDENCE = ("evidence", "Nachweise & Dokumentation", "evidence",
+                "Evidence & documentation")
 
-    def __init__(self, key: str, label_de: str, group: str = "security"):
+    def __init__(self, key: str, label_de: str, group: str = "security",
+                 label_en: str = ""):
         self.key = key
         self.label_de = label_de
+        self.label_en = label_en or label_de
         self.group = group
+
+    def label(self, sprache: str = "de") -> str:
+        return self.label_en if sprache == "en" else self.label_de
 
     @classmethod
     def from_key(cls, key: str) -> "Category":
@@ -91,6 +118,12 @@ class Finding:
     references: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
     platform: str | None = None    # wordpress | woocommerce | shopify | generic
+    # Werte, die in einem gebauten Titel oder Text stecken – etwa die Anzahl
+    # gefundener Felder. Der deutsche Text setzt sie selbst ein (f-String);
+    # die Uebersetzung in befundtexte.py braucht sie einzeln, weil sie den
+    # fertigen Satz nicht mehr auseinandernehmen kann. Nur dynamische Befunde
+    # fuellen das Feld, alle uebrigen bleiben leer.
+    werte: dict = field(default_factory=dict)
 
     # --- Freigabe- und Compliance-Dimensionen -------------------------------
     frameworks: list[str] = field(default_factory=list)

@@ -1,0 +1,193 @@
+"""Die englischen Fassungen der Befundtexte.
+
+**Der deutsche Text bleibt, wo er ist** – in den Prüfmodulen, direkt beim
+Befund. Hier steht nur die Übersetzung. Das ist Absicht: Wer eine Prüfung
+ändert, sieht den zugehörigen Satz vor sich und muss nicht in eine zweite
+Datei springen. Und der deutsche Bericht kann sich durch diese Datei nicht
+verändern – sie wird nur gelesen, wenn eine andere Sprache verlangt ist.
+
+Der Schlüssel ist die Befund-ID, die es ohnehin schon gibt und die stabil
+ist. Fehlt eine ID hier, kommt der deutsche Text. Ein Bericht ist damit nie
+lückenhaft, sondern höchstens teilweise deutsch – und `fehlende()` sagt,
+welche Befunde noch offen sind.
+
+**Platzhalter.** Viele Titel entstehen im Prüfmodul aus einem f-String
+(„3 Formularfelder ohne Beschriftung"). Aus dem fertigen Satz lässt sich
+die Zahl nicht mehr herauslösen, deshalb gibt der Befund sie zusätzlich in
+`werte` mit. Die englische Fassung greift sie über denselben Namen ab.
+"""
+from __future__ import annotations
+
+# id -> feld -> sprache -> text
+TEXTE: dict[str, dict[str, dict[str, str]]] = {}
+
+# --- E-Mail-Zustellbarkeit (checks/mail.py) --------------------------------
+TEXTE.update({
+    "mail.spf.missing": {
+        "title": {"en": "No SPF record"},
+        "summary": {"en": "Without SPF there is no statement about which "
+                          "servers may send mail in this domain's name. "
+                          "Recipients therefore have no criterion for "
+                          "spotting forged senders."},
+        "recommendation": {"en": "Create a TXT record listing your own "
+                                 "sending routes and ending in -all, for "
+                                 "example \"v=spf1 include:_spf.example.net "
+                                 "-all\"."},
+        "manual_check": {"en": "Before switching it on, check which services "
+                               "actually send mail (host, newsletter, shop, "
+                               "CRM) – too narrow an SPF discards your own "
+                               "mail."},
+    },
+    "mail.spf.mehrfach": {
+        "title": {"en": "{anzahl} SPF records – SPF is thereby ineffective"},
+        "summary": {"en": "More than one v=spf1 record is a permerror under "
+                          "RFC 7208. Evaluating servers then discard the "
+                          "entire SPF check and the protection falls away."},
+        "recommendation": {"en": "Merge the records into a single one; take "
+                                 "in several sending services via include:."},
+    },
+    "mail.spf.offen": {
+        "title": {"en": "SPF does not end in -all or ~all"},
+        "summary": {"en": {
+            "fehlt": "Without a closing -all (reject) or ~all (mark as "
+                     "suspicious), the record effectively permits every "
+                     "sender. It looks like protection and is none.",
+            "plus": "+all expressly allows any server to send in this "
+                    "domain's name."}},
+        "recommendation": {"en": "Close the record with -all, after a "
+                                 "transitional period with ~all and evaluated "
+                                 "DMARC reports."},
+    },
+    "mail.spf.ok": {
+        "title": {"en": "SPF present and ending in {zeichen}all"},
+        "summary": {"en": "The permitted sending routes are named."},
+    },
+    "mail.spf.lookups": {
+        "title": {"en": "SPF exceeds the DNS lookup limit ({anzahl} of 10)"},
+        "summary": {"en": "RFC 7208 allows at most ten lookups. Above that, "
+                          "recipients discard the check as a permerror – the "
+                          "record is there but no longer has any effect."},
+        "recommendation": {"en": "Remove include: entries no longer in use, "
+                                 "bundle several services into one shared "
+                                 "record, or switch to fixed ip4:/ip6:."},
+    },
+    "mail.dmarc.missing": {
+        "title": {"en": "No DMARC record"},
+        "summary": {"en": "DMARC tells the recipient what should happen to "
+                          "mail that fails SPF and DKIM. Without the record "
+                          "the decision is left to each provider – as a rule: "
+                          "deliver. That lets anyone send invoices and "
+                          "password mails in your name."},
+        "recommendation": {"en": "Start with \"v=DMARC1; p=none; "
+                                 "rua=mailto:…\", evaluate the reports for a "
+                                 "few weeks and then move up to p=quarantine "
+                                 "and p=reject."},
+        "manual_check": {"en": "The route to p=reject runs through evaluating "
+                               "the rua reports. Jumping straight to reject "
+                               "can cut off your own mail paths."},
+    },
+    "mail.dmarc": {
+        "title": {"en": {
+            "reject": "DMARC active with p=reject",
+            "quarantine": "DMARC active, but only with p=quarantine",
+            "none": "DMARC is set to p=none – it only observes"}},
+        "summary": {"en": {
+            "reject": "Forged mail is rejected.",
+            "quarantine": "Forged mail lands in the spam folder but is "
+                          "delivered. The step to p=reject is still missing.",
+            "none": "p=none rejects nothing and sorts out nothing. The record "
+                    "only collects reports – right as an interim step, "
+                    "ineffective as a permanent state."}},
+        "recommendation": {"en": {
+            "quarantine": "After evaluating the reports, move to the next "
+                          "level: none → quarantine → reject.",
+            "none": "After evaluating the reports, move to the next level: "
+                    "none → quarantine → reject."}},
+    },
+    "mail.dmarc.rua": {
+        "title": {"en": "DMARC without a reporting address (rua)"},
+        "summary": {"en": "Without rua no evaluations arrive. That makes it "
+                          "impossible to establish who sends in the domain's "
+                          "name – and the route to p=reject is flying blind."},
+        "recommendation": {"en": "Add rua=mailto:dmarc@… and evaluate the "
+                                 "reports."},
+    },
+    "mail.dkim.ok": {
+        "title": {"en": "DKIM key found"},
+        "summary": {"en": "Outgoing mail is signed; recipients can verify its "
+                          "origin."},
+    },
+    "mail.dkim.unbekannt": {
+        "title": {"en": "DKIM cannot be determined"},
+        "summary": {"en": "No key was found under the common selectors. That "
+                          "is no proof of missing DKIM: selectors are freely "
+                          "chosen and cannot be listed in DNS."},
+        "recommendation": {"en": "Check with the mail host whether DKIM is "
+                                 "active and note the selector."},
+        "manual_check": {"en": "Ask the mail provider for the selector and "
+                               "verify the TXT record against it."},
+    },
+    "mail.dns.fehlt": {
+        "title": {"en": "Email check skipped"},
+        "summary": {"en": "SPF, DKIM and DMARC need DNS access (dnspython is "
+                          "not installed)."},
+    },
+    "mail.mx.fehlt": {
+        "title": {"en": "No MX record – the domain receives no mail"},
+        "summary": {"en": "That is fine if no mailboxes are meant to be here. "
+                          "SPF and DMARC remain necessary nonetheless: they "
+                          "stop anyone from *sending* in the domain's name."},
+    },
+})
+
+FELDER = ("title", "summary", "recommendation", "manual_check")
+
+
+def text(befund, feld: str, sprache: str = "de") -> str:
+    """Der Text eines Befundfelds in der gewünschten Sprache.
+
+    Ohne Eintrag kommt der deutsche Text zurück. Lieber ein deutscher Satz
+    im englischen Bericht als eine Lücke – und `fehlende()` findet ihn.
+    """
+    deutsch = getattr(befund, feld, "") or ""
+    if sprache != "en":
+        return deutsch
+    eintrag = TEXTE.get(befund.id, {}).get(feld, {}).get("en")
+    werte = getattr(befund, "werte", None) or {}
+    # Manche Befunde haben je nach Lage einen anderen Text – mail.dmarc etwa
+    # sagt bei p=reject etwas anderes als bei p=none. Das ist keine
+    # Platzhalterfrage, sondern eine Variantenfrage: Der Eintrag ist dann
+    # ein Woerterbuch, und `werte["variante"]` waehlt aus. Eine eigene ID je
+    # Variante waere die Alternative gewesen, haette aber den Vergleich
+    # zweier Laeufe gebrochen, der auf stabilen IDs beruht.
+    if isinstance(eintrag, dict):
+        eintrag = eintrag.get(str(werte.get("variante", "")))
+    if not eintrag:
+        return deutsch
+    try:
+        return eintrag.format(**werte) if "{" in eintrag else eintrag
+    except (KeyError, IndexError):
+        # Ein Platzhalter ohne Wert waere schlimmer als der deutsche Satz:
+        # Er stuende roh im Bericht. Das faellt beim Testen auf.
+        return deutsch
+
+
+def fehlende(befunde) -> list[str]:
+    """Welche Befund-IDs noch keine englische Fassung haben.
+
+    Damit laesst sich pruefen, ob ein Bericht vollstaendig uebersetzt ist,
+    ohne ihn zu lesen.
+    """
+    offen = []
+    for b in befunde:
+        eintrag = TEXTE.get(b.id, {})
+        werte = getattr(b, "werte", None) or {}
+        for feld in FELDER:
+            if not getattr(b, feld, ""):
+                continue
+            englisch = eintrag.get(feld, {}).get("en")
+            if isinstance(englisch, dict):
+                englisch = englisch.get(str(werte.get("variante", "")))
+            if not englisch:
+                offen.append(f"{b.id}.{feld}")
+    return offen
