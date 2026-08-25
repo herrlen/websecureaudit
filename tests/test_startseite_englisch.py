@@ -58,7 +58,7 @@ def test_platzhalter_werden_alle_gefuellt():
         T = landingtexte.texte(
             sprache, seiten=8, datenschutz="/datenschutz",
             systemaudit="/system-audit", portal="https://portal.test",
-            beispiel="/beispiel-report", mail="wer@beispiel.de",
+            beispiel="/website-audit", mail="wer@beispiel.de",
             stand="2026-08-16", anzahl=5, preis="4,90 €")
         offen = {k: v for k, v in T.items() if "{" in v}
         assert offen == {}, f"{sprache}: offene Platzhalter {offen}"
@@ -125,7 +125,7 @@ def test_englische_seite_verlinkt_englische_ziele():
     for ziel in re.findall(r'href="(/[^"#]*)"', seite):
         if ziel.startswith("/en/"):
             assert ziel[3:] in sprachen.ENGLISCHE_SEITEN, ziel
-        elif ziel in ("/beispiel-report",):
+        elif ziel in (anwendung.BEISPIEL_REPORT,):
             continue                     # kommt aus dem Werkzeug, nur deutsch
     assert 'href="/en/impressum"' in seite
     assert 'action="/en"' in seite

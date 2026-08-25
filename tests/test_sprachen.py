@@ -189,7 +189,7 @@ def test_menue_traegt_das_praefix_mit(monkeypatch):
 def test_jeder_verweis_auf_jeder_englischen_seite_antwortet():
     """Dreimal ist derselbe Fehler passiert – hier hört er auf.
 
-    Erst zeigte das Menü auf /en/beispiel-report, dann die Fußzeile der
+    Erst zeigte das Menü auf /en/website-audit, dann die Fußzeile der
     Startseite auf /en/datenschutz, /en/nutzungsbedingungen und
     /en/system-audit. Jedes Mal war die Ursache dieselbe: `mit_praefix`
     setzt das Präfix bedingungslos, `seiten_link` nur dort, wo es die

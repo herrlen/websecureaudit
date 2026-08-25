@@ -63,7 +63,11 @@ GOOGLE_SITE_VERIFICATION = os.getenv(
 
 # Rechtsstand, auf den sich die geprüften Normen beziehen.
 RECHTSSTAND = "2026-08-16"
-BEISPIEL_REPORT = "/beispiel-report"
+# Seit dem 2026-08-25 `/website-audit`. Der alte Pfad hiess nach dem, was
+# die Seite ist – ein Beispiel-Report; der neue nach dem, wonach jemand
+# sucht. Beide alten Adressen leiten dauerhaft hierher, siehe ALTE_PFADE.
+BEISPIEL_REPORT = "/website-audit"
+ALTE_PFADE = {"/beispiel-report": BEISPIEL_REPORT, "/preview": BEISPIEL_REPORT}
 
 
 # Farben und Kontraste an genau einer Stelle. Bis zum 2026-08-23 stand
@@ -1622,7 +1626,7 @@ MENU = [
     ("/#wege", "menue.wege"),
     ("/#preise", "menue.preise"),
     ("/#backend", "menue.backend"),
-    ("/beispiel-report", "menue.beispiel"),
+    (BEISPIEL_REPORT, "menue.beispiel"),
     ("/hilfe", "menue.hilfe"),
     ("/kontakt", "menue.kontakt"),
 ]
@@ -1653,7 +1657,7 @@ def _topbar(aktiv: str = "", sprache: str = sprachen.STANDARD) -> str:
         `seiten_link` und nicht `mit_praefix`: Der Beispiel-Report gibt es
         nur auf Deutsch – er kommt aus dem Pruefwerkzeug. Bis zum
         2026-08-25 stand im englischen Menue ein Verweis auf
-        /en/beispiel-report, und der lief in ein 404.
+        /en/website-audit, und der lief in ein 404.
         """
         weg, raute, marke = pfad.partition("#")
         weg = sprachen.seiten_link(weg or "/", sprache)
@@ -1740,9 +1744,10 @@ REPORTSPRACHEN: tuple[str, ...] = ("de",)
 
 # Seiten, die in den Index gehören. Der Beispiel-Report fehlt bewusst: Er
 # trägt noindex und ist ein Beleg, keine Landeseite.
-SITEMAP_PAGES = ["/", "/system-audit", "/hilfe", "/kontakt", "/datenschutz",
-                 "/nutzungsbedingungen", "/widerruf", "/auftragsverarbeitung",
-                 "/impressum"]
+SITEMAP_PAGES = ["/", "/system-audit", BEISPIEL_REPORT, "/hilfe", "/kontakt",
+                 "/datenschutz",
+                 "/nutzungsbedingungen", "/widerruf",
+                 "/auftragsverarbeitung", "/impressum"]
 SITEMAP_STAND = "2026-08-16"
 DATENSCHUTZ_STAND = "22. August 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
@@ -3478,7 +3483,40 @@ def _beispiel_report_html() -> str | None:
         report = report.replace("<body>", "<body>\n" + _report_leiste(), 1)
     else:
         _LOG.warning("beispielreport.html ohne <style>/<body> – Leiste entfällt")
-    return report
+    return _report_kopf_fuer_den_index(report)
+
+
+# Die Vorlage setzt „noindex, nofollow" – und das bleibt dort auch so:
+# Ein Kundenbericht listet offene Luecken und gehoert in keinen Index.
+# Der Musterreport ist der eine Bericht, der oeffentlich sein soll. Die
+# Ausnahme steht deshalb hier, an der Stelle des Auslieferns, und nicht
+# in der Vorlage.
+INDEX_META = (
+    '<meta name="robots" content="index, nofollow">'
+    '<link rel="canonical" href="%s%s">'
+    '<meta name="description" content="Ein vollständiger Beispiel-Report: '
+    'Security-Header, TLS, Consent, technisches SEO, Core Web Vitals und '
+    'KI-Sichtbarkeit an einem erfundenen Shop – mit Belegen, Schweregraden '
+    'und Aufwandsschätzung.">')
+
+
+def _report_kopf_fuer_den_index(report: str) -> str:
+    """Macht den Musterreport indexierbar – ohne den Verweisen zu folgen.
+
+    `index` statt `noindex`, aber `nofollow` bleibt: Der Bericht verweist
+    achtzehnmal auf den geprueften Shop, und der ist erfunden. Am
+    2026-08-25 loeste `mustersecurereport.de` nicht auf. Ein Crawler
+    liefe dort in achtzehn tote Verweise; die eigenen Seiten der Leiste
+    stehen ohnehin in der Sitemap und sind von ueberall verlinkt.
+
+    Bleibt die Zeile der Vorlage aus, wird nichts erfunden: Dann ist der
+    Bericht lieber nicht im Index als aus Versehen darin.
+    """
+    marke = '<meta name="robots" content="noindex, nofollow">'
+    if marke not in report:
+        _LOG.warning("beispielreport.html ohne robots-Zeile – bleibt wie er ist")
+        return report
+    return report.replace(marke, INDEX_META % (SITE_URL, BEISPIEL_REPORT), 1)
 
 
 def _preview_page_html() -> str:
@@ -3719,17 +3757,23 @@ def create_app() -> WebSecureAuditApp:
     def hilfe(form: dict[str, str]) -> Response:
         return Response(_hilfe_html(sprache=_sprache(form)), 200)
 
-    @app.route("/beispiel-report", methods=("GET",))
+    @app.route(BEISPIEL_REPORT, methods=("GET",))
     def beispiel_report(form: dict[str, str]) -> Response:
         report = _beispiel_report_html()
         if report is None:
             return Response(_preview_page_html(), 200)
         return Response(report, 200)
 
-    # Alter Pfad, damit bestehende Links nicht ins Leere laufen.
-    @app.route("/preview", methods=("GET",))
-    def preview_page(form: dict[str, str]) -> Response:
-        return beispiel_report(form)
+    # Die alten Pfade bleiben als dauerhafte Weiterleitung. 301 statt 302:
+    # Nur damit gibt Google die Verweise, die auf die alte Adresse zeigen,
+    # an die neue weiter - und traegt die alte aus dem Index aus.
+    def _umleitung(ziel: str):
+        def weiter(form: dict[str, str]) -> Response:
+            return Response("", 301, {"Location": ziel})
+        return weiter
+
+    for _alt, _neu in ALTE_PFADE.items():
+        app.route(_alt, methods=("GET",))(_umleitung(_neu))
 
     return app
 

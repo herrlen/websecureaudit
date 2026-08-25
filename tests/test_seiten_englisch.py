@@ -55,7 +55,7 @@ def test_fehlende_uebersetzung_der_bereiche_faellt_auf_deutsch_zurueck(monkeypat
 def test_platzhalter_werden_gefuellt(tabelle):
     for sprache in sprachen.SPRACHEN:
         T = seitentexte.texte(tabelle, sprache, mail="wer@beispiel.de",
-                              stand="2026-08-16", beispiel="/beispiel-report",
+                              stand="2026-08-16", beispiel="/website-audit",
                               backend="/#backend", kontakt="/kontakt",
                               anfrage="/#anfrage")
         offen = {k: v for k, v in T.items() if "{" in v}

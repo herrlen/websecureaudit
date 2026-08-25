@@ -96,7 +96,7 @@ def test_die_verkaufsseite_ist_vollstaendig():
     for pfad in sorted(sprachen.ENGLISCHE_SEITEN):
         adresse = sprachen.mit_praefix(pfad, "en")
         assert app.dispatch("GET", adresse).status_code == 200, adresse
-    assert app.dispatch("GET", "/en/beispiel-report").status_code == 404
+    assert app.dispatch("GET", "/en/website-audit").status_code == 404
 
 
 def test_die_deutschen_fassungen_sind_unberuehrt():

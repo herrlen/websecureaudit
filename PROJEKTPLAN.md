@@ -17,7 +17,7 @@ für die Planung, kein Festpreis.
 |---|---|
 | Landingpage, Rechtsseiten, Hilfe, System-Audit-Seite | live |
 | Kostenlose Prüfung per Formular, Bericht als PDF per Mail | live |
-| Beispiel-Report unter `/beispiel-report`, aus der Vorlage erzeugt | live |
+| Beispiel-Report unter `/website-audit`, aus der Vorlage erzeugt | live |
 | Sicherheits-Header, CSRF, SSRF-Schutz, Rate-Limit | live |
 | robots.txt, sitemap.xml, llms.txt, security.txt, Favicon | live |
 | Portal auf app.websecureaudit.de mit Registrierung und Passwort-Anmeldung | steht, noch nicht ausgerollt |

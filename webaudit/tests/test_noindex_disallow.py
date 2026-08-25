@@ -5,7 +5,8 @@ die URL zugleich in der robots.txt gesperrt, liest niemand die Anweisung –
 und die URL kann trotzdem im Index landen, allein aus Verweisen anderer
 Seiten. Sie erscheint dann als Treffer ohne Inhalt.
 
-Gefunden am 2026-08-25 auf websecureaudit.de selbst: `/beispiel-report`
+Gefunden am 2026-08-25 auf websecureaudit.de selbst: `/website-audit`
+(damals noch `/beispiel-report`)
 trug `noindex` und stand zugleich unter `Disallow`, während die Startseite
 fünfmal darauf verlinkte.
 """
@@ -154,6 +155,8 @@ def test_die_eigene_robots_txt_ist_sauber():
     import app
 
     robots = app._robots_txt()
-    for pfad in ("/beispiel-report", "/preview"):
+    # Auch die beiden alten Pfade: Eine gesperrte Weiterleitung fuehrt
+    # dazu, dass Google das Ziel nie erfaehrt.
+    for pfad in (app.BEISPIEL_REPORT, *app.ALTE_PFADE):
         assert gesperrt_fuer(robots, pfad) is None, (
             f"{pfad} traegt noindex und darf nicht gesperrt sein")
