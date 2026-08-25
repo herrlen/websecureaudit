@@ -37,6 +37,7 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="a11y.labels", category=C, severity=Severity.MEDIUM,
             title=f"{len(unlabeled)} Formularfelder ohne Beschriftung",
+            werte={"anzahl": len(unlabeled)},
             summary="Screenreader-Nutzer erfahren nicht, was einzugeben ist. "
                     "Bei Checkout-Formularen ist das ein Conversion- und "
                     "Compliance-Problem (BFSG).",
@@ -94,6 +95,7 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="a11y.tabindex", category=C, severity=Severity.LOW,
             title=f"{len(bad_tabindex)} Elemente mit positivem tabindex",
+            werte={"anzahl": len(bad_tabindex)},
             summary="Positive tabindex-Werte zerstören die natürliche "
                     "Tab-Reihenfolge.",
             recommendation="Nur `tabindex=\"0\"` oder `-1` verwenden.",

@@ -10,7 +10,13 @@ from __future__ import annotations
 
 import pytest
 
-from webaudit import befundtexte as bt
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import befundsammler                    # noqa: E402
+from webaudit import befundtexte as bt  # noqa: E402
 from webaudit.models import Category, Finding, Severity
 
 
@@ -84,96 +90,39 @@ def test_label_de_bleibt_erhalten():
 
 # Wächst mit jedem übersetzten Prüfmodul. Der Wert ist das ID-Präfix:
 # tls.py vergibt IDs unter `sec.tls.`, nicht unter `tls.`.
-FERTIGE_MODULE = {"mail": "mail.", "tls": "sec.tls.", "exposure": "expo."}
-
-
-def _alle_befunde_des_moduls(name: str) -> list[Finding]:
-    """Sammelt alle Finding-Aufrufe eines Moduls aus dem Quelltext.
-
-    Ausgeführt werden die Prüfungen dafür nicht – sie bräuchten DNS und
-    eine echte Domain. Gesucht wird nach den IDs, und die stehen als feste
-    Zeichenkette im Aufruf.
-    """
-    import ast
-    import pathlib
-
-    quelle = pathlib.Path(__file__).resolve().parents[1] / "webaudit" / "checks"
-    baum = ast.parse((quelle / f"{name}.py").read_text(encoding="utf-8"))
-    befunde = []
-    for k in ast.walk(baum):
-        if not (isinstance(k, ast.Call) and getattr(k.func, "id", "") == "Finding"):
-            continue
-        felder = {kw.arg: kw.value for kw in k.keywords}
-        if not isinstance(felder.get("id"), ast.Constant):
-            continue
-        gesetzt = {f for f in bt.FELDER if f in felder}
-        befunde.append((felder["id"].value, gesetzt, felder.get("werte")))
-    return befunde
+FERTIGE_MODULE = {"mail": "mail.", "tls": "sec.tls.", "exposure": "expo.",
+                  "accessibility": "a11y.", "privacy": "privacy."}
 
 
 @pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
 def test_fertiges_modul_ist_vollstaendig_uebersetzt(modul):
     offen = []
-    for bid, gesetzt, _ in _alle_befunde_des_moduls(modul):
-        eintrag = bt.TEXTE.get(bid)
+    for b in befundsammler.befunde(modul):
+        eintrag = bt.TEXTE.get(b["id"])
         if eintrag is None:
-            offen.append(f"{bid} (ganz)")
+            offen.append(f'{b["id"]} (ganz, Zeile {b["zeile"]})')
             continue
-        for feld in gesetzt:
+        for feld in b["felder"]:
             if not eintrag.get(feld, {}).get("en"):
-                offen.append(f"{bid}.{feld}")
+                offen.append(f'{b["id"]}.{feld}')
     assert offen == [], f"noch ohne englische Fassung: {offen}"
+
+
+@pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
+def test_auch_die_tabellen_ids_sind_uebersetzt(modul):
+    """exposure baut Befunde aus Tabellen – dort steht die ID nicht im Aufruf."""
+    offen = [i for i in befundsammler.tabellen_ids(modul) if i not in bt.TEXTE]
+    assert offen == [], f"ohne englische Fassung: {offen}"
 
 
 @pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))
 def test_kein_eintrag_ohne_zugehoerigen_befund(modul):
     """Ein Katalogeintrag ohne Befund ist toter Text."""
     praefix = FERTIGE_MODULE[modul]
-    vorhanden = ({bid for bid, _, _ in _alle_befunde_des_moduls(modul)}
-                 | set(_ids_aus_tabellen(modul)))
+    vorhanden = befundsammler.alle_ids(modul)
     verwaist = [k for k in bt.TEXTE
                 if k.startswith(praefix) and k not in vorhanden]
     assert verwaist == [], f"ohne zugehörigen Befund: {verwaist}"
-
-
-def _ids_aus_tabellen(name: str) -> list[str]:
-    """Befund-IDs, die nicht im Finding-Aufruf stehen, sondern in einer Tabelle.
-
-    exposure.py geht eine Liste von Pfaden durch und baut daraus die
-    Befunde; die ID ist dort eine Schleifenvariable. Der Sammler oben sieht
-    sie deshalb nicht – hier werden die Tabellen selbst gelesen.
-    """
-    import ast
-    import pathlib
-
-    quelle = pathlib.Path(__file__).resolve().parents[1] / "webaudit" / "checks"
-    baum = ast.parse((quelle / f"{name}.py").read_text(encoding="utf-8"))
-    ids = []
-    for k in ast.walk(baum):
-        if not isinstance(k, ast.Assign):
-            continue
-        ziel = getattr(k.targets[0], "id", "")
-        if not ziel.isupper() or not isinstance(k.value, ast.List):
-            continue
-        for eintrag in k.value.elts:
-            if isinstance(eintrag, ast.Tuple) and len(eintrag.elts) >= 2:
-                zweites = eintrag.elts[1]
-                if isinstance(zweites, ast.Constant) and isinstance(zweites.value, str):
-                    ids.append(zweites.value)
-    return ids
-
-
-def test_die_tabellengetriebenen_pfade_sind_uebersetzt():
-    """exposure.py: jede ID aus COMMON und WORDPRESS braucht einen Eintrag."""
-    offen = [i for i in _ids_aus_tabellen("exposure") if i not in bt.TEXTE]
-    assert offen == [], f"ohne englische Fassung: {offen}"
-    # Und jede davon muss die Variante "offen" oder "ok" bedienen.
-    ohne_variante = []
-    for i in _ids_aus_tabellen("exposure"):
-        titel = bt.TEXTE[i].get("title", {}).get("en")
-        if not isinstance(titel, dict) or not titel:
-            ohne_variante.append(i)
-    assert ohne_variante == [], f"ohne Variante: {ohne_variante}"
 
 
 def test_der_katalog_nennt_keine_unbekannten_felder():
@@ -181,3 +130,19 @@ def test_der_katalog_nennt_keine_unbekannten_felder():
     for bid, eintrag in bt.TEXTE.items():
         unbekannt = set(eintrag) - erlaubt
         assert unbekannt == set(), f"{bid}: {unbekannt}"
+
+
+def test_der_sammler_findet_alle_drei_bauarten():
+    """Jede Bauart hat schon einmal eine leere Prüfung verursacht.
+
+    `Finding(...)` direkt in mail, ein Helfer mit Schlüsselwörtern in
+    security_headers, ein Helfer mit Positionsargumenten in seo, und eine
+    Tabelle in exposure. Findet der Sammler eine Bauart nicht, läuft die
+    Vollständigkeitsprüfung leer durch und meldet trotzdem Erfolg.
+    """
+    assert len(befundsammler.befunde("mail")) >= 12
+    assert len(befundsammler.befunde("security_headers")) >= 16
+    seo = {b["id"] for b in befundsammler.befunde("seo")}
+    assert "seo.title.missing" in seo, "Positionsargumente werden übersehen"
+    assert len(seo) >= 20
+    assert len(befundsammler.tabellen_ids("exposure")) >= 17

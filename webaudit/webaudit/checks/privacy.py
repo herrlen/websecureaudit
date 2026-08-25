@@ -134,20 +134,25 @@ def _transfers(ctx: Context) -> list[Finding]:
 
     known = ctx.scope.is_yes("drittlandtransfer")
     documented = ctx.scope.has_evidence("scc_tia")
+    # Die Variante steht neben dem Titel, damit die englische Fassung
+    # dieselbe Unterscheidung treffen kann.
     if documented and known:
         severity = Severity.OK
         title = "Drittlandtransfers dokumentiert"
+        stufe = "dokumentiert"
     elif ctx.scope.is_unknown("drittlandtransfer"):
         severity = Severity.CONDITIONAL
         title = "Mögliche Drittlandtransfers – Scope ungeklärt"
+        stufe = "ungeklaert"
     else:
         severity = Severity.HIGH
         title = f"Mögliche Drittlandtransfers ohne hinterlegten Nachweis "
         title += f"({len(hits)} Anbieter)"
+        stufe = "ohne_nachweis"
 
     out.append(Finding(
         id="privacy.transfer.undocumented", category=C, severity=severity,
-        title=title,
+        title=title, werte={"variante": stufe, "anzahl": len(hits)},
         summary="Es werden Dienste eingebunden, deren Anbieter typischerweise "
                 "außerhalb des EWR sitzen. Ob tatsächlich eine Übermittlung "
                 "stattfindet und ob sie durch Angemessenheitsbeschluss, "
@@ -211,6 +216,7 @@ def _dpia_triggers(ctx: Context) -> list[Finding]:
         severity=Severity.OK if have else Severity.HIGH,
         title="Indikatoren für eine Datenschutz-Folgenabschätzung"
               + (" – DPIA liegt vor" if have else " – keine DPIA hinterlegt"),
+        werte={"variante": "vorhanden" if have else "fehlt"},
         summary="Bei voraussichtlich hohem Risiko für die Rechte und Freiheiten "
                 "natürlicher Personen ist vor der Verarbeitung eine DPIA nach "
                 "Art. 35 DSGVO durchzuführen. Die folgenden Indikatoren wurden "

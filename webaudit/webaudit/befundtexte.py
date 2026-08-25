@@ -276,6 +276,138 @@ for _id in ("expo.svn", "expo.dsstore", "expo.composer", "expo.packagejson",
     TEXTE[_id]["recommendation"] = {"en": {
         "offen": "Block access to `{pfad}` server-side or remove the file."}}
 
+# --- Barrierefreiheit (checks/accessibility.py) -----------------------------
+TEXTE.update({
+    "a11y.labels": {
+        "title": {"en": "{anzahl} form fields without a label"},
+        "summary": {"en": "Screen reader users are not told what to enter. On "
+                          "checkout forms that is a conversion and compliance "
+                          "problem (German Accessibility Act)."},
+        "recommendation": {"en": "`<label for>` or `aria-label` for every "
+                                 "input field."},
+    },
+    "a11y.landmarks": {
+        "title": {"en": "No semantic landmarks"},
+        "summary": {"en": "Without <main>, <nav>, <header>, <footer> there is "
+                          "no quick navigation by screen reader."},
+        "recommendation": {"en": "Use semantic HTML5 elements instead of "
+                                 "generic <div>."},
+    },
+    "a11y.skiplink": {
+        "title": {"en": "No skip link to the main content"},
+        "summary": {"en": "Keyboard users have to work through the entire "
+                          "navigation on every page view."},
+        "recommendation": {"en": "Add a skip link to `#main` as the first "
+                                 "focusable element."},
+    },
+    "a11y.heading_order": {
+        "title": {"en": "Heading hierarchy with jumps"},
+        "summary": {"en": "Skipped levels make orientation by screen reader "
+                          "harder and also confuse AI parsers."},
+        "recommendation": {"en": "Use levels without gaps; handle appearance "
+                                 "in CSS."},
+    },
+    "a11y.tabindex": {
+        "title": {"en": "{anzahl} elements with a positive tabindex"},
+        "summary": {"en": "Positive tabindex values destroy the natural tab "
+                          "order."},
+        "recommendation": {"en": "Use only `tabindex=\"0\"` or `-1`."},
+    },
+    "a11y.statement": {
+        "title": {"en": "No accessibility statement found"},
+        "summary": {"en": "B2C online shops in Germany have been subject to "
+                          "the Accessibility Strengthening Act (BFSG) since "
+                          "28 June 2025 and need, among other things, an "
+                          "accessibility statement."},
+        "recommendation": {"en": "Publish an accessibility statement with its "
+                                 "date, level of conformance, known "
+                                 "limitations and a feedback mechanism, and "
+                                 "link it in the footer."},
+    },
+})
+
+# --- Datenschutz (checks/privacy.py) ----------------------------------------
+TEXTE.update({
+    "privacy.no_consent": {
+        "title": {"en": "Tracking services without a recognisable consent "
+                        "management tool"},
+        "summary": {"en": "Services requiring consent are loaded without any "
+                          "recognisable consent tool. Under § 25 TDDDG and "
+                          "the GDPR that is actionable in Germany."},
+        "recommendation": {"en": "Use a consent management platform and load "
+                                 "scripts only after consent has been given "
+                                 "(Consent Mode v2 or blocking tag "
+                                 "management)."},
+    },
+    "privacy.consent_present": {
+        "title": {"en": "Consent tool detected – please check pre-loading "
+                        "manually"},
+        "summary": {"en": "A consent tool is embedded. Whether trackers "
+                          "really load only after consent can be established "
+                          "reliably only in the browser with a network "
+                          "trace."},
+        "recommendation": {"en": "Check in a private window with the network "
+                                 "panel open which requests happen before "
+                                 "consent."},
+    },
+    "privacy.google_fonts": {
+        "title": {"en": "Google Fonts are loaded externally"},
+        "summary": {"en": "Embedding them externally transmits visitors' IP "
+                          "addresses to Google – the subject of numerous "
+                          "warning letters in Germany (Munich Regional Court "
+                          "I, 3 O 17493/20)."},
+        "recommendation": {"en": "Host the fonts locally (self-hosted WOFF2) "
+                                 "and remove the external references."},
+    },
+    "privacy.youtube": {
+        "title": {"en": "YouTube embed without privacy-enhanced mode"},
+        "summary": {"en": "youtube.com/embed sets cookies before any "
+                          "interaction."},
+        "recommendation": {"en": "Use `youtube-nocookie.com` or a two-click "
+                                 "solution."},
+    },
+    "privacy.transfer.undocumented": {
+        "title": {"en": {
+            "dokumentiert": "Third-country transfers documented",
+            "ungeklaert": "Possible third-country transfers – scope "
+                          "unresolved",
+            "ohne_nachweis": "Possible third-country transfers without "
+                             "evidence on file ({anzahl} providers)"}},
+        "summary": {"en": "Services are embedded whose providers are "
+                          "typically seated outside the EEA. Whether a "
+                          "transfer actually takes place, and whether it is "
+                          "covered by an adequacy decision or by standard "
+                          "contractual clauses plus a transfer impact "
+                          "assessment, cannot be derived from a request."},
+        "recommendation": {"en": "Clarify the transfer basis per provider, "
+                                 "conclude SCCs, carry out a TIA and state it "
+                                 "in the privacy policy. Alternatively switch "
+                                 "to EU hosting or local embedding."},
+        "manual_check": {"en": "Check the contractual position per provider: "
+                               "adequacy decision, SCC module, "
+                               "sub-processors, supplementary measures."},
+    },
+    "privacy.dpia.trigger": {
+        "title": {"en": {
+            "vorhanden": "Indicators for a data protection impact assessment "
+                         "– DPIA on file",
+            "fehlt": "Indicators for a data protection impact assessment – no "
+                     "DPIA on file"}},
+        "summary": {"en": "Where processing is likely to result in a high "
+                          "risk to the rights and freedoms of natural "
+                          "persons, a DPIA under Art. 35 GDPR must be carried "
+                          "out before processing. The following indicators "
+                          "were detected – the threshold decision itself is a "
+                          "matter of professional judgement."},
+        "recommendation": {"en": "Document the threshold analysis; where "
+                                 "required, complete the DPIA before "
+                                 "processing."},
+        "manual_check": {"en": "Threshold analysis by the data protection "
+                               "function; consult the supervisory authority "
+                               "if a high residual risk remains."},
+    },
+})
+
 FELDER = ("title", "summary", "recommendation", "manual_check")
 
 
