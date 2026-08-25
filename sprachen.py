@@ -122,13 +122,12 @@ def aus_kopfzeile(accept_language: str | None) -> str | None:
 
 TEXTE: dict[str, dict[str, str]] = {
     # Kopfleiste und Menü
-    "menue.anfrage": {"de": "Audit Start", "en": "Start audit"},
-    "menue.report": {"de": "Der Report", "en": "The report"},
-    "menue.ablauf": {"de": "Ablauf", "en": "How it works"},
-    "menue.wege": {"de": "Mit oder ohne Konto", "en": "With or without an account"},
-    "menue.preise": {"de": "Preise", "en": "Pricing"},
-    "menue.backend": {"de": "Backend-Audit", "en": "Backend audit"},
-    "menue.beispiel": {"de": "Beispiel", "en": "Example"},
+    "menue.anfrage": {"de": "Start", "en": "Start"},
+    "menue.report": {"de": "Report", "en": "Report"},
+    "menue.wege": {"de": "Konto", "en": "Account"},
+    "menue.preise": {"de": "Preis", "en": "Pricing"},
+    "menue.backend": {"de": "Backend", "en": "Backend"},
+    "menue.beispiel": {"de": "Muster", "en": "Sample"},
     "menue.hilfe": {"de": "Hilfe", "en": "Help"},
     "menue.kontakt": {"de": "Kontakt", "en": "Contact"},
     "menue.titel": {"de": "Hauptmenü", "en": "Main menu"},

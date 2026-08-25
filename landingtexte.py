@@ -67,7 +67,8 @@ TEXTE: dict[str, dict[str, str]] = {
               "deine Website",
         "en": "<b>No account needed</b> · Passive scan · No changes to your "
               "website"},
-    "scan.beispiel": {"de": "Beispiel ansehen", "en": "See an example"},
+    "scan.beispiel": {"de": "Muster", "en": "Sample"},
+    "scan.spenden": {"de": "PayPal spenden", "en": "Donate via PayPal"},
     "scan.anmelden": {"de": "Anmelden", "en": "Sign in"},
     "scan.registrieren": {"de": "Konto anlegen", "en": "Create account"},
 
@@ -706,11 +707,6 @@ TEXTE: dict[str, dict[str, str]] = {
     "fuss.widerruf": {"de": "Widerruf", "en": "Right of withdrawal"},
     "fuss.impressum": {"de": "Impressum", "en": "Legal notice"},
     "fuss.beispiel": {"de": "Beispiel-Report", "en": "Example report"},
-    "fuss.spende": {
-        "de": "Der Scan ist kostenlos. Wenn du das Projekt unterstützen "
-              "möchtest:",
-        "en": "The scan is free. If you would like to support the project:"},
-    "fuss.paypal": {"de": "PayPal spenden", "en": "Donate via PayPal"},
 }
 
 

@@ -1133,8 +1133,11 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                   border:1px solid var(--err-line); border-radius:11px; padding:13px 15px; }}
         /* Bewusst nicht in der Akzentfarbe: Die Spende ist kein Handlungsziel
            der Seite und soll sich vom Scan-Knopf unterscheiden. Dunkle
-           Schrift auf dem Gold der Marke, Kontrast 11.6:1. */
-        .paypal {{ display:inline-block; background:#ffc439;
+           Schrift auf dem Gold der Marke, Kontrast 11.6:1.
+           inline-flex statt inline-block, seit er in der Knopfreihe unter
+           dem Formular steht: Sonst sitzt er dort einen Hauch tiefer als
+           der Knopf daneben, weil die beiden anders ausgerichtet sind. */
+        .paypal {{ display:inline-flex; align-items:center; background:#ffc439;
                    border:1px solid #e0a800; color:#0b0b0b;
                    text-decoration:none; border-radius:11px; padding:11px 17px; font-weight:700; }}
         .paypal:hover {{ background:#f0b429; color:#0b0b0b; }}
@@ -1217,7 +1220,6 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         footer.legal {{ margin-top:72px; border-top:1px solid var(--line); padding-top:20px;
                         color:var(--ink-3); font-size:0.92rem; }}
         footer.legal p {{ max-width:70ch; }}
-        footer.legal .spende {{ margin-top:22px; }}
 
         a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
         select:focus-visible, summary:focus-visible {{ outline:3px solid var(--link); outline-offset:2px; }}
@@ -1307,6 +1309,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <p class="reassure">{T['scan.reassure']}</p>
           <div class="cta-row">
             <a class="btn secondary" href="{BEISPIEL_REPORT}">{T['scan.beispiel']}</a>
+            <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank"
+               rel="noopener noreferrer">{T['scan.spenden']}</a>
           </div>
           <!-- Auf schmalen Schirmen stehen Anmelden und Konto anlegen hier
              statt in der Kopfleiste - nach dem Formular, nicht davor. -->
@@ -1553,9 +1557,6 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             <a href="{BEISPIEL_REPORT}">{T['fuss.beispiel']}</a></p>
           <p>{ANBIETER["name"]} · {ANBIETER["strasse"]} · {ANBIETER["ort"]} ·
             <a href="mailto:{ANBIETER["mail"]}">{ANBIETER["mail"]}</a></p>
-          <p class="spende">{T['fuss.spende']}<br>
-            <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank"
-               rel="noopener noreferrer">{T['fuss.paypal']}</a></p>
         </footer>
       </main>
       {theme_script}
@@ -1595,10 +1596,12 @@ THEME_SCRIPT = f"<script>{THEME_JS}</script>"
 # Seit der Zweisprachigkeit stehen hier Schluessel statt Beschriftungen; die
 # Texte liegen in sprachen.py nebeneinander, damit beim Aendern auffaellt,
 # wenn eine Sprache stehen bleibt.
+# Kurze Beschriftungen, seit dem 2026-08-25: Neun Punkte mit teils vier
+# Woertern brauchten auf mittleren Schirmen zwei Zeilen. „Ablauf" ist dabei
+# herausgefallen - der Abschnitt bleibt, nur der Menuepunkt entfaellt.
 MENU = [
     ("/#anfrage", "menue.anfrage"),
     ("/#report", "menue.report"),
-    ("/#ablauf", "menue.ablauf"),
     ("/#wege", "menue.wege"),
     ("/#preise", "menue.preise"),
     ("/#backend", "menue.backend"),
