@@ -1755,10 +1755,21 @@ FAVICON_LINKS = ('<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
 
 
 def _robots_txt() -> str:
+    """Alles offen, auch fuer KI-Crawler.
+
+    Bis zum 2026-08-25 standen hier zwei Disallow-Zeilen fuer
+    /beispiel-report und /preview. Das war ein Eigentor: Beide Seiten
+    tragen `noindex` – und ein noindex hinter einem Disallow wird nie
+    gelesen, weil der Crawler das Dokument gar nicht erst abruft. Google
+    darf die URL dann trotzdem indexieren, allein aus den fuenf Verweisen
+    auf der Startseite, und zeigt sie als nackten Treffer ohne Inhalt.
+
+    Ohne die Sperre holt der Crawler die Seite, liest das noindex und
+    laesst sie sauber aus dem Index. KI-Crawler koennen den Musterreport
+    dabei als Beleg lesen, was fuer das Angebot eher spricht.
+    """
     return ("User-agent: *\n"
             "Allow: /\n"
-            "Disallow: /beispiel-report\n"
-            "Disallow: /preview\n"
             "\n"
             f"Sitemap: {SITE_URL}/sitemap.xml\n")
 

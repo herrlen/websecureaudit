@@ -23,6 +23,90 @@ def _agg(ctx: Context, fid: str, title: str, severity: Severity, summary: str,
                    fix_prompt=fix_prompt)
 
 
+def _robots_gruppen(robots: str) -> dict[str, list[tuple[str, str]]]:
+    """Zerlegt eine robots.txt in Gruppen je User-Agent.
+
+    Rueckgabe: Agent (klein) -> Liste von (Regel, Pfad), Regel ist
+    "allow" oder "disallow". Mehrere User-agent-Zeilen hintereinander
+    teilen sich die folgenden Regeln – so steht es in RFC 9309.
+    """
+    gruppen: dict[str, list[tuple[str, str]]] = {}
+    aktuelle: list[str] = []
+    letzte_war_agent = False
+    for zeile in robots.splitlines():
+        zeile = zeile.split("#")[0].strip()
+        if not zeile or ":" not in zeile:
+            continue
+        feld, _, wert = zeile.partition(":")
+        feld, wert = feld.strip().lower(), wert.strip()
+        if feld == "user-agent":
+            if not letzte_war_agent:
+                aktuelle = []
+            aktuelle.append(wert.lower())
+            gruppen.setdefault(wert.lower(), [])
+            letzte_war_agent = True
+        elif feld in ("allow", "disallow"):
+            letzte_war_agent = False
+            for agent in aktuelle:
+                gruppen.setdefault(agent, []).append((feld, wert))
+    return gruppen
+
+
+def _regel_passt(muster: str, pfad: str) -> int:
+    """Laenge der Uebereinstimmung, oder -1.
+
+    Beherrscht `*` als Platzhalter und `$` als Zeilenende, wie es die
+    Suchmaschinen tun. Ein leeres Muster passt nie – `Disallow:` ohne
+    Wert bedeutet ausdruecklich „nichts gesperrt".
+    """
+    if not muster:
+        return -1
+    ende = muster.endswith("$")
+    kern = muster[:-1] if ende else muster
+    if "*" in kern:
+        import re as _re
+        teile = [_re.escape(t) for t in kern.split("*")]
+        ausdruck = ".*".join(teile) + ("$" if ende else "")
+        return len(kern) if _re.match(ausdruck, pfad) else -1
+    if ende:
+        return len(kern) if pfad == kern else -1
+    return len(kern) if pfad.startswith(kern) else -1
+
+
+# Wessen Sperre ein noindex unwirksam macht. Bewusst nur die Gruppen, denen
+# eine Suchmaschine folgt: Wer allein GPTBot aussperrt, hat kein
+# Indexierungsproblem – der Befund waere dort nur Laerm. Googlebot folgt
+# seiner eigenen Gruppe, sofern es eine gibt, sonst `*`.
+INDEXIERER = ("*", "googlebot")
+
+
+def gesperrt_fuer(robots: str, pfad: str,
+                  agenten: tuple[str, ...] = INDEXIERER) -> str | None:
+    """Welcher User-Agent darf `pfad` nicht abrufen?
+
+    Gibt den ersten Agenten zurueck, fuer den eine Disallow-Regel
+    gewinnt. Bei gleich langer Uebereinstimmung schlaegt Allow das
+    Disallow, und die laengere Regel schlaegt die kuerzere; beides steht
+    in RFC 9309.
+    """
+    gruppen = _robots_gruppen(robots)
+    # Eine eigene Gruppe verdraengt `*` vollstaendig – Googlebot liest die
+    # Sternchen-Gruppe nicht mehr, sobald es eine googlebot-Gruppe gibt.
+    eigene = [a for a in agenten if a != "*" and a in gruppen]
+    zu_pruefen = eigene or [a for a in agenten if a in gruppen]
+    for agent in zu_pruefen:
+        beste_laenge, beste_regel = -1, None
+        for regel, muster in gruppen.get(agent, []):
+            laenge = _regel_passt(muster, pfad)
+            if laenge > beste_laenge or (laenge == beste_laenge
+                                         and regel == "allow"):
+                if laenge >= 0:
+                    beste_laenge, beste_regel = laenge, regel
+        if beste_regel == "disallow":
+            return agent
+    return None
+
+
 def _onpage(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     missing_title, bad_title_len, missing_desc, bad_desc_len = [], [], [], []
@@ -157,6 +241,42 @@ def _onpage(ctx: Context) -> list[Finding]:
                         (1.0, 4.0),
                         "Ergänze selbstreferenzierende Canonical-Tags mit "
                         "absoluten URLs im Template."))
+    # Ein noindex hinter einem Disallow wird nie gelesen: Der Crawler ruft
+    # das Dokument gar nicht erst ab. Google darf die URL dann trotzdem
+    # indexieren – aus Verweisen anderer Seiten – und zeigt sie als
+    # inhaltslosen Treffer. Der Befund steht vor seo.noindex, weil er der
+    # dringendere ist: Hier wirkt die Absicht ins Gegenteil.
+    if noindex and ctx.robots:
+        import urllib.parse as _up
+
+        blockiert = []
+        for url in noindex:
+            pfad = _up.urlparse(url).path or "/"
+            agent = gesperrt_fuer(ctx.robots, pfad)
+            if agent:
+                blockiert.append(f"{url} – gesperrt fuer User-agent: {agent}")
+        if blockiert:
+            out.append(_agg(
+                ctx, "seo.noindex.disallowed",
+                f"{len(blockiert)} Seiten mit noindex, das nie gelesen wird",
+                Severity.HIGH,
+                "Diese Seiten tragen `noindex`, sind in der robots.txt aber "
+                "zugleich gesperrt. Das hebt sich gegenseitig auf: Wer die "
+                "Seite nicht abrufen darf, liest das noindex nicht. "
+                "Suchmaschinen duerfen die URL trotzdem indexieren – allein "
+                "aus Verweisen anderer Seiten – und zeigen sie dann als "
+                "Treffer ohne Inhalt. Genau das Gegenteil der Absicht.",
+                blockiert,
+                "Die Disallow-Regel entfernen, damit das noindex gelesen "
+                "werden kann. Soll die Seite gar nicht erst abgerufen "
+                "werden, stattdessen `X-Robots-Tag: noindex` als "
+                "HTTP-Header setzen – der wirkt ohne das Dokument.",
+                (0.3, 1.0),
+                "Entferne fuer die genannten URLs die Disallow-Regel aus der "
+                "robots.txt, damit das noindex wirksam wird; alternativ "
+                "setze X-Robots-Tag: noindex als Antwort-Header.",
+                werte={"anzahl": len(blockiert)}))
+
     if noindex:
         out.append(_agg(ctx, "seo.noindex", "Seiten auf noindex",
                         Severity.HIGH,

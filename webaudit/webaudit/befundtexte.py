@@ -1526,6 +1526,21 @@ TEXTE.update({
         "recommendation": {"en": "Output a self-referencing `<link "
                                  "rel=\"canonical\">` with an absolute URL."},
     },
+    "seo.noindex.disallowed": {
+        "title": {"en": "{anzahl} pages with a noindex that is never read"},
+        "summary": {"en": "These pages carry `noindex` but are also blocked "
+                          "in robots.txt. The two cancel each other out: "
+                          "whoever may not fetch the page never reads the "
+                          "noindex. Search engines may still index the URL – "
+                          "from links on other pages alone – and then show it "
+                          "as a result without content. Exactly the opposite "
+                          "of the intention."},
+        "recommendation": {"en": "Remove the disallow rule so that the "
+                                 "noindex can be read. If the page should not "
+                                 "be fetched at all, set `X-Robots-Tag: "
+                                 "noindex` as an HTTP header instead – that "
+                                 "works without the document."},
+    },
     "seo.noindex": {
         "title": {"en": "Pages set to noindex"},
         "summary": {"en": "These pages are excluded from the index – if "
