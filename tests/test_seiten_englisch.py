@@ -115,18 +115,19 @@ def test_umschalter_zeigt_auf_dieselbe_seite():
     assert 'class="sprachwahl" href="/hilfe"' in _seite("/en/hilfe")
 
 
-def test_sitemap_fuehrt_beide_fassungen():
+def test_sitemap_fuehrt_beide_fassungen(monkeypatch):
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/hilfe", "/kontakt"})
     xml = anwendung._sitemap_xml()
     for pfad in ("/hilfe", "/kontakt"):
         assert f"<loc>https://websecureaudit.de{pfad}</loc>" in xml
         assert f"<loc>https://websecureaudit.de/en{pfad}</loc>" in xml
-    # Noch nicht übersetzt: die Rechtstexte.
+    # Was nicht freigegeben ist, steht nur einmal drin.
     assert "<loc>https://websecureaudit.de/en/widerruf</loc>" not in xml
 
 
 def test_noch_nicht_uebersetzte_seiten_bleiben_verriegelt():
+    """Die Liste wächst; geprüft wird, was gerade noch fehlt."""
     app = anwendung.create_app()
-    for pfad in ("/en/impressum", "/en/datenschutz", "/en/widerruf",
-                 "/en/nutzungsbedingungen", "/en/auftragsverarbeitung",
-                 "/en/system-audit"):
+    for pfad in ("/en/datenschutz", "/en/nutzungsbedingungen",
+                 "/en/auftragsverarbeitung", "/en/system-audit"):
         assert app.dispatch("GET", pfad).status_code == 404, pfad

@@ -114,9 +114,17 @@ def test_kein_deutsches_wort_auf_der_englischen_seite(wort):
 
 
 def test_englische_seite_verlinkt_englische_ziele():
+    """Englisch, wo es die Seite gibt – deutsch, wo nicht.
+
+    Bis zum 2026-08-25 forderte dieser Test hier `/en/datenschutz`. Das
+    war die falsche Erwartung: Die Datenschutzerklärung ist noch nicht
+    übersetzt, die Adresse lieferte 404. Der Test hatte den Fehler
+    festgeschrieben, statt ihn zu finden.
+    """
     seite = _seite("/en")
-    assert 'href="/en/datenschutz"' in seite
-    assert 'href="/en/impressum"' in seite
+    assert 'href="/en/impressum"' in seite      # übersetzt
+    assert 'href="/datenschutz"' in seite       # noch nicht übersetzt
+    assert 'href="/en/datenschutz"' not in seite
     assert 'action="/en"' in seite
 
 
@@ -127,13 +135,13 @@ def test_umschalter_steht_auf_der_startseite():
     assert 'class="sprachwahl"' in _seite("/en")
 
 
-def test_sitemap_fuehrt_die_englische_startseite():
+def test_sitemap_fuehrt_die_englische_startseite(monkeypatch):
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/"})
     xml = anwendung._sitemap_xml()
     assert "<loc>https://websecureaudit.de/</loc>" in xml
     assert "<loc>https://websecureaudit.de/en</loc>" in xml
-    # Nicht übersetzte Seiten stehen nur einmal drin – die Rechtstexte
-    # stehen hier stellvertretend, /hilfe ist seit dem 2026-08-24 zweisprachig.
-    assert "<loc>https://websecureaudit.de/en/widerruf</loc>" not in xml
+    # Was nicht freigegeben ist, steht nur einmal drin.
+    assert "<loc>https://websecureaudit.de/en/hilfe</loc>" not in xml
 
 
 # ---------------------------------------------------------------------------

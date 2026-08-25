@@ -25,6 +25,7 @@ import bezahlung
 import landingtexte
 import mailtexte
 import matomo
+import rechtstexte
 import seitentexte
 import speicher
 import sprachen
@@ -954,10 +955,13 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             preis=html.escape(bezahlung.preis_text()),
             domain=html.escape(kauf_domain))
         sofort = sprachen.t("kauf.sofort", sprache,
-                            widerruf=sprachen.mit_praefix("/widerruf", sprache))
+                            widerruf=sprachen.seiten_link("/widerruf", sprache))
         error_box += (
             '<div class="kaufbox">'
             f'<p>{angebot}</p>'
+            # mit_praefix und nicht seiten_link: /kaufen ist keine Seite,
+            # sondern ein Absendeziel. Es steht in ENGLISCH_FERTIG und muss
+            # das Praefix bekommen, damit die Antwort englisch bleibt.
             f'<form method="post" action="{sprachen.mit_praefix("/kaufen", sprache)}">'
             f'{_csrf_feld()}'
             f'<input type="hidden" name="domain" value="{html.escape(kauf_domain)}">'
@@ -974,14 +978,19 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
     phase_cards = _phase_cards_html(sprache)
     topbar = _topbar("/", sprache)
     theme_script = THEME_SCRIPT
-    p_start = sprachen.mit_praefix("/", sprache)
-    p_hilfe = sprachen.mit_praefix("/hilfe", sprache)
-    p_kontakt = sprachen.mit_praefix("/kontakt", sprache)
-    p_datenschutz = sprachen.mit_praefix("/datenschutz", sprache)
-    p_nutzung = sprachen.mit_praefix("/nutzungsbedingungen", sprache)
-    p_widerruf = sprachen.mit_praefix("/widerruf", sprache)
-    p_impressum = sprachen.mit_praefix("/impressum", sprache)
-    p_systemaudit = sprachen.mit_praefix("/system-audit", sprache)
+    # Durchgehend seiten_link statt mit_praefix: Es setzt das Praefix nur,
+    # wo es die Seite auf Englisch wirklich gibt. Mit mit_praefix zeigte die
+    # Fusszeile der englischen Startseite bis zum 2026-08-25 auf
+    # /en/datenschutz, /en/nutzungsbedingungen und /en/system-audit - drei
+    # Adressen, die es nicht gab.
+    p_start = sprachen.seiten_link("/", sprache)
+    p_hilfe = sprachen.seiten_link("/hilfe", sprache)
+    p_kontakt = sprachen.seiten_link("/kontakt", sprache)
+    p_datenschutz = sprachen.seiten_link("/datenschutz", sprache)
+    p_nutzung = sprachen.seiten_link("/nutzungsbedingungen", sprache)
+    p_widerruf = sprachen.seiten_link("/widerruf", sprache)
+    p_impressum = sprachen.seiten_link("/impressum", sprache)
+    p_systemaudit = sprachen.seiten_link("/system-audit", sprache)
     T = landingtexte.texte(
         sprache,
         seiten=AUDIT_MAX_PAGES,
@@ -1620,9 +1629,14 @@ def _topbar(aktiv: str = "", sprache: str = sprachen.STANDARD) -> str:
 
         Die Sprungmarke bleibt aussen vor: `/#preise` wird zu `/en#preise`
         und nicht zu `/en/#preise` mit doppeltem Schraegstrich.
+
+        `seiten_link` und nicht `mit_praefix`: Der Beispiel-Report gibt es
+        nur auf Deutsch – er kommt aus dem Pruefwerkzeug. Bis zum
+        2026-08-25 stand im englischen Menue ein Verweis auf
+        /en/beispiel-report, und der lief in ein 404.
         """
         weg, raute, marke = pfad.partition("#")
-        weg = sprachen.mit_praefix(weg or "/", sprache)
+        weg = sprachen.seiten_link(weg or "/", sprache)
         return f"{weg}#{marke}" if raute else weg
 
     punkte = "".join(
@@ -2133,6 +2147,19 @@ def _doc_page(title: str, body: str, aktiv: str = "",
 
 def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
+    if sprachen.normalisieren(sprache) != sprachen.STANDARD:
+        kopf = rechtstexte.KOEPFE["impressum"]
+        return _doc_page(
+            kopf["titel"],
+            rechtstexte.mit_vorbehalt(
+                "/impressum",
+                # seiten_link und nicht mit_praefix: Das Anfrageformular gibt
+            # es noch nicht auf Englisch, ein /en/system-audit waere ein 404.
+            rechtstexte.impressum(a, sprachen.seiten_link("/system-audit",
+                                                          sprache))),
+            pfad="/impressum", aktiv="/impressum",
+            beschreibung=kopf["beschreibung"], seo_titel=kopf["seo_titel"],
+            sprache=sprache)
     return _doc_page("Impressum", f"""
         <h2>Angaben nach § 5 DDG</h2>
         <address>
@@ -2916,6 +2943,20 @@ def _auftragsverarbeitung_html(sprache: str = sprachen.STANDARD) -> str:
 
 def _widerruf_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
+    if sprachen.normalisieren(sprache) != sprachen.STANDARD:
+        kopf = rechtstexte.KOEPFE["widerruf"]
+        # seiten_link: Nutzungsbedingungen und Datenschutz sind noch nicht
+        # uebersetzt; dorthin fuehrt weiterhin die deutsche Adresse.
+        pfade = {name: sprachen.seiten_link(pfad, sprache) for name, pfad in (
+            ("nutzung", "/nutzungsbedingungen"),
+            ("datenschutz", "/datenschutz"), ("impressum", "/impressum"))}
+        return _doc_page(
+            kopf["titel"],
+            rechtstexte.mit_vorbehalt("/widerruf",
+                                      rechtstexte.widerruf(a, pfade)),
+            pfad="/widerruf", aktiv="/widerruf",
+            beschreibung=kopf["beschreibung"], seo_titel=kopf["seo_titel"],
+            sprache=sprache)
     return _doc_page("Widerrufsbelehrung", f"""
         <p>Diese Belehrung gilt für den <strong>kostenpflichtigen Kauf weiterer
            Prüfungen</strong>. Die kostenlose Prüfung über das Formular ist kein
@@ -2995,7 +3036,7 @@ def _kontakt_html(sprache: str = sprachen.STANDARD) -> str:
     a = ANBIETER
     T = seitentexte.texte(
         seitentexte.KONTAKT, sprache, mail=a["mail"],
-        anfrage=sprachen.mit_praefix("/", sprache) + "#anfrage")
+        anfrage=sprachen.seiten_link("/", sprache) + "#anfrage")
     return _doc_page(T["titel"], f"""
         <p>{T['einleitung']}</p>
 
@@ -3027,8 +3068,8 @@ def _hilfe_html(sprache: str = sprachen.STANDARD) -> str:
     T = seitentexte.texte(
         seitentexte.HILFE, sprache, mail=a["mail"], stand=RECHTSSTAND,
         beispiel=BEISPIEL_REPORT,
-        backend=sprachen.mit_praefix("/", sprache) + "#backend",
-        kontakt=sprachen.mit_praefix("/kontakt", sprache))
+        backend=sprachen.seiten_link("/", sprache) + "#backend",
+        kontakt=sprachen.seiten_link("/kontakt", sprache))
     bereiche = "".join(f"<li>{html.escape(b)}</li>"
                        for b in seitentexte.bereiche(sprache))
     return _doc_page(T["titel"], f"""

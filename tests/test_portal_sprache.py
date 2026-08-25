@@ -103,9 +103,12 @@ def test_registrieren_ist_ganz_englisch(klient):
 def test_fusszeile_verweist_nur_dorthin_wo_es_englisch_gibt(klient):
     """Ein Verweis auf /en/impressum liefe ins Leere."""
     seite = klient.get("/anmelden?sprache=en").get_data(as_text=True)
+    import sprachen
+    # Gegen die Liste geprüft, nicht gegen eine feste Auswahl: Sie wächst
+    # mit jeder übersetzten Seite, und der Test soll die Regel halten.
+    for ziel in re.findall(r'href="[^"]*?(/en/[^"]*)"', seite):
+        assert ziel[3:] in sprachen.ENGLISCHE_SEITEN, ziel
     assert "/en/hilfe" in seite
-    assert "/en/kontakt" in seite
-    assert "/en/impressum" not in seite
     assert "/en/datenschutz" not in seite
 
 

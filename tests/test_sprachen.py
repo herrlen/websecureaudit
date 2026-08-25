@@ -84,14 +84,18 @@ def test_t_setzt_platzhalter_ein():
 # Der Riegel: englische Adressen gibt es nur mit englischem Inhalt
 # ---------------------------------------------------------------------------
 
-def test_englische_adresse_ohne_inhalt_ist_404():
+def test_englische_adresse_ohne_inhalt_ist_404(monkeypatch):
+    """Gepatcht statt vom echten Stand abhängig.
+
+    Zweimal hat diese Prüfung schon einen Pfad als Beispiel benutzt, der
+    danach übersetzt wurde – erst /hilfe, dann /widerruf. Geprüft wird die
+    Regel, nicht die Liste.
+    """
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/"})
     app = anwendung.create_app()
-    # Vorbedingung: die Rechtstexte sind noch nicht übersetzt. Sie stehen
-    # hier stellvertretend – /hilfe taugte dafür bis zum 2026-08-24.
-    assert "/widerruf" not in anwendung.ENGLISCH_FERTIG
-    assert app.dispatch("GET", "/en/widerruf").status_code == 404
+    assert app.dispatch("GET", "/en/hilfe").status_code == 404
     # Die deutsche Fassung bleibt davon unberührt.
-    assert app.dispatch("GET", "/widerruf").status_code == 200
+    assert app.dispatch("GET", "/hilfe").status_code == 200
 
 
 def test_freigegebene_seite_antwortet_englisch(monkeypatch):
@@ -106,6 +110,7 @@ def test_freigegebene_seite_antwortet_englisch(monkeypatch):
 
 def test_hreflang_nur_bei_zweisprachigen_seiten(monkeypatch):
     app = anwendung.create_app()
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", set())
     assert 'hreflang="en"' not in app.dispatch("GET", "/widerruf").data.decode("utf-8")
 
     monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/widerruf"})
@@ -154,6 +159,7 @@ def test_formularfeld_kann_die_seitensprache_nicht_umschreiben():
 
 
 def test_umschalter_erscheint_nur_bei_uebersetzten_seiten(monkeypatch):
+    monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", set())
     assert 'class="sprachwahl"' not in anwendung._topbar("/widerruf", "de")
     monkeypatch.setattr(anwendung, "ENGLISCH_FERTIG", {"/hilfe"})
     leiste = anwendung._topbar("/hilfe", "de")
@@ -174,3 +180,43 @@ def test_menue_traegt_das_praefix_mit(monkeypatch):
     assert 'href="/en#preise"' in leiste     # kein doppelter Schrägstrich
     assert "/en/#" not in leiste
     assert "Pricing" in leiste
+
+
+# ---------------------------------------------------------------------------
+# Kein Verweis darf ins Leere führen
+# ---------------------------------------------------------------------------
+
+def test_jeder_verweis_auf_jeder_englischen_seite_antwortet():
+    """Dreimal ist derselbe Fehler passiert – hier hört er auf.
+
+    Erst zeigte das Menü auf /en/beispiel-report, dann die Fußzeile der
+    Startseite auf /en/datenschutz, /en/nutzungsbedingungen und
+    /en/system-audit. Jedes Mal war die Ursache dieselbe: `mit_praefix`
+    setzt das Präfix bedingungslos, `seiten_link` nur dort, wo es die
+    Seite gibt. Statt einzelne Stellen zu prüfen, geht dieser Test jede
+    englische Seite durch und ruft jedes ihrer Ziele auf.
+    """
+    import re
+
+    app = anwendung.create_app()
+    kaputt = []
+    for pfad in sorted(anwendung.ENGLISCH_FERTIG):
+        englisch = sprachen.mit_praefix(pfad, "en")
+        antwort = app.dispatch("GET", englisch,
+                               {anwendung.CLIENT_IP_FIELD: "203.0.113.7"})
+        if antwort.status_code != 200:
+            continue                      # POST-Ziele wie /kaufen
+        seite = antwort.data.decode("utf-8")
+        for ziel in sorted(set(re.findall(r'href="(/[^"]*)"', seite))):
+            ohne_marke = ziel.split("#")[0] or "/"
+            if app.dispatch("GET", ohne_marke, {}).status_code == 404:
+                kaputt.append(f"{englisch} → {ziel}")
+    assert kaputt == [], "Verweise ins Leere: " + ", ".join(kaputt)
+
+
+def test_seiten_link_praefixt_nur_was_es_gibt():
+    """Die Regel selbst, unabhängig vom aktuellen Stand."""
+    assert sprachen.seiten_link("/hilfe", "en") == "/en/hilfe"
+    assert sprachen.seiten_link("/gibt-es-nicht", "en") == "/gibt-es-nicht"
+    # Auf Deutsch bleibt ohnehin alles, wie es ist.
+    assert sprachen.seiten_link("/hilfe", "de") == "/hilfe"
