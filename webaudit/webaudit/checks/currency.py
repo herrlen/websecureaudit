@@ -40,6 +40,7 @@ def _core(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="cur.wp.outdated", category=C, severity=sev,
                 title=f"WordPress veraltet ({current} → {latest})",
+            werte={"aktuell": current, "neueste": latest},
                 summary="Veraltete WordPress-Kernversionen sind das häufigste "
                         "Einfallstor für automatisierte Massenangriffe.",
                 evidence=[f"Erkannt: {current}", f"Aktuell: {latest}",
@@ -57,6 +58,7 @@ def _core(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="cur.wp.ok", category=C, severity=Severity.OK,
                 title=f"WordPress aktuell ({current})",
+            werte={"aktuell": current, "neueste": latest},
                 summary=f"Neueste Version: {latest}", effort_hours=(0, 0),
                 platform="wordpress"))
 
@@ -69,6 +71,7 @@ def _core(ctx: Context) -> list[Finding]:
                 out.append(Finding(
                     id="cur.woo.outdated", category=C, severity=Severity.HIGH,
                     title=f"WooCommerce veraltet ({stack.ecommerce_version} → {wc_latest})",
+            werte={"aktuell": stack.ecommerce_version, "neueste": wc_latest},
                     summary="WooCommerce-Lücken betreffen direkt Bestell- und "
                             "Kundendaten und werden aktiv ausgenutzt.",
                     evidence=[f"Erkannt: {stack.ecommerce_version}",
@@ -98,6 +101,10 @@ def _core(ctx: Context) -> list[Finding]:
                 id="cur.shopify.theme", category=C, severity=Severity.INFO,
                 title=f"Shopify-Theme erkannt: {stack.theme}"
                       + (f" v{stack.theme_version}" if stack.theme_version else ""),
+                werte={"theme": stack.theme,
+                       "version": stack.theme_version or "",
+                       "variante": "mit_version" if stack.theme_version
+                       else "ohne_version"},
                 summary="Theme-Updates enthalten Performance- und "
                         "Accessibility-Verbesserungen; Custom-Anpassungen müssen "
                         "beim Update nachgezogen werden.",
@@ -125,6 +132,7 @@ def _php_and_server(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="cur.php.eol", category=C, severity=Severity.CRITICAL,
                 title=f"PHP {php} erhält keine Sicherheitsupdates mehr",
+            werte={"php": php, "eol": eol_date},
                 summary=f"Support-Ende: {eol_date}. Neue PHP-Lücken werden für "
                         f"diese Version nicht mehr geschlossen.",
                 evidence=[f"Erkannt: PHP {php}", f"EOL: {eol_date}"],
@@ -142,6 +150,7 @@ def _php_and_server(ctx: Context) -> list[Finding]:
             out.append(Finding(
                 id="cur.php.ok", category=C, severity=Severity.OK,
                 title=f"PHP-Version im Support ({php})",
+            werte={"php": php, "eol": eol_date or "unbekannt"},
                 summary=f"Support-Ende laut endoflife.date: {eol_date or 'unbekannt'}",
                 effort_hours=(0, 0)))
 
@@ -164,6 +173,7 @@ def _php_and_server(ctx: Context) -> list[Finding]:
                 out.append(Finding(
                     id="cur.server.eol", category=C, severity=Severity.HIGH,
                     title=f"Webserver-Version ohne Support ({server})",
+            werte={"server": server, "name": m.group(1), "version": m.group(2), "eol": eol},
                     summary=f"{m.group(1)} {m.group(2)} hat das Support-Ende erreicht ({eol}).",
                     evidence=[f"Server-Header: {server}"],
                     recommendation="Webserver auf eine unterstützte Version anheben.",
@@ -254,6 +264,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="cur.wp.plugins.outdated", category=C, severity=Severity.HIGH,
             title=f"{len(outdated)} veraltete WordPress-Plugins",
+            werte={"anzahl": len(outdated)},
             summary="Plugin-Schwachstellen sind der mit Abstand häufigste "
                     "Kompromittierungsweg bei WordPress-Installationen.",
             evidence=outdated[:15],
@@ -270,6 +281,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="cur.wp.plugins.abandoned", category=C, severity=Severity.HIGH,
             title=f"{len(abandoned)} verwaiste oder entfernte Plugins",
+            werte={"anzahl": len(abandoned)},
             summary="Nicht mehr gepflegte Plugins erhalten keine Sicherheitsfixes. "
                     "Aus dem Verzeichnis entfernte Plugins wurden häufig wegen einer "
                     "ungepatchten Lücke gesperrt.",
@@ -285,6 +297,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="cur.wp.plugins.premium", category=C, severity=Severity.MEDIUM,
             title=f"{len(unknown)} Plugins nicht im offiziellen Verzeichnis",
+            werte={"anzahl": len(unknown)},
             summary="Premium-/Custom-Plugins lassen sich nicht automatisch gegen "
                     "einen Release-Feed prüfen. Genau hier fehlen Updates oft am längsten.",
             evidence=unknown[:15],

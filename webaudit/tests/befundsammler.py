@@ -104,6 +104,16 @@ def tabellen_ids(modul: str) -> list[str]:
         if not isinstance(k.value, ast.List):
             continue
         for eintrag in k.value.elts:
+            # security_headers fuehrt eine Liste von Woerterbuechern statt
+            # von Tupeln - dort steht die ID unter dem Schluessel "id".
+            if isinstance(eintrag, ast.Dict):
+                for schluessel, wert in zip(eintrag.keys, eintrag.values):
+                    if (isinstance(schluessel, ast.Constant)
+                            and schluessel.value == "id"
+                            and isinstance(wert, ast.Constant)
+                            and _ID.match(str(wert.value))):
+                        ids.append(wert.value)
+                continue
             if isinstance(eintrag, ast.Tuple) and len(eintrag.elts) >= 2:
                 zweites = eintrag.elts[1]
                 if (isinstance(zweites, ast.Constant)

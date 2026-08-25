@@ -94,7 +94,9 @@ FERTIGE_MODULE = {"mail": "mail.", "tls": "sec.tls.", "exposure": "expo.",
                   "accessibility": "a11y.", "privacy": "privacy.",
                   "consent": "consent.", "legal": "legal.",
                   "mobile": "mobile.", "ai_systems": "ai.",
-                  "authn": "auth."}
+                  "authn": "auth.",
+                  "scope_gates": "dsa.", "currency": "cur.",
+                  "security_headers": "sec."}
 
 
 @pytest.mark.parametrize("modul", sorted(FERTIGE_MODULE))

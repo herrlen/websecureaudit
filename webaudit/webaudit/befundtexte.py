@@ -926,6 +926,402 @@ TEXTE.update({
     },
 })
 
+# --- Scope-Fragen (checks/scope_gates.py) -----------------------------------
+TEXTE.update({
+    "dsa.scope.unknown": {
+        "title": {"en": "DSA role not clarified"},
+        "summary": {"en": "The Digital Services Act does not apply "
+                          "automatically to every company website. It "
+                          "addresses intermediary, hosting and platform "
+                          "services – marketplaces, social networks or review "
+                          "platforms, for instance. A purely first-party "
+                          "presence usually does not fall under it."},
+        "recommendation": {"en": "Answer the scope question `dsa_rolle`: is "
+                                 "third-party content stored or publicly "
+                                 "disseminated?"},
+        "manual_check": {"en": "Determine the service category: pure "
+                               "intermediary, hosting, online platform or – "
+                               "from 45 million monthly EU users plus "
+                               "designation – VLOP/VLOSE."},
+    },
+    "dsa.elements.ok": {
+        "title": {"en": "Reporting route and contact point are findable on "
+                        "the site"},
+        "summary": {"en": "Both entry points required by Art. 11 and Art. 16 "
+                          "DSA are recognisable in the page content. What is "
+                          "checked is findability, not the quality of the "
+                          "procedure behind it."},
+        "manual_check": {"en": "Check the procedure behind it: acknowledgement "
+                               "of receipt, processing deadline, reasoned "
+                               "decision under Art. 17 DSA and complaint "
+                               "handling under Art. 20."},
+    },
+    "dsa.transparency.manual": {
+        "title": {"en": "DSA transparency duties can only be checked "
+                        "internally"},
+        "summary": {"en": "Art. 14 requires intelligible terms on moderation "
+                          "and the algorithmic procedures used, Art. 15 an "
+                          "annual transparency report, Art. 17 a statement of "
+                          "reasons for every content restriction. Whether "
+                          "these duties are met cannot be established from "
+                          "outside."},
+        "recommendation": {"en": "Provide a terms section on moderation, a "
+                                 "transparency report and templates for "
+                                 "statements of reasons, and link them in the "
+                                 "scope file under `evidence.dsa_prozess`."},
+        "manual_check": {"en": "Ask for the latest transparency report and "
+                               "the version of the terms; check the "
+                               "publication date."},
+    },
+    "dsa.notice_action.missing": {
+        "title": {"en": "No notice-and-action procedure recognisable"},
+        "summary": {"en": "Hosting services must offer an easily accessible "
+                          "procedure for reporting allegedly illegal "
+                          "content."},
+        "recommendation": {"en": "Set up a notice-and-action form and "
+                                 "document the acknowledgement and handling "
+                                 "process."},
+        "manual_check": {"en": "Check the process behind the form: deadlines, "
+                               "documentation of decisions, statement of "
+                               "reasons to the person affected."},
+    },
+    "dsa.contact_point.missing": {
+        "title": {"en": "No designated contact point for authorities and "
+                        "users"},
+        "summary": {"en": "The DSA requires intermediary services to "
+                          "designate contact points and – for providers "
+                          "outside the EU – a legal representative."},
+        "recommendation": {"en": "Designate and publish contact points."},
+    },
+    "dsa.minors.profiling": {
+        "title": {"en": "Advertising and profiling towards minors"},
+        "summary": {"en": "Online platforms must not serve advertising based "
+                          "on profiling to minors; further restrictions apply "
+                          "to sensitive data. Dark patterns are prohibited "
+                          "too."},
+        "recommendation": {"en": "Exclude profile-based advertising for "
+                                 "minors technically and document the "
+                                 "implementation."},
+        "manual_check": {"en": "Check the age and data model: how is minority "
+                               "recognised and how does it affect ad "
+                               "targeting?"},
+    },
+    "nis2.scope.unknown": {
+        "title": {"en": "NIS2/BSIG classification not clarified"},
+        "summary": {"en": "The German NIS2 implementation act has been in "
+                          "force since 6 December 2025. Whether the "
+                          "organisation counts as an essential or important "
+                          "entity depends on sector, size and turnover – and "
+                          "decides whether the set of measures in § 30 BSIG "
+                          "is binding (including MFA, supply chain security "
+                          "and a duty to provide evidence)."},
+        "recommendation": {"en": "Check and document the classification "
+                                 "against the annexes of the BSIG; if "
+                                 "covered, do not forget to register."},
+        "manual_check": {"en": "Check sector, headcount and turnover against "
+                               "the thresholds; also assess indirect coverage "
+                               "through the supply chain."},
+    },
+    "a11y.bfsg.scope_unknown": {
+        "title": {"en": "Applicability of the Accessibility Act not "
+                        "clarified"},
+        "summary": {"en": "The German Accessibility Strengthening Act has "
+                          "applied since 28 June 2025 to, among other things, "
+                          "services in electronic commerce towards consumers. "
+                          "Service micro-enterprises are exempt. Without "
+                          "details of the target group and company size the "
+                          "duty cannot be determined."},
+        "recommendation": {"en": "Answer the scope questions `zielgruppe`, "
+                                 "`mitarbeiterzahl` and `jahresumsatz`."},
+        "manual_check": {"en": "Micro-enterprise: fewer than 10 employees and "
+                               "at most EUR 2 million annual turnover or "
+                               "balance sheet total."},
+    },
+})
+
+# --- Aktualitaet (checks/currency.py) ---------------------------------------
+TEXTE.update({
+    "cur.wp.version_unknown": {
+        "title": {"en": "WordPress version could not be determined"},
+        "summary": {"en": "The version is hidden (good) or could not be read. "
+                          "A dependable statement needs a backend scan "
+                          "(`--auth wordpress`)."},
+        "recommendation": {"en": "Run a backend scan with credentials."},
+    },
+    "cur.wp.outdated": {
+        "title": {"en": "WordPress out of date ({aktuell} → {neueste})"},
+        "summary": {"en": "Outdated WordPress core versions are the most "
+                          "common way in for automated mass attacks."},
+        "recommendation": {"en": "Apply the core update on staging, test it, "
+                                 "then go live; enable automatic minor "
+                                 "updates."},
+    },
+    "cur.wp.ok": {
+        "title": {"en": "WordPress up to date ({aktuell})"},
+        "summary": {"en": "Latest version: {neueste}"},
+    },
+    "cur.woo.outdated": {
+        "title": {"en": "WooCommerce out of date ({aktuell} → {neueste})"},
+        "summary": {"en": "WooCommerce vulnerabilities affect order and "
+                          "customer data directly and are actively "
+                          "exploited."},
+        "recommendation": {"en": "Test the update on staging (checkout, "
+                                 "payments, shipping, taxes), then roll it "
+                                 "out live."},
+    },
+    "cur.shopify.saas": {
+        "title": {"en": "Shopify core is kept up to date by Shopify"},
+        "summary": {"en": "The platform core is always current on the SaaS "
+                          "side. What matters for currency here is the theme "
+                          "version (Online Store 2.0), Liquid deprecations, "
+                          "installed apps and custom scripts."},
+        "recommendation": {"en": "Compare the theme against the current "
+                                 "Dawn/OS 2.0 base; raise the Admin API "
+                                 "version every six months."},
+    },
+    "cur.shopify.theme": {
+        "title": {"en": {
+            "mit_version": "Shopify theme detected: {theme} v{version}",
+            "ohne_version": "Shopify theme detected: {theme}"}},
+        "summary": {"en": "Theme updates contain performance and "
+                          "accessibility improvements; custom changes have to "
+                          "be carried over on update."},
+        "recommendation": {"en": "Keep theme customisations in Git and merge "
+                                 "them against the new theme version with the "
+                                 "Shopify CLI."},
+    },
+    "cur.php.eol": {
+        "title": {"en": "PHP {php} no longer receives security updates"},
+        "summary": {"en": "End of support: {eol}. New PHP vulnerabilities "
+                          "will no longer be fixed for this version."},
+        "recommendation": {"en": "Migrate to a supported PHP release; check "
+                                 "compatibility with PHPCompatibility or "
+                                 "Rector beforehand."},
+    },
+    "cur.php.ok": {
+        "title": {"en": "PHP version in support ({php})"},
+        "summary": {"en": "End of support per endoflife.date: {eol}"},
+    },
+    "cur.server.eol": {
+        "title": {"en": "Web server version out of support ({server})"},
+        "summary": {"en": "{name} {version} has reached its end of support "
+                          "({eol})."},
+        "recommendation": {"en": "Raise the web server to a supported "
+                                 "version."},
+    },
+    "cur.wp.plugins.outdated": {
+        "title": {"en": "{anzahl} outdated WordPress plugins"},
+        "summary": {"en": "Plugin vulnerabilities are by far the most common "
+                          "route to compromise for WordPress "
+                          "installations."},
+        "recommendation": {"en": "Apply updates in a batch on staging, test, "
+                                 "then go live. Afterwards enable automatic "
+                                 "updates for non-critical plugins."},
+    },
+    "cur.wp.plugins.abandoned": {
+        "title": {"en": "{anzahl} abandoned or removed plugins"},
+        "summary": {"en": "Plugins no longer maintained receive no security "
+                          "fixes. Plugins removed from the directory were "
+                          "often blocked because of an unpatched hole."},
+        "recommendation": {"en": "Replace or remove – priority by "
+                                 "function."},
+    },
+    "cur.wp.plugins.premium": {
+        "title": {"en": "{anzahl} plugins not in the official directory"},
+        "summary": {"en": "Premium and custom plugins cannot be checked "
+                          "automatically against a release feed. This is "
+                          "exactly where updates are missing longest."},
+        "recommendation": {"en": "Document licence status and update channel "
+                                 "per plugin; for custom code introduce a "
+                                 "repository with a review process."},
+    },
+    "cur.analytics.ua_eol": {
+        "title": {"en": "Universal Analytics (UA) still embedded"},
+        "summary": {"en": "Universal Analytics has been switched off – no "
+                          "data is collected any more, but the script still "
+                          "costs load time."},
+        "recommendation": {"en": "Remove the UA snippet and embed GA4 or a "
+                                 "privacy-friendly alternative cleanly."},
+    },
+    "cur.jquery_migrate": {
+        "title": {"en": "jQuery Migrate active in production"},
+        "summary": {"en": "jQuery Migrate is a transitional aid for outdated "
+                          "code and a reliable indicator of technical debt."},
+        "recommendation": {"en": "Evaluate the console warnings, modernise "
+                                 "the code affected, then disable Migrate."},
+    },
+    "cur.todo_markers": {
+        "title": {"en": "TODO/FIXME comments in the delivered HTML"},
+        "summary": {"en": "Development leftovers are reaching production."},
+        "recommendation": {"en": "Set up a build process with HTML "
+                                 "minification and comment stripping."},
+    },
+})
+
+# --- Security-Header (checks/security_headers.py) ---------------------------
+TEXTE.update({
+    "sec.hsts": {
+        "title": {"en": "HSTS header missing"},
+        "summary": {"en": "Without Strict-Transport-Security an attacker on "
+                          "the same network can downgrade the first "
+                          "connection to HTTP (SSL stripping)."},
+        "recommendation": {"en": "Set the header: `Strict-Transport-Security: "
+                                 "max-age=31536000; includeSubDomains; "
+                                 "preload`"},
+    },
+    "sec.csp": {
+        "title": {"en": "Content-Security-Policy missing"},
+        "summary": {"en": "Without a CSP, injected JavaScript (XSS, a "
+                          "compromised third-party script, a Magecart skimmer "
+                          "in the checkout) runs unhindered."},
+        "recommendation": {"en": "Roll the CSP out in report-only mode first, "
+                                 "collect violations, then enforce it. "
+                                 "Particularly important for shops, because "
+                                 "card skimmers attack exactly here."},
+    },
+    "sec.xcto": {
+        "title": {"en": "X-Content-Type-Options missing"},
+        "summary": {"en": "Browsers are allowed to guess the content type "
+                          "(MIME sniffing)."},
+        "recommendation": {"en": "Set `X-Content-Type-Options: nosniff`."},
+    },
+    "sec.referrer": {
+        "title": {"en": "Referrer-Policy missing"},
+        "summary": {"en": "Full URLs (including search terms and tokens in "
+                          "query strings) are passed on to third-party "
+                          "sites."},
+        "recommendation": {"en": "Set `Referrer-Policy: "
+                                 "strict-origin-when-cross-origin`."},
+    },
+    "sec.permissions": {
+        "title": {"en": "Permissions-Policy missing"},
+        "summary": {"en": "Embedded scripts and iframes may request the "
+                          "camera, microphone, geolocation and so on."},
+        "recommendation": {"en": "Set `Permissions-Policy: geolocation=(), "
+                                 "camera=(), microphone=(), payment=(self)`."},
+    },
+    "sec.coop": {
+        "title": {"en": "Cross-Origin-Opener-Policy missing"},
+        "summary": {"en": "COOP isolates the browsing context against "
+                          "cross-origin attacks."},
+        "recommendation": {"en": "Consider `Cross-Origin-Opener-Policy: "
+                                 "same-origin` (mind OAuth popups and payment "
+                                 "iframes)."},
+    },
+    "sec.hsts.weak": {
+        "title": {"en": "HSTS configuration too weak"},
+        "summary": {"en": "HSTS is set but does not take full effect."},
+        "recommendation": {"en": "Use `max-age=31536000; includeSubDomains; "
+                                 "preload`."},
+    },
+    "sec.csp.weak": {
+        "title": {"en": "Content-Security-Policy is too permissive"},
+        "summary": {"en": "A CSP is present but partially undoes its own "
+                          "protection."},
+        "recommendation": {"en": "A nonce- or hash-based CSP instead of "
+                                 "'unsafe-inline'; object-src 'none'; "
+                                 "frame-ancestors 'self'; base-uri 'self'."},
+    },
+    "sec.clickjacking": {
+        "title": {"en": "No clickjacking protection"},
+        "summary": {"en": "The page can be embedded in a foreign iframe and "
+                          "misused for click hijacking."},
+        "recommendation": {"en": "Set `X-Frame-Options: SAMEORIGIN` and/or "
+                                 "CSP `frame-ancestors 'self'`."},
+    },
+    "sec.info_leak": {
+        "title": {"en": "Software versions are disclosed"},
+        "summary": {"en": "Headers reveal specific versions and make it "
+                          "easier for automated attackers to pick matching "
+                          "exploits."},
+        "recommendation": {"en": "Remove `X-Powered-By` (`expose_php = Off`), "
+                                 "switch off server tokens (`server_tokens "
+                                 "off;` / `ServerTokens Prod`)."},
+    },
+    "sec.cookie.secure": {
+        "title": {"en": "Cookies without the Secure flag"},
+        "summary": {"en": "Cookies without `Secure` can leak over unencrypted "
+                          "connections."},
+        "recommendation": {"en": "Deliver all cookies with `Secure`."},
+    },
+    "sec.cookie.httponly": {
+        "title": {"en": "Session cookies without HttpOnly"},
+        "summary": {"en": "Session cookies can be read by JavaScript – with "
+                          "an XSS, session takeover is trivial."},
+        "recommendation": {"en": "Set `HttpOnly` for all session and auth "
+                                 "cookies."},
+    },
+    "sec.cookie.samesite": {
+        "title": {"en": "Cookies without a SameSite attribute"},
+        "summary": {"en": "Without SameSite, CSRF attacks are easier."},
+        "recommendation": {"en": "Set `SameSite=Lax` (or `None; Secure` for "
+                                 "cross-site payment flows)."},
+    },
+    "sec.mixed_content": {
+        "title": {"en": "Mixed content (HTTP resources on an HTTPS page)"},
+        "summary": {"en": "Resources loaded unencrypted are blocked by "
+                          "browsers or marked as insecure."},
+        "recommendation": {"en": "Switch all resources to https://; add "
+                                 "`upgrade-insecure-requests` to the CSP."},
+    },
+    "sec.cors.wildcard_creds": {
+        "title": {"en": "CORS: wildcard origin together with credentials"},
+        "summary": {"en": "Any foreign page may read authenticated "
+                          "requests."},
+        "recommendation": {"en": "Use an origin allowlist instead of a "
+                                 "wildcard."},
+    },
+    "sec.cors.wildcard": {
+        "title": {"en": "CORS allows arbitrary origins"},
+        "summary": {"en": "Access-Control-Allow-Origin: * – uncritical for "
+                          "public assets, worth checking for API "
+                          "endpoints."},
+        "recommendation": {"en": "Switch data-bearing endpoints to an "
+                                 "allowlist."},
+    },
+    "sec.form.password_http": {
+        "title": {"en": "Password transmitted over HTTP"},
+        "summary": {"en": "Credentials are transmitted unencrypted."},
+        "recommendation": {"en": "Switch the form action to HTTPS "
+                                 "immediately."},
+    },
+    "sec.form.http_action": {
+        "title": {"en": "Forms post to HTTP endpoints"},
+        "summary": {"en": "Form data leaves the encrypted channel."},
+        "recommendation": {"en": "Switch all form actions to HTTPS."},
+    },
+    "sec.form.csrf": {
+        "title": {"en": "POST forms without a recognisable CSRF token"},
+        "summary": {"en": "Without a CSRF token, actions can be triggered in "
+                          "the name of signed-in users. Note: some frameworks "
+                          "set the token via JavaScript – please verify "
+                          "manually."},
+        "recommendation": {"en": "Generate and validate CSRF tokens "
+                                 "server-side (WordPress: `wp_nonce_field()` "
+                                 "/ `check_admin_referer()`)."},
+    },
+    "sec.no_https": {
+        "title": {"en": "Page is not delivered over HTTPS"},
+        "summary": {"en": "Without TLS, all content and input can be read and "
+                          "manipulated."},
+        "recommendation": {"en": "Set up a TLS certificate (Let's Encrypt) "
+                                 "and force everything to HTTPS."},
+    },
+    "sec.https_redirect.temporary": {
+        "title": {"en": "HTTP→HTTPS redirect is only temporary (302)"},
+        "summary": {"en": "A 301 signals the permanent move to browsers and "
+                          "search engines and passes on link equity."},
+        "recommendation": {"en": "Switch to 301 (permanent)."},
+    },
+    "sec.https_redirect.missing": {
+        "title": {"en": "No redirect from HTTP to HTTPS"},
+        "summary": {"en": "The site stays reachable under http:// – users and "
+                          "search engines land on the unencrypted variant."},
+        "recommendation": {"en": "Set up a server-side 301 redirect to "
+                                 "https://."},
+    },
+})
+
 FELDER = ("title", "summary", "recommendation", "manual_check")
 
 
