@@ -2248,6 +2248,9 @@ def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
            Umsatzsteuergesetz:<br>
            {html.escape(a["ust_id"])}</p>
 
+        <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
+        <p>{html.escape(a["vertretung"])}, Anschrift wie oben.</p>
+
         <h2>EU-Streitschlichtung</h2>
         <p>Die Europäische Kommission stellt eine Plattform zur
            Online-Streitbeilegung (OS) bereit:
@@ -2265,7 +2268,7 @@ def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
            Entscheidungen, die allein auf dem Bericht beruhen, wird keine Haftung
            übernommen.</p>
     """, pfad="/impressum", aktiv="/impressum",
-        beschreibung="Anbieter, Anschrift, Kontakt und Registerangaben nach § 5 DDG sowie Hinweise zur Haftung für Prüfergebnisse.",
+        beschreibung="Anbieter, Anschrift, Kontakt und Registerangaben nach § 5 DDG, Verantwortliche nach § 18 MStV sowie Hinweise zur Haftung für Prüfergebnisse.",
         seo_titel="Impressum und Anbieterkennzeichnung – websecureaudit", sprache=sprache)
 
 

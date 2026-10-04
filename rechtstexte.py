@@ -79,6 +79,9 @@ def impressum(anbieter: dict, systemaudit: str) -> str:
            (UStG):<br>
            {_html.escape(a["ust_id"])}</p>
 
+        <h2>Responsible for content pursuant to § 18 (2) MStV</h2>
+        <p>{_html.escape(a["vertretung"])}, address as above.</p>
+
         <h2>EU dispute resolution</h2>
         <p>The European Commission provides a platform for online dispute
            resolution (ODR):
