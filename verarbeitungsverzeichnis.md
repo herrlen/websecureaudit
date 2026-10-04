@@ -9,7 +9,9 @@ Stand: 2026-08-24 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
 
 | | |
 |---|---|
-| Name | Len Messerschmidt |
+| Name | Studio Luy UG (haftungsbeschränkt) |
+| Vertreten durch | Keren Suh, Geschäftsführerin |
+| Handelsregister | Amtsgericht Hamburg, HRB 195975 |
 | Anschrift | Norderreihe 21, 22767 Hamburg |
 | E-Mail | info@websecureaudit.de |
 | Datenschutzbeauftragter | Nicht bestellt – Voraussetzungen des Art. 37 DSGVO und § 38 BDSG liegen nicht vor |

@@ -63,7 +63,7 @@ def test_der_vorbehalt_steht_vor_dem_text(pfad):
 
 @pytest.mark.parametrize("pfad,wort", [
     ("/impressum", "Anschrift"), ("/impressum", "Haftung"),
-    ("/impressum", "Verbraucher"), ("/impressum", "Angaben nach"),
+    ("/impressum", "Verbraucher"), ("/impressum", "Angaben gemäß"),
     ("/widerruf", "Widerrufsrecht"), ("/widerruf", "Vertrag"),
     ("/widerruf", "Prüfungen"), ("/widerruf", "Verbraucher"),
     ("/datenschutz", "Verantwortlicher"), ("/datenschutz", "Speicherdauer"),
@@ -104,7 +104,7 @@ def test_die_deutschen_fassungen_sind_unberuehrt():
         text = _sichtbarer_text(_seite(pfad))
         assert "courtesy translation" not in text
     proben = {
-        "/impressum": "Angaben nach § 5 DDG",
+        "/impressum": "Angaben gemäß § 5 DDG",
         "/widerruf": "Muster-Widerrufsformular",
         "/datenschutz": "Das ist das Empfindlichste, was wir speichern",
         "/nutzungsbedingungen": "Wer eine Prüfung beauftragen darf",

@@ -67,16 +67,26 @@ def impressum(anbieter: dict, systemaudit: str) -> str:
            writing, usually within two working days.</p>
 
         <h2>Authorised representative</h2>
-        <p>{_html.escape(a["name"])} (sole proprietorship, not entered in the
-           commercial register).</p>
+        <p>Managing director with power of representation:
+           {_html.escape(a["vertretung"])}</p>
 
-        <h2>Responsible for content pursuant to § 18 (2) MStV</h2>
-        <p>{_html.escape(a["name"])}, address as above.</p>
+        <h2>Entry in the commercial register</h2>
+        <p>Register court: {_html.escape(a["registergericht"])}<br>
+           Register number: {_html.escape(a["registernummer"])}</p>
 
-        <h2>Consumer dispute resolution</h2>
+        <h2>VAT identification number</h2>
+        <p>VAT identification number pursuant to § 27 a of the German VAT Act
+           (UStG):<br>
+           {_html.escape(a["ust_id"])}</p>
+
+        <h2>EU dispute resolution</h2>
+        <p>The European Commission provides a platform for online dispute
+           resolution (ODR):
+           <a href="https://ec.europa.eu/consumers/odr/">https://ec.europa.eu/consumers/odr/</a>.</p>
+
+        <h2>Consumer dispute resolution / universal arbitration board</h2>
         <p>We are neither obliged nor willing to take part in dispute
-           resolution proceedings before a consumer arbitration board
-           (§ 36 VSBG).</p>
+           resolution proceedings before a consumer arbitration board.</p>
 
         <h2>Liability for content and audit results</h2>
         <p>The automated scan evaluates publicly retrievable characteristics
@@ -175,9 +185,9 @@ def widerruf(anbieter: dict, pfade: dict) -> str:
 KOEPFE: dict[str, dict[str, str]] = {
     "impressum": {
         "titel": "Legal notice",
-        "beschreibung": "Provider, address and contact pursuant to § 5 DDG, "
-                        "person responsible under § 18 MStV, and notes on "
-                        "liability for audit results.",
+        "beschreibung": "Provider, address, contact and register details "
+                        "pursuant to § 5 DDG, and notes on liability for "
+                        "audit results.",
         "seo_titel": "Legal notice and provider identification – websecureaudit"},
     "datenschutz": {
         "titel": "Privacy policy",
