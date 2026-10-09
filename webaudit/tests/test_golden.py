@@ -149,10 +149,14 @@ def test_a2_woocommerce_ein_befund():
     assert "11.1.1" in treffer[0].title + " ".join(treffer[0].evidence)
 
 
-@offen("E", "Zweigstatus und Zweigwechsel getrennt")
-def test_a2_wordpress_zweig_getrennt():
+def test_e_wordpress_zweig_getrennt():
+    """7.0.1 ist laut WordPress.org unsicher, der Zweig 7.0 aber gepflegt
+    (7.0.7): ein Sicherheitsupdate im Zweig fehlt, der Wechsel auf 7.1 ist
+    eine eigene, ruhige Frage."""
     l = lauf(CHAR)
-    assert l.befund("cur.wp.outdated") is None
+    sicherheit = l.befund("cur.wp.outdated")
+    assert sicherheit.severity.key == "high"
+    assert "Zweig 7.0" in sicherheit.title and "7.0.7" in sicherheit.title
     zweig = l.befund("cur.wp.branch_update")
     assert zweig is not None and zweig.severity.key in ("info", "medium")
 
@@ -263,7 +267,6 @@ def test_c_char_beides_und_eigener_shop():
     assert status["dsa"] == "likely_no"
 
 
-@offen("E", "Shop-/B2C-Texte nur bei Shop bzw. B2C")
 def test_e_prox_keine_shoptexte():
     l = lauf(PROX)
     assert "B2C-Onlineshop" not in l.kundentext
@@ -397,7 +400,6 @@ def test_d_char_opengraph_nur_fehlendes():
 # =========================================================================
 # E – Schweregrade, Texte, Klassen
 # =========================================================================
-@offen("E", "install.php auf installierter Seite: NIEDRIG")
 def test_e_char_install_php_niedrig():
     l = lauf(CHAR)
     f = l.befund("expo.wp_install")
@@ -405,11 +407,10 @@ def test_e_char_install_php_niedrig():
     assert f.id not in geplant(l, "p0")
 
 
-@offen("E", "HSTS ohne preload-Pflicht")
 def test_e_char_hsts_ohne_preload():
     f = lauf(CHAR).befund("sec.hsts")
     assert "max-age=31536000; includeSubDomains" in f.recommendation
-    assert "preload" not in f.recommendation.split("optional")[0]
+    assert "preload" not in f.recommendation.lower().split("optional")[0]
 
 
 @BEIDE
@@ -422,7 +423,6 @@ def test_e_nachweise_nicht_in_note_und_kosten(domain):
         assert klasse(f) == "befund"
 
 
-@offen("E", "WP-Beispielseite löschen")
 def test_e_prox_beispielseite():
     l = lauf(PROX)
     f = l.befund("cur.wp.default_content")

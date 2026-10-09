@@ -12,6 +12,7 @@ import re
 
 from .. import kontakt as kontakt_mod
 from ..context import Context
+from ..seitentyp import ist_shop
 from ..models import Category, Finding, Severity
 
 AI = Category.GEO_AI
@@ -158,9 +159,12 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
             summary="Ohne schema.org-Auszeichnung müssen KI-Systeme Fakten wie "
                     "Preis, Verfügbarkeit, Öffnungszeiten oder Autor aus dem "
                     "Fließtext raten – die Zitierwahrscheinlichkeit sinkt deutlich.",
-            recommendation="Mindestens Organization + WebSite global, Product/Offer "
-                           "auf Produktseiten, FAQPage bei Fragen, Article bei "
-                           "Ratgeberinhalten, BreadcrumbList in der Navigation.",
+            werte={"variante": "shop" if ist_shop(ctx) else "allgemein"},
+            recommendation="Mindestens Organization + WebSite global"
+                           + (", Product/Offer auf Produktseiten" if ist_shop(ctx) else "")
+                           + ", Article bei Ratgeberinhalten, BreadcrumbList "
+                             "in der Navigation; FAQPage nur bei echten "
+                             "Frage-Antwort-Inhalten.",
             effort_hours=(6.0, 24.0), tags=["seo", "frontend"], claude_fixable=True,
             fix_prompt="Implementiere JSON-LD strukturierte Daten: Organization und "
                        "WebSite im globalen Layout, Product+Offer (Preis, Währung, "

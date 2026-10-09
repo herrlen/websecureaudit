@@ -109,6 +109,20 @@ class Intel:
                 return data["offers"][0].get("current", BASELINE["wordpress"])
         return BASELINE["wordpress"]
 
+    @lru_cache(maxsize=1)
+    def wp_versionsstatus(self) -> dict[str, str]:
+        """Status jeder WordPress-Version: latest, outdated oder insecure.
+
+        Quelle ist WordPress.org selbst. Damit lässt sich sagen, ob ein
+        älterer Zweig noch Sicherheitsupdates bekommt – und ob die
+        installierte Version darin die neueste ist.
+        """
+        if self.enabled:
+            data = self.client.json("https://api.wordpress.org/core/stable-check/1.0/")
+            if isinstance(data, dict) and data:
+                return {str(k): str(v) for k, v in data.items()}
+        return {}
+
     @lru_cache(maxsize=256)
     def latest_wp_plugin(self, slug: str) -> dict[str, Any] | None:
         if not self.enabled:

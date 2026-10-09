@@ -9,7 +9,7 @@ import datetime as dt
 import re
 
 from ..context import Context
-from ..intel import BASELINE, is_older, version_gap
+from ..intel import BASELINE, is_older, parse_version, version_gap
 from ..models import Category, Finding, Severity
 
 C = Category.CURRENCY
@@ -34,33 +34,8 @@ def _core(ctx: Context) -> list[Finding]:
                         "Backend-Scan benötigt (`--auth wordpress`).",
                 recommendation="Backend-Scan mit Zugangsdaten ausführen.",
                 effort_hours=(0.25, 0.5)))
-        elif is_older(current, latest):
-            gap = version_gap(current, latest)
-            sev = Severity.CRITICAL if gap == "major" else Severity.HIGH
-            out.append(Finding(
-                id="cur.wp.outdated", category=C, severity=sev,
-                title=f"WordPress veraltet ({current} → {latest})",
-            werte={"aktuell": current, "neueste": latest},
-                summary="Veraltete WordPress-Kernversionen sind das häufigste "
-                        "Einfallstor für automatisierte Massenangriffe.",
-                evidence=[f"Erkannt: {current}", f"Aktuell: {latest}",
-                          f"Abstand: {gap}"],
-                recommendation="Core-Update auf Staging einspielen, testen, "
-                               "danach produktiv; automatische Minor-Updates aktivieren.",
-                effort_hours=(2.0, 8.0) if gap == "major" else (1.0, 3.0),
-                tags=["backend"], platform="wordpress", claude_fixable=True,
-                fix_prompt=f"Aktualisiere WordPress von {current} auf {latest}: "
-                           f"Backup, Staging-Update per WP-CLI (`wp core update`), "
-                           f"Smoke-Tests der Kernflows, dann Produktiv-Deployment. "
-                           f"Aktiviere anschließend automatische Minor-Updates.",
-                references=["https://wordpress.org/download/releases/"]))
         else:
-            out.append(Finding(
-                id="cur.wp.ok", category=C, severity=Severity.OK,
-                title=f"WordPress aktuell ({current})",
-            werte={"aktuell": current, "neueste": latest},
-                summary=f"Neueste Version: {latest}", effort_hours=(0, 0),
-                platform="wordpress"))
+            out.extend(_wordpress_zweig(current, latest, intel.wp_versionsstatus()))
 
         if stack.ecommerce == "woocommerce":
             wc_latest = BASELINE["woocommerce"]
@@ -111,6 +86,115 @@ def _core(ctx: Context) -> list[Finding]:
                 recommendation="Theme-Anpassungen in Git versionieren und mit "
                                "Shopify CLI gegen die neue Theme-Version mergen.",
                 effort_hours=(4.0, 16.0), platform="shopify"))
+    return out
+
+
+def _zweig(version: str) -> str:
+    """WordPress zählt die ersten beiden Stellen als Hauptversion: 7.0 → 7.1
+    ist ein Major-Wechsel, 7.0.1 → 7.0.7 ein Wartungs- und Sicherheitsupdate."""
+    return ".".join(version.split(".")[:2])
+
+
+def _wordpress_zweig(current: str, latest: str,
+                     status: dict[str, str]) -> list[Finding]:
+    """Zwei getrennte Aussagen statt „veraltet“:
+
+    1. Ist der eigene Zweig auf dem neuesten Sicherheitsstand?
+    2. Gibt es einen neueren Zweig?
+
+    Bis 1.19 hieß 7.0.1 → 7.1.3 schlicht „WordPress veraltet“ (HOCH) – ob
+    das ein fehlendes Sicherheitsupdate ist oder ein optionaler
+    Versionssprung, blieb offen (charcoal24, 09.10.2026).
+    """
+    out: list[Finding] = []
+    zweig = _zweig(current)
+    if not status:
+        # Ohne Daten von WordPress.org (offline) lässt sich der Zweig nicht
+        # beurteilen – dann gilt die einfache Aussage „älter als aktuell“.
+        if is_older(current, latest):
+            out.append(Finding(
+                id="cur.wp.outdated", category=C, severity=Severity.HIGH,
+                title=f"WordPress veraltet ({current} → {latest})",
+                werte={"aktuell": current, "neueste": latest, "zweig": zweig,
+                       "variante": "offline"},
+                summary="Ohne Abfrage bei WordPress.org ist offen, ob der "
+                        "eigene Zweig noch Sicherheitsupdates bekommt.",
+                evidence=[f"Erkannt: {current}", f"Aktuell: {latest}"],
+                recommendation="Core-Update auf Staging einspielen, testen, "
+                               "danach produktiv; automatische Minor-Updates "
+                               "aktivieren.",
+                effort_hours=(1.0, 3.0), tags=["backend"], platform="wordpress",
+                claude_fixable=True,
+                fix_prompt=f"Aktualisiere WordPress von {current} auf {latest}.",
+                references=["https://wordpress.org/download/releases/"]))
+        return out
+    im_zweig = [v for v in status if v == zweig or v.startswith(zweig + ".")]
+    zweig_neueste = max(im_zweig, key=parse_version) if im_zweig else (
+        latest if _zweig(latest) == zweig else current)
+    unsicher = status.get(current) == "insecure"
+
+    if is_older(current, zweig_neueste) or unsicher:
+        ziel = zweig_neueste if is_older(current, zweig_neueste) else latest
+        out.append(Finding(
+            id="cur.wp.outdated", category=C,
+            severity=Severity.HIGH if unsicher or not status else Severity.MEDIUM,
+            title=f"WordPress-Sicherheitsupdate im Zweig {zweig} fehlt "
+                  f"({current} → {ziel})",
+            werte={"aktuell": current, "neueste": ziel, "zweig": zweig,
+                   "variante": "zweig"},
+            summary=f"Die installierte Version {current} ist nicht die neueste "
+                    f"ihres Zweigs {zweig}."
+                    + (" WordPress.org führt sie als unsicher – es gibt bekannte, "
+                       "bereits behobene Sicherheitslücken." if unsicher else "")
+                    + " Updates innerhalb des Zweigs sind Wartungs- und "
+                      "Sicherheitsupdates ohne neue Funktionen und gelten "
+                      "als risikoarm.",
+            evidence=[f"Installiert: {current}",
+                      f"Neueste im Zweig {zweig}: {zweig_neueste}",
+                      f"Status laut WordPress.org: {status.get(current, 'unbekannt')}"],
+            recommendation=f"Update auf {ziel} einspielen (Backup vorher, danach "
+                           f"Startseite, Formulare und ggf. Shop kurz prüfen) und "
+                           f"automatische Wartungsupdates aktivieren.",
+            effort_hours=(0.5, 1.5), tags=["backend"], platform="wordpress",
+            claude_fixable=True,
+            fix_prompt=f"Aktualisiere WordPress von {current} auf {ziel} "
+                       f"(`wp core update --minor`), führe danach Smoke-Tests "
+                       f"der Kernflows aus und aktiviere automatische "
+                       f"Minor-Updates.",
+            references=["https://wordpress.org/download/releases/"]))
+    else:
+        out.append(Finding(
+            id="cur.wp.ok", category=C, severity=Severity.OK,
+            title=f"WordPress-Zweig {zweig} auf aktuellem Stand ({current})",
+            werte={"aktuell": current, "neueste": latest},
+            summary=f"Neueste Version insgesamt: {latest}", effort_hours=(0, 0),
+            platform="wordpress"))
+
+    if _zweig(latest) != zweig and is_older(current, latest):
+        # Ein Zweigwechsel ist ein Funktionsupdate. Dringend wird er erst,
+        # wenn der eigene Zweig keine Sicherheitsupdates mehr bekommt.
+        zweig_gepflegt = status.get(zweig_neueste) in ("latest", "outdated") \
+            if status else True
+        sev = Severity.INFO if zweig_gepflegt else Severity.MEDIUM
+        out.append(Finding(
+            id="cur.wp.branch_update", category=C, severity=sev,
+            title=f"Neuer WordPress-Zweig verfügbar ({zweig} → {_zweig(latest)})",
+            werte={"zweig": zweig, "neu": _zweig(latest), "neueste": latest,
+                   "variante": "gepflegt" if zweig_gepflegt else "ungepflegt"},
+            summary=(f"WordPress {latest} ist erschienen. Der Zweig {zweig} "
+                     f"bekommt weiterhin Sicherheitsupdates; der Wechsel bringt "
+                     f"neue Funktionen und kann in Ruhe geplant werden."
+                     if zweig_gepflegt else
+                     f"Der Zweig {zweig} bekommt keine Sicherheitsupdates mehr. "
+                     f"Der Wechsel auf {_zweig(latest)} ist nötig."),
+            evidence=[f"Installiert: {current}", f"Neueste: {latest}"],
+            recommendation=f"Wechsel auf {latest} auf einer Staging-Kopie testen "
+                           f"(Theme, Plugins, Formulare), dann produktiv ausrollen.",
+            effort_hours=(0, 0) if sev is Severity.INFO else (1.0, 3.0),
+            tags=["backend"], platform="wordpress", claude_fixable=True,
+            fix_prompt=f"Plane den Wechsel von WordPress {current} auf {latest}: "
+                       f"Kompatibilität von Theme und Plugins prüfen, auf "
+                       f"Staging aktualisieren, testen, ausrollen."))
     return out
 
 
@@ -315,6 +399,30 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
     return out
 
 
+def _wp_standardinhalte(ctx: Context) -> list[Finding]:
+    funde = ctx.extra.get("wp_standardinhalte") or []
+    if not funde:
+        return []
+    arten = sorted({art for _, art in funde})
+    return [Finding(
+        id="cur.wp.default_content", category=C, severity=Severity.LOW,
+        title="WordPress-Standardinhalte noch online",
+        werte={"arten": ", ".join(arten)},
+        summary="Beispielinhalte aus der WordPress-Installation sind noch "
+                "veröffentlicht. Sie wirken unfertig, landen im Suchindex und "
+                "verraten nebenbei das System.",
+        evidence=[f"{art}: {url}" for url, art in funde],
+        recommendation="Im WordPress-Backend löschen (Seiten → "
+                       "„Beispiel-Seite“, Beiträge → „Hallo Welt!“, "
+                       "Kommentare → Demo-Kommentar) und aus dem Papierkorb "
+                       "entfernen; danach prüfen, dass die Adresse 404 liefert.",
+        effort_hours=(0.1, 0.25), tags=["backend"], platform="wordpress",
+        claude_fixable=True,
+        fix_prompt="Lösche die WordPress-Standardinhalte (Beispiel-Seite, "
+                   "„Hallo Welt!“, Demo-Kommentar) per WP-CLI und prüfe, dass "
+                   "die Adressen 404 liefern.")]
+
+
 def _generic_signals(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     html = ctx.html_all
@@ -353,7 +461,8 @@ def _generic_signals(ctx: Context) -> list[Finding]:
 
 def run(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
-    for fn in (_core, _php_and_server, _libraries, _wp_plugins, _generic_signals):
+    for fn in (_core, _php_and_server, _libraries, _wp_plugins,
+               _wp_standardinhalte, _generic_signals):
         try:
             out.extend(fn(ctx))
         except Exception as exc:  # pragma: no cover

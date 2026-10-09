@@ -5,6 +5,7 @@ import re
 import urllib.parse as urlparse
 
 from ..context import Context
+from ..seitentyp import ist_shop
 from ..models import Category, Finding, Severity
 
 C = Category.SECURITY
@@ -24,8 +25,7 @@ HEADER_SPECS = [
         "severity": Severity.HIGH,
         "summary": "Ohne Strict-Transport-Security kann ein Angreifer im selben "
                    "Netz die erste Verbindung auf HTTP downgraden (SSL-Stripping).",
-        "recommendation": "Header setzen: "
-                          "`Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`",
+        "recommendation": "Header setzen: `Strict-Transport-Security: max-age=31536000; includeSubDomains`. Optional `preload` – nur, wenn alle Subdomains dauerhaft HTTPS können: Der Eintrag in die Preload-Liste der Browser ist praktisch nicht rückgängig zu machen.",
         "effort": (0.5, 1.5),
         "tags": ["devops"],
     },
@@ -35,10 +35,17 @@ HEADER_SPECS = [
         "title": "Content-Security-Policy fehlt",
         "severity": Severity.HIGH,
         "summary": "Ohne CSP kann eingeschleustes JavaScript (XSS, kompromittiertes "
-                   "Third-Party-Skript, Magecart-Skimmer im Checkout) ungehindert laufen.",
+                   "Drittanbieter-Skript) ungehindert laufen.",
         "recommendation": "CSP zunächst im Report-Only-Modus ausrollen, Verstöße "
-                          "sammeln, dann scharf schalten. Für Shops besonders wichtig, "
-                          "da Kreditkarten-Skimmer genau hier ansetzen.",
+                          "sammeln, dann scharf schalten.",
+        # Nur bei Shops: Dort setzen Kreditkarten-Skimmer an
+        "shop": {"summary": "Ohne CSP kann eingeschleustes JavaScript (XSS, "
+                            "kompromittiertes Third-Party-Skript, Magecart-"
+                            "Skimmer im Checkout) ungehindert laufen.",
+                 "recommendation": "CSP zunächst im Report-Only-Modus "
+                                   "ausrollen, Verstöße sammeln, dann scharf "
+                                   "schalten. Für Shops besonders wichtig, da "
+                                   "Kreditkarten-Skimmer genau hier ansetzen."},
         "effort": (4.0, 16.0),
         "tags": ["frontend", "devops"],
     },
@@ -96,9 +103,12 @@ def check_headers(ctx: Context) -> list[Finding]:
         name = spec["header"]
         if name in h:
             continue
+        shop = "shop" in spec and ist_shop(ctx)
+        texte = spec["shop"] if shop else spec
         out.append(_f(
             id=spec["id"], title=spec["title"], severity=spec["severity"],
-            summary=spec["summary"], recommendation=spec["recommendation"],
+            summary=texte["summary"], recommendation=texte["recommendation"],
+            werte={"variante": "shop"} if shop else {},
             evidence=[f"Antwort-Header `{name}` nicht vorhanden auf {ctx.home.final_url}"],
             url=ctx.home.final_url, effort_hours=spec["effort"], tags=spec["tags"],
             claude_fixable=True,
@@ -124,11 +134,15 @@ def check_headers(ctx: Context) -> list[Finding]:
                 severity=Severity.MEDIUM,
                 summary="HSTS ist gesetzt, greift aber nicht vollständig.",
                 evidence=[hsts] + problems,
-                recommendation="`max-age=31536000; includeSubDomains; preload` verwenden.",
+                recommendation="`max-age=31536000; includeSubDomains` verwenden. "
+                               "`preload` nur optional und nur, wenn alle "
+                               "Subdomains dauerhaft HTTPS können – der Eintrag "
+                               "in die Preload-Liste ist praktisch nicht "
+                               "rückgängig zu machen.",
                 url=ctx.home.final_url, effort_hours=(0.2, 0.5), tags=["devops"],
                 claude_fixable=True,
                 fix_prompt="Korrigiere den Strict-Transport-Security-Header auf "
-                           "max-age=31536000; includeSubDomains; preload.",
+                           "max-age=31536000; includeSubDomains.",
             ))
 
     # CSP-Qualität

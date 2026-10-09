@@ -243,7 +243,24 @@ TEXTE.update({
                                         "is in use – the paths of every page "
                                         "reveal that too."}},
     },
-    "expo.wp_install": _offen("install.php reachable"),
+    "expo.wp_install": {
+        "title": {"en": {
+            "formular": "WordPress installation form publicly reachable",
+            "installiert": "install.php reachable (shows “already installed”)"}},
+        "summary": {"en": {
+            "formular": "Anyone visiting the page can complete the installation "
+                        "and take over the website with their own database and "
+                        "administrator.",
+            "installiert": "The file only reports that WordPress is already "
+                           "installed. It is not an entry point; it merely "
+                           "reveals that WordPress is running."}},
+        "recommendation": {"en": {
+            "formular": "Complete the installation immediately or block "
+                        "`/wp-admin/install.php`; check whether the site has "
+                        "already been taken over.",
+            "installiert": "Optionally block `{pfad}` in the server "
+                           "configuration."}},
+    },
     "expo.securitytxt": {
         "title": {"en": {"ok": "security.txt present"}},
         "summary": {"en": {"ok": "Good evidence of sound practice."}},
@@ -289,7 +306,7 @@ for _id, _text in _EXPO_EMPFEHLUNG.items():
     TEXTE[_id]["recommendation"] = {"en": {"offen": _text}}
 for _id in ("expo.svn", "expo.dsstore", "expo.composer", "expo.packagejson",
             "expo.phpinfo", "expo.serverstatus", "expo.wpconfig.bak",
-            "expo.wpconfig.tilde", "expo.wpconfig.txt", "expo.wp_install"):
+            "expo.wpconfig.tilde", "expo.wpconfig.txt"):
     TEXTE[_id]["recommendation"] = {"en": {
         "offen": "Block access to `{pfad}` server-side or remove the file."}}
 
@@ -297,9 +314,11 @@ for _id in ("expo.svn", "expo.dsstore", "expo.composer", "expo.packagejson",
 TEXTE.update({
     "a11y.labels": {
         "title": {"en": "{anzahl} form fields without a label"},
-        "summary": {"en": "Screen reader users are not told what to enter. On "
-                          "checkout forms that is a conversion and compliance "
-                          "problem (German Accessibility Act)."},
+        "summary": {"en": {
+            "shop": "Screen reader users are not told what to enter. On "
+                    "checkout forms that is a conversion and compliance "
+                    "problem (German Accessibility Act).",
+            "allgemein": "Screen reader users are not told what to enter."}},
         "recommendation": {"en": "`<label for>` or `aria-label` for every "
                                  "input field."},
     },
@@ -396,10 +415,7 @@ TEXTE.update({
                           "covered by an adequacy decision or by standard "
                           "contractual clauses plus a transfer impact "
                           "assessment, cannot be derived from a request."},
-        "recommendation": {"en": "Clarify the transfer basis per provider, "
-                                 "conclude SCCs, carry out a TIA and state it "
-                                 "in the privacy policy. Alternatively switch "
-                                 "to EU hosting or local embedding."},
+        "recommendation": {"en": "{massnahme_en}"},
         "manual_check": {"en": "Check the contractual position per provider: "
                                "adequacy decision, SCC module, "
                                "sub-processors, supplementary measures."},
@@ -643,11 +659,15 @@ TEXTE.update({
     },
     "mobile.viewport.zoom": {
         "title": {"en": "Zoom is suppressed ({grund})"},
-        "summary": {"en": "Anyone with poor eyesight cannot enlarge the page. "
-                          "WCAG 2.1 requires at least 200 % under 1.4.4 – "
-                          "since the German Accessibility Act that is a legal "
-                          "duty for B2C shops, not merely a recommendation. "
-                          "iOS now ignores the lock, Android does not."},
+        "summary": {"en": {
+            "shop": "Anyone with poor eyesight cannot enlarge the page. WCAG "
+                    "2.1 requires at least 200 % under 1.4.4 – since the German "
+                    "Accessibility Act that is a legal duty for B2C shops, not "
+                    "merely a recommendation. iOS now ignores the lock, "
+                    "Android does not.",
+            "allgemein": "Anyone with poor eyesight cannot enlarge the page. "
+                         "WCAG 2.1 requires at least 200 % under 1.4.4. iOS "
+                         "now ignores the lock, Android does not."}},
         "recommendation": {"en": "Delete user-scalable and maximum-scale "
                                  "entirely. If the layout breaks when zoomed, "
                                  "the layout is the problem, not the zoom."},
@@ -1066,16 +1086,50 @@ TEXTE.update({
         "recommendation": {"en": "Run a backend scan with credentials."},
     },
     "cur.wp.outdated": {
-        "title": {"en": "WordPress out of date ({aktuell} → {neueste})"},
-        "summary": {"en": "Outdated WordPress core versions are the most "
-                          "common way in for automated mass attacks."},
-        "recommendation": {"en": "Apply the core update on staging, test it, "
-                                 "then go live; enable automatic minor "
-                                 "updates."},
+        "title": {"en": {
+            "zweig": "WordPress security update missing in branch {zweig} "
+                     "({aktuell} → {neueste})",
+            "offline": "WordPress out of date ({aktuell} → {neueste})"}},
+        "summary": {"en": {
+            "zweig": "The installed version {aktuell} is not the newest in its "
+                     "branch {zweig}. Updates within a branch are maintenance "
+                     "and security releases without new features and are "
+                     "considered low-risk.",
+            "offline": "Without a query to WordPress.org it is unclear whether "
+                       "the branch still receives security updates."}},
+        "recommendation": {"en": {
+            "zweig": "Install {neueste} (back up first, then briefly check the "
+                     "home page, forms and shop if any) and enable automatic "
+                     "maintenance updates.",
+            "offline": "Apply the core update on staging, test it, then go "
+                       "live; enable automatic minor updates."}},
     },
     "cur.wp.ok": {
-        "title": {"en": "WordPress up to date ({aktuell})"},
-        "summary": {"en": "Latest version: {neueste}"},
+        "title": {"en": "WordPress branch up to date ({aktuell})"},
+        "summary": {"en": "Latest version overall: {neueste}"},
+    },
+    "cur.wp.default_content": {
+        "title": {"en": "WordPress default content still online"},
+        "summary": {"en": "Sample content from the WordPress installation is "
+                          "still published. It looks unfinished, ends up in the "
+                          "search index and reveals the system along the way."},
+        "recommendation": {"en": "Delete it in the WordPress back end (Pages → "
+                                 "“Sample Page”, Posts → “Hello world!”, "
+                                 "Comments → demo comment) and empty the "
+                                 "trash; then check that the address returns "
+                                 "404."},
+    },
+    "cur.wp.branch_update": {
+        "title": {"en": "New WordPress branch available ({zweig} → {neu})"},
+        "summary": {"en": {
+            "gepflegt": "WordPress {neueste} has been released. Branch {zweig} "
+                        "still receives security updates; the switch brings new "
+                        "features and can be planned calmly.",
+            "ungepflegt": "Branch {zweig} no longer receives security updates. "
+                          "Switching to {neu} is necessary."}},
+        "recommendation": {"en": "Test the switch to {neueste} on a staging "
+                                 "copy (theme, plugins, forms), then roll it "
+                                 "out."},
     },
     "cur.woo.outdated": {
         "title": {"en": "WooCommerce out of date ({aktuell} → {neueste})"},
@@ -1183,18 +1237,26 @@ TEXTE.update({
                           "the same network can downgrade the first "
                           "connection to HTTP (SSL stripping)."},
         "recommendation": {"en": "Set the header: `Strict-Transport-Security: "
-                                 "max-age=31536000; includeSubDomains; "
-                                 "preload`"},
+                                 "max-age=31536000; includeSubDomains`. "
+                                 "Optionally `preload` – only if every "
+                                 "subdomain can serve HTTPS permanently: the "
+                                 "browser preload list is practically "
+                                 "irreversible."},
     },
     "sec.csp": {
         "title": {"en": "Content-Security-Policy missing"},
-        "summary": {"en": "Without a CSP, injected JavaScript (XSS, a "
-                          "compromised third-party script, a Magecart skimmer "
-                          "in the checkout) runs unhindered."},
-        "recommendation": {"en": "Roll the CSP out in report-only mode first, "
-                                 "collect violations, then enforce it. "
-                                 "Particularly important for shops, because "
-                                 "card skimmers attack exactly here."},
+        "summary": {"en": {
+            "shop": "Without a CSP, injected JavaScript (XSS, a compromised "
+                    "third-party script, a Magecart skimmer in the checkout) "
+                    "runs unhindered.",
+            "": "Without a CSP, injected JavaScript (XSS, a compromised "
+                "third-party script) runs unhindered."}},
+        "recommendation": {"en": {
+            "shop": "Roll the CSP out in report-only mode first, collect "
+                    "violations, then enforce it. Particularly important for "
+                    "shops, because card skimmers attack exactly here.",
+            "": "Roll the CSP out in report-only mode first, collect "
+                "violations, then enforce it."}},
     },
     "sec.xcto": {
         "title": {"en": "X-Content-Type-Options missing"},
@@ -1228,8 +1290,10 @@ TEXTE.update({
     "sec.hsts.weak": {
         "title": {"en": "HSTS configuration too weak"},
         "summary": {"en": "HSTS is set but does not take full effect."},
-        "recommendation": {"en": "Use `max-age=31536000; includeSubDomains; "
-                                 "preload`."},
+        "recommendation": {"en": "Use `max-age=31536000; includeSubDomains`. "
+                                 "`preload` is optional and only if every "
+                                 "subdomain can serve HTTPS permanently – the "
+                                 "preload list is practically irreversible."},
     },
     "sec.csp.weak": {
         "title": {"en": "Content-Security-Policy is too permissive"},
@@ -1380,10 +1444,13 @@ TEXTE.update({
                           "guess facts such as price, availability, opening "
                           "hours or author from the running text – the "
                           "likelihood of being cited drops noticeably."},
-        "recommendation": {"en": "At least Organization + WebSite globally, "
-                                 "Product/Offer on product pages, FAQPage for "
-                                 "questions, Article for guides, "
-                                 "BreadcrumbList in the navigation."},
+        "recommendation": {"en": {
+            "shop": "At least Organization + WebSite globally, Product/Offer "
+                    "on product pages, Article for guides, BreadcrumbList in "
+                    "the navigation; FAQPage only for genuine Q&A content.",
+            "allgemein": "At least Organization + WebSite globally, Article "
+                         "for guides, BreadcrumbList in the navigation; "
+                         "FAQPage only for genuine Q&A content."}},
     },
     "geo.ai.schema.incomplete": {
         "title": {"en": "Structured data incomplete"},

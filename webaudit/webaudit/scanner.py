@@ -6,7 +6,7 @@ import time
 from typing import Callable, Iterable
 
 from . import (checkliste, crawl, fingerprint, golive, infer as infer_mod,
-               scope_resolver, ursachen)
+               scope_resolver, ursachen, wp_standard)
 from .auth import login
 from .checks import (accessibility, ai_systems, authn, backend, consent,
                      currency, evidence, exposure, geo, legal, mail, mobile,
@@ -97,14 +97,23 @@ def scan(target: str, config: Config | None = None,
     # 3) Stack erkennen
     stack = fingerprint.detect(pages)
     if stack.platform == "wordpress" and stack.plugins:
-        # Höchste Quelle für Plugin-Versionen; braucht je Plugin einen Abruf
+        # Lückenfüller für Plugin-Versionen; braucht je Plugin einen Abruf
         fingerprint.readme_versionen(client, base, stack)
+
+    # WordPress-Standardinhalte: als Befund melden, aber aus den
+    # Inhaltsprüfungen (SEO, GEO) herausnehmen
+    standard = (wp_standard.finden(client, base, pages)
+                if stack.platform == "wordpress" else [])
+    standard_seiten = {id(p) for _, _, p in standard}
+    if standard and len(pages) > 1:
+        pages = [p for p in pages if id(p) not in standard_seiten] or pages
     say(f"Plattform erkannt: {stack.platform}"
         + (f" / {stack.ecommerce}" if stack.ecommerce else ""))
     result.stack = stack
 
     ctx = Context(base=base, config=config, client=client, intel=intel,
                   pages=pages, stack=stack, scope=scope)
+    ctx.extra["wp_standardinhalte"] = [(url, art) for url, art, _ in standard]
     ctx.pflichtseiten = crawl.pflichtseiten(client, base, pages)
     for page in ctx.pflichtseiten.values():
         url = page.final_url or page.url

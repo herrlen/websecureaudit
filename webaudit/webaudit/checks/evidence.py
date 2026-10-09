@@ -29,7 +29,9 @@ REQUIRED_WHEN = {
     "incident_runbook": lambda ctx: True,
     "backup_restore": lambda ctx: True,
     "dpa": lambda ctx: bool(ctx.extra.get("third_party")),
-    "scc_tia": lambda ctx: not ctx.scope.is_no("drittlandtransfer"),
+    # SCC und TIA nur für Anbieter ohne DPF-Zertifizierung
+    "scc_tia": lambda ctx: (not ctx.scope.is_no("drittlandtransfer")
+                            and ctx.extra.get("transfer_ohne_dpf", True)),
     # Auch ohne CMP: Einwilligungspflichtige Dienste brauchen einen Nachweis.
     # Bis 1.19 hieß es dann „nicht erforderlich“ – neben „Kein Nachweis über
     # erteilte Einwilligungen“ (HOCH) im selben Bericht.

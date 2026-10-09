@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 
 from ..context import Context
+from ..seitentyp import SHOP_B2C, seitentyp
 from ..models import Category, Finding, Severity
 
 C = Category.MOBILE
@@ -75,12 +76,14 @@ def _viewport(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="mobile.viewport.zoom", category=C, severity=Severity.HIGH,
             title=f"Zoom ist unterdrückt ({grund})",
-            werte={"grund": grund},
+            werte={"grund": grund,
+                   "variante": "shop" if seitentyp(ctx) == SHOP_B2C else "allgemein"},
             summary="Wer schlecht sieht, kann die Seite nicht vergrößern. "
-                    "WCAG 2.1 fordert unter 1.4.4 mindestens 200 % – seit dem "
-                    "BFSG ist das für B2C-Shops eine Rechtspflicht, nicht nur "
-                    "eine Empfehlung. iOS ignoriert die Sperre inzwischen, "
-                    "Android nicht.",
+                    "WCAG 2.1 fordert unter 1.4.4 mindestens 200 %"
+                    + (" – seit dem BFSG ist das für B2C-Shops eine "
+                       "Rechtspflicht, nicht nur eine Empfehlung"
+                       if seitentyp(ctx) == SHOP_B2C else "")
+                    + ". iOS ignoriert die Sperre inzwischen, Android nicht.",
             evidence=[f"content=\"{inhalt}\""],
             recommendation="user-scalable und maximum-scale ersatzlos "
                            "streichen. Wenn das Layout beim Zoomen bricht, "

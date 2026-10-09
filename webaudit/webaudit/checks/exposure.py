@@ -107,6 +107,51 @@ def _readme(url: str, path: str, body: str, page) -> Finding:
         effort_hours=(0, 0), tags=["devops"])
 
 
+# Das Installationsformular – erst dann kann jemand die Seite übernehmen
+_INSTALL_FORMULAR = re.compile(
+    r'(name=["\']weblog_title|id=["\']setup["\']|name=["\']admin_password|'
+    r'language-continue|setup-config\.php)', re.I)
+_BEREITS = re.compile(r"(already installed|bereits installiert|"
+                      r"Du scheinst WordPress bereits|Sie scheinen WordPress bereits)",
+                      re.I)
+
+
+def _install(url: str, path: str, body: str) -> Finding:
+    """install.php: Gefahr nur, wenn das Formular erscheint.
+
+    Auf einer installierten Seite zeigt sie „bereits installiert“ – das
+    ist kein Einfallstor. Bis 1.19 hieß das trotzdem HOCH und Phase 0,
+    „Gefahr im Verzug“ (charcoal24, 09.10.2026).
+    """
+    if _INSTALL_FORMULAR.search(body[:20000]) and not _BEREITS.search(body[:20000]):
+        return Finding(
+            id="expo.wp_install", category=C, severity=Severity.CRITICAL,
+            title="WordPress-Installationsformular öffentlich erreichbar",
+            url=url, werte={"pfad": path, "variante": "formular"},
+            summary="Wer die Seite aufruft, kann die Installation abschließen "
+                    "und mit eigener Datenbank und eigenem Administrator die "
+                    "Website übernehmen.",
+            evidence=[f"{url} → 200 mit Installationsformular"],
+            recommendation="Installation sofort abschließen oder `/wp-admin/"
+                           "install.php` sperren; prüfen, ob die Seite schon "
+                           "übernommen wurde.",
+            effort_hours=(0.5, 1.0), tags=["devops"], claude_fixable=True,
+            fix_prompt="Sperre /wp-admin/install.php und prüfe die "
+                       "Administratorkonten auf Fremdzugänge.")
+    return Finding(
+        id="expo.wp_install", category=C, severity=Severity.LOW,
+        title="install.php erreichbar (zeigt „bereits installiert“)",
+        url=url, werte={"pfad": path, "variante": "installiert"},
+        summary="Die Datei meldet nur, dass WordPress bereits installiert ist. "
+                "Ein Einfallstor ist das nicht; sie verrät lediglich, dass "
+                "WordPress läuft.",
+        evidence=[f"{url} → 200, Hinweis „bereits installiert“"
+                  if _BEREITS.search(body[:20000]) else f"{url} → 200"],
+        recommendation=f"Optional `{path}` in der Serverkonfiguration sperren.",
+        effort_hours=(0.1, 0.25), tags=["devops"], claude_fixable=True,
+        fix_prompt=f"Sperre `{path}` in der Serverkonfiguration.")
+
+
 def _check_path(ctx: Context, path: str, fid: str, title: str,
                 severity: Severity, signature: str) -> Finding | None:
     url = ctx.url(path)
@@ -118,6 +163,8 @@ def _check_path(ctx: Context, path: str, fid: str, title: str,
         return None
     if fid == "expo.wp_readme":
         return _readme(url, path, body, page)
+    if fid == "expo.wp_install":
+        return _install(url, path, body)
     if severity is Severity.OK:
         return Finding(id=fid, category=C, severity=Severity.OK,
                        title=f"{title} vorhanden", url=url,

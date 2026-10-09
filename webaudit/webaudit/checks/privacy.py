@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 
+from .. import vendors as vendor_db
 from ..context import Context
 from ..models import Category, Finding, Severity
 
@@ -132,6 +133,13 @@ def _transfers(ctx: Context) -> list[Finding]:
     if not hits:
         return out
 
+    # EU-US Data Privacy Framework (Angemessenheitsbeschluss vom 10.07.2023):
+    # Für zertifizierte US-Anbieter ist die Übermittlung ohne SCC und TIA
+    # zulässig. Bis 1.19 hieß die Maßnahme trotzdem „SCC + TIA erstellen“.
+    mit_dpf = [d for d in hits if (v := vendor_db.finde(d)) and v.dpf]
+    ohne_dpf = [d for d in hits if d not in mit_dpf]
+    ctx.extra["transfer_ohne_dpf"] = bool(ohne_dpf)
+
     known = ctx.scope.is_yes("drittlandtransfer")
     documented = ctx.scope.has_evidence("scc_tia")
     # Die Variante steht neben dem Titel, damit die englische Fassung
@@ -145,24 +153,58 @@ def _transfers(ctx: Context) -> list[Finding]:
         title = "Mögliche Drittlandtransfers – Scope ungeklärt"
         stufe = "ungeklaert"
     else:
-        severity = Severity.HIGH
+        severity = Severity.HIGH if ohne_dpf else Severity.MEDIUM
         title = f"Mögliche Drittlandtransfers ohne hinterlegten Nachweis "
         title += f"({len(hits)} Anbieter)"
         stufe = "ohne_nachweis"
 
+    if ohne_dpf and mit_dpf:
+        massnahme = ("DPF-zertifizierte Anbieter ("
+                     + ", ".join(sorted({hits[d] for d in mit_dpf}))
+                     + "): Zertifizierung auf dataprivacyframework.gov prüfen und "
+                     "in der Datenschutzerklärung als Transfergrundlage nennen. "
+                     "Übrige Anbieter (" + ", ".join(sorted({hits[d] for d in ohne_dpf}))
+                     + "): SCC abschließen und TIA durchführen – oder auf "
+                     "EU-Anbieter bzw. lokale Einbindung umstellen.")
+        massnahme_en = ("DPF-certified providers: check the certification on "
+                        "dataprivacyframework.gov and name it in the privacy "
+                        "policy. Other providers: conclude SCCs and carry out a "
+                        "TIA – or switch to EU providers or local embedding.")
+        aufwand = (2.0, 8.0)
+    elif ohne_dpf:
+        massnahme = ("Je Anbieter Transfergrundlage klären, SCC abschließen, TIA "
+                     "durchführen und in der Datenschutzerklärung ausweisen. "
+                     "Alternativ auf EU-Hosting oder lokale Einbindung umstellen.")
+        massnahme_en = ("Clarify the transfer basis per provider, conclude SCCs, "
+                        "carry out a TIA and state it in the privacy policy. "
+                        "Alternatively switch to EU hosting or local embedding.")
+        aufwand = (2.0, 8.0)
+    else:
+        massnahme = ("Die Anbieter sind nach dem EU-US Data Privacy Framework "
+                     "zertifiziert (Angemessenheitsbeschluss vom 10.07.2023). "
+                     "Zertifizierung auf dataprivacyframework.gov prüfen und "
+                     "in der Datenschutzerklärung als Transfergrundlage "
+                     "(Art. 45 DSGVO) nennen – SCC und TIA sind dafür nicht nötig.")
+        massnahme_en = ("The providers are certified under the EU-US Data "
+                        "Privacy Framework (adequacy decision of 10 July 2023). "
+                        "Check the certification on dataprivacyframework.gov and "
+                        "name it in the privacy policy as the transfer basis "
+                        "(Art. 45 GDPR) – SCCs and a TIA are not needed.")
+        aufwand = (0.5, 1.5)
+
     out.append(Finding(
         id="privacy.transfer.undocumented", category=C, severity=severity,
-        title=title, werte={"variante": stufe, "anzahl": len(hits)},
+        title=title, werte={"variante": stufe, "anzahl": len(hits),
+                            "massnahme_en": massnahme_en},
         summary="Es werden Dienste eingebunden, deren Anbieter typischerweise "
                 "außerhalb des EWR sitzen. Ob tatsächlich eine Übermittlung "
                 "stattfindet und ob sie durch Angemessenheitsbeschluss, "
                 "Standardvertragsklauseln plus Transfer Impact Assessment "
                 "getragen wird, lässt sich aus einem Request nicht ableiten.",
-        evidence=[f"{d} → {v}" for d, v in hits.items()],
-        recommendation="Je Anbieter Transfergrundlage klären, SCC abschließen, "
-                       "TIA durchführen und in der Datenschutzerklärung ausweisen. "
-                       "Alternativ auf EU-Hosting oder lokale Einbindung umstellen.",
-        effort_hours=(4.0, 20.0) if severity is not Severity.OK else (0, 0),
+        evidence=[f"{d} → {v}" + (" (DPF-zertifiziert)" if d in mit_dpf else "")
+                  for d, v in hits.items()],
+        recommendation=massnahme,
+        effort_hours=aufwand if severity is not Severity.OK else (0, 0),
         tags=["pm"], automated=True, confidence=0.6, scope_dependent=True,
         evidence_required=["scc_tia", "dpa"],
         manual_check="Vertragslage je Anbieter prüfen: Angemessenheitsbeschluss, "
@@ -171,7 +213,8 @@ def _transfers(ctx: Context) -> list[Finding]:
         fix_prompt="Erstelle je erkanntem Drittanbieter eine Transfer-Übersicht "
                    "(Anbieter, Region, Datenkategorien, Transfermechanismus, "
                    "Status SCC/TIA) und markiere die offenen Punkte.",
-        references=["https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj"]))
+        references=["https://www.dataprivacyframework.gov/list",
+                    "https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj"]))
     return out
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from ..context import Context
+from ..seitentyp import ist_shop
 from ..models import Category, Finding, Severity
 
 C = Category.ACCESSIBILITY
@@ -37,10 +38,11 @@ def run(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="a11y.labels", category=C, severity=Severity.MEDIUM,
             title=f"{len(unlabeled)} Formularfelder ohne Beschriftung",
-            werte={"anzahl": len(unlabeled)},
-            summary="Screenreader-Nutzer erfahren nicht, was einzugeben ist. "
-                    "Bei Checkout-Formularen ist das ein Conversion- und "
-                    "Compliance-Problem (BFSG).",
+            werte={"anzahl": len(unlabeled),
+                   "variante": "shop" if ist_shop(ctx) else "allgemein"},
+            summary="Screenreader-Nutzer erfahren nicht, was einzugeben ist."
+                    + (" Bei Checkout-Formularen ist das ein Conversion- und "
+                       "Compliance-Problem (BFSG)." if ist_shop(ctx) else ""),
             evidence=unlabeled,
             recommendation="`<label for>` oder `aria-label` für jedes Eingabefeld.",
             effort_hours=(2.0, 8.0), tags=["frontend"], claude_fixable=True,
