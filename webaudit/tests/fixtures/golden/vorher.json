@@ -1,0 +1,70 @@
+{
+  "version": "1.19.0",
+  "hinweis": "Stand vor 1.20.0, aus dem Mitschnitt vom 09.10.2026. 'abgelaufen' entspricht den Kundenberichten.",
+  "laeufe": {
+    "proximaham": {
+      "abgelaufen": {
+        "note": 55,
+        "stufe": "D",
+        "befunde": {
+          "blocker": 2,
+          "high": 19,
+          "medium": 15,
+          "low": 14,
+          "conditional": 5,
+          "info": 14,
+          "ok": 7
+        },
+        "kosten_min": 20070,
+        "kosten_max": 93911
+      },
+      "ok": {
+        "note": 55,
+        "stufe": "D",
+        "befunde": {
+          "blocker": 2,
+          "high": 19,
+          "medium": 17,
+          "low": 14,
+          "conditional": 5,
+          "info": 14,
+          "ok": 7
+        },
+        "kosten_min": 21616,
+        "kosten_max": 103433
+      }
+    },
+    "charcoal24": {
+      "abgelaufen": {
+        "note": 51,
+        "stufe": "D",
+        "befunde": {
+          "blocker": 2,
+          "high": 20,
+          "medium": 21,
+          "low": 11,
+          "conditional": 6,
+          "info": 14,
+          "ok": 6
+        },
+        "kosten_min": 22329,
+        "kosten_max": 103734
+      },
+      "ok": {
+        "note": 51,
+        "stufe": "D",
+        "befunde": {
+          "blocker": 2,
+          "high": 20,
+          "medium": 23,
+          "low": 11,
+          "conditional": 6,
+          "info": 14,
+          "ok": 6
+        },
+        "kosten_min": 23874,
+        "kosten_max": 113256
+      }
+    }
+  }
+}

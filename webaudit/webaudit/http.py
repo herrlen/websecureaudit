@@ -18,6 +18,24 @@ from .models import Page
 
 
 
+def _kann_brotli() -> bool:
+    try:
+        import brotli  # noqa: F401
+        return True
+    except ImportError:
+        try:
+            import brotlicffi  # noqa: F401
+            return True
+        except ImportError:
+            return False
+
+
+# Brotli nur anbieten, wenn urllib3 es auch entpacken kann. Sonst liefern
+# LiteSpeed und Cloudflare br-komprimierte Antworten, und jede Prüfung sieht
+# Binärsalat statt HTML – ohne Titel, ohne Plugins, ohne Fehlermeldung.
+_ACCEPT_ENCODING = "gzip, deflate, br" if _kann_brotli() else "gzip, deflate"
+
+
 class ZielNichtErlaubt(ValueError):
     """Das Ziel zeigt auf eine nicht öffentlich routbare Adresse."""
 
@@ -59,7 +77,7 @@ class Client:
             "User-Agent": config.user_agent,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "de-DE,de;q=0.9,en;q=0.8",
-            "Accept-Encoding": "gzip, deflate, br",
+            "Accept-Encoding": _ACCEPT_ENCODING,
         })
         retry = Retry(total=2, backoff_factor=0.4,
                       status_forcelist=[429, 502, 503, 504],
