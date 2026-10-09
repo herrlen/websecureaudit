@@ -1,0 +1,126 @@
+{
+  "version": "1.20.0",
+  "hinweis": "Stand nach 1.20.0, derselbe Mitschnitt wie vorher.json. 'kosten_*' ist die technische Umsetzung; Dokumentationspaket und Bedingtes stehen getrennt.",
+  "laeufe": {
+    "proximaham": {
+      "abgelaufen": {
+        "note": 70,
+        "stufe": "C",
+        "befunde": {
+          "high": 6,
+          "medium": 10,
+          "low": 12,
+          "conditional": 2,
+          "info": 5,
+          "ok": 8,
+          "checkliste": 12
+        },
+        "kosten_min": 1440,
+        "kosten_max": 3119,
+        "stunden": [
+          13.1,
+          27.8
+        ],
+        "dokumentation_optional": [
+          850,
+          2550
+        ],
+        "bedingt_informativ": [
+          0,
+          0
+        ],
+        "freigabe": "REVIEW_REQUIRED"
+      },
+      "ok": {
+        "note": 69,
+        "stufe": "C",
+        "befunde": {
+          "high": 7,
+          "medium": 10,
+          "low": 12,
+          "conditional": 2,
+          "info": 5,
+          "ok": 8,
+          "checkliste": 12
+        },
+        "kosten_min": 1549,
+        "kosten_max": 3344,
+        "stunden": [
+          14.2,
+          29.8
+        ],
+        "dokumentation_optional": [
+          850,
+          2550
+        ],
+        "bedingt_informativ": [
+          0,
+          0
+        ],
+        "freigabe": "REVIEW_REQUIRED"
+      }
+    },
+    "charcoal24": {
+      "abgelaufen": {
+        "note": 66,
+        "stufe": "C",
+        "befunde": {
+          "blocker": 1,
+          "high": 6,
+          "medium": 11,
+          "low": 10,
+          "conditional": 2,
+          "info": 6,
+          "ok": 10,
+          "bedingt": 1,
+          "checkliste": 12
+        },
+        "kosten_min": 1927,
+        "kosten_max": 4142,
+        "stunden": [
+          17.6,
+          36.9
+        ],
+        "dokumentation_optional": [
+          850,
+          2550
+        ],
+        "bedingt_informativ": [
+          85,
+          170
+        ],
+        "freigabe": "BLOCKED"
+      },
+      "ok": {
+        "note": 65,
+        "stufe": "D",
+        "befunde": {
+          "blocker": 1,
+          "high": 7,
+          "medium": 11,
+          "low": 10,
+          "conditional": 2,
+          "info": 6,
+          "ok": 10,
+          "bedingt": 1,
+          "checkliste": 12
+        },
+        "kosten_min": 2036,
+        "kosten_max": 4367,
+        "stunden": [
+          18.6,
+          38.9
+        ],
+        "dokumentation_optional": [
+          850,
+          2550
+        ],
+        "bedingt_informativ": [
+          85,
+          170
+        ],
+        "freigabe": "BLOCKED"
+      }
+    }
+  }
+}

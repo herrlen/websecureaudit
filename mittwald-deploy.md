@@ -24,10 +24,17 @@ SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
 
 # Landingpage
 # Die Textmodule gehoeren dazu: app.py importiert sie, ohne sie startet
-# die Seite nicht. Am 2026-08-25 kamen sechs neue hinzu.
+# die Seite nicht. Am 2026-08-25 kamen sechs neue hinzu, mit 1.20 alarm.py
+# und optionenformular.py. auftraege.py, datenbank.py, post.py und
+# pdf_fallback.py laufen hier ebenfalls (Cronjobs, Mail, PDF) und standen
+# bis 1.20 nicht in der Liste.
 rsync -av -e "$SSH_P" app.py start.sh requirements.txt README.md \
   sprachen.py landingtexte.py seitentexte.py rechtstexte.py \
-  mailtexte.py meldungen.py portaltexte.py "$REMOTE/"
+  mailtexte.py meldungen.py portaltexte.py \
+  alarm.py optionenformular.py auftraege.py datenbank.py post.py \
+  pdf_fallback.py speicher.py umgebung.py beispielreport.pdf \
+  alembic.ini "$REMOTE/"
+rsync -a --exclude __pycache__ -e "$SSH_P" migrationen/ "$REMOTE/migrationen/"
 
 # Prüfwerkzeug (nur nötig, wenn sich webaudit/ geändert hat)
 rsync -a --delete --exclude __pycache__ -e "$SSH_P" webaudit/ "$REMOTE/webaudit-src/"
@@ -122,6 +129,24 @@ Guard rails, all in [app.py](app.py):
 One worker on purpose: a scan puts load on someone else's site, several at once
 would be neither polite nor necessary. If a scan fails, the requester gets a mail
 saying why instead of silence.
+
+## Release webaudit 1.20.0 (2026-10-09)
+
+Reihenfolge – sonst läuft der Cronjob gegen eine Tabelle ohne `optionen`:
+
+1. Dateien hochladen (Listen oben, Startseite **und** Portal).
+2. `webaudit/` hochladen und im App-Container neu installieren. Die Version
+   steht auf 1.20.0, damit greift pip ohne `--force-reinstall`.
+3. Migration: `python -m alembic upgrade head` (Abschnitt Datenbank, neue
+   Revision `f2a3b4c5d6e7` – Spalte `auftrag.optionen`).
+4. `.env` ergänzen (siehe `.env.example`): `ADMIN_MAIL`, optional
+   `ADMIN_WEBHOOK`, `PSI_BEI_KONFIGFEHLER`, `WEBAUDIT_STUNDENSATZ=85`,
+   optional `WEBAUDIT_MODUS`, `WEBAUDIT_MODULE`, `WEBAUDIT_VERMARKTUNG`.
+5. **Neuen PSI-Schlüssel** in der Google Cloud Console erzeugen und als
+   `PSI_API_KEY` setzen – der alte ist abgelaufen.
+6. App neu starten. Beim Start prüft sie den PSI-Schlüssel; ist er kaputt,
+   kommt ein Admin-Alarm.
+7. `python auftraege.py testmail <mail-tester-adresse>` (Abschnitt E-Mail).
 
 ## 4) E-mail
 
@@ -269,7 +294,7 @@ rsync -a --exclude __pycache__ -e "$SSH_P" portal/ "$ZIEL/"
 rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py post.py auftraege.py \
   sprachen.py portaltexte.py mailtexte.py meldungen.py landingtexte.py \
   seitentexte.py rechtstexte.py bezahlung.py geheimnis.py zugaenge.py \
-  matomo.py pdf_fallback.py app.py "$ZIEL/"
+  matomo.py pdf_fallback.py app.py alarm.py optionenformular.py "$ZIEL/"
 ```
 
 **`PORTAL_SECRET` und `CSRF_SECRET` müssen in der `.env` des Portals stehen.**

@@ -1,0 +1,129 @@
+# Changelog
+
+## webaudit 1.20.0 – 2026-10-09
+
+Anlass waren zwei Kundentests am 09.10.2026: proximaham.com (WordPress, B2B-Großhandel) und charcoal24.com (WooCommerce). Die Erkennung war gut. Gewichtung, Zusammenführung, Scope-Logik und Kosten waren falsch. Beide Seiten bekamen die Note D und Kostenrahmen von 20.000 bis 104.000 €, obwohl sie realistisch in ein bis drei Arbeitstagen in Ordnung zu bringen sind.
+
+Beide Domains sind seitdem mitgeschnitten und laufen als Golden-Tests offline durch den ganzen Produktivweg bis zum PDF (`webaudit/tests/golden.py`, `fixtures/golden/`).
+
+### Vorher/Nachher
+
+Gleicher Mitschnitt, Szenario „PSI-Schlüssel abgelaufen“ wie in den Kundenberichten.
+
+| | proximaham vorher | proximaham nachher | charcoal24 vorher | charcoal24 nachher |
+|---|---|---|---|---|
+| Note | 55 (D) | 70 (C) | 51 (D) | 66 (C) |
+| Freigabe | blockiert | Prüfung nötig | blockiert | blockiert (GTM ohne Einwilligung – berechtigt) |
+| Blocker | 2 | 0 | 2 | 1 |
+| Kritisch | 0 | 0 | 0 | 0 |
+| Hoch | 19 | 6 | 20 | 6 |
+| Mittel | 15 | 10 | 21 | 11 |
+| Niedrig | 14 | 12 | 11 | 10 |
+| Klärung nötig | 5 | 2 | 6 | 2 |
+| Bedingt | – | 0 | – | 1 |
+| Checkliste (ohne Schweregrad) | – | 12 | – | 12 |
+| Kosten | 20.070–93.911 € | **1.440–3.119 €** (13–28 h) | 22.329–103.734 € | **1.927–4.142 €** (18–37 h) |
+| Dokumentationspaket (optional) | – | 850–2.550 € | – | 850–2.550 € |
+| Abhängig von Klärungen (informativ) | – | – | – | 85–170 € |
+
+Vor 1.20 enthielt der eine Kostenrahmen auch Nachweise, Klärungen und doppelt gezählte Befunde. Nach 1.20 ist „Kosten“ die technische Umsetzung inklusive 12–15 % PM/QA und 15 % Risikozuschlag. Die Zahlen stehen in `webaudit/tests/fixtures/golden/vorher.json` und `nachher.json`.
+
+### A – Pipeline
+
+- **PSI-Fehler:**
+  - Fehler werden eingeordnet: Konfiguration, Zielseite oder Zeitüberschreitung.
+  - Bei Fehlern auf unserer Seite liest der Kunde nur „Ladezeitmessung wird nachgereicht“. Ein Admin-Alarm geht an `ADMIN_MAIL` bzw. `ADMIN_WEBHOOK`, gedrosselt.
+  - `PSI_BEI_KONFIGFEHLER=zurueckhalten` hält den Bericht stattdessen an.
+  - Der Schlüssel wird beim Start und vor jedem Auftragsstapel geprüft.
+  - Der PSI-Schlüssel stand bisher in jeder Ergebnisdatei. Das ist behoben.
+- **Neuer Befund `perf.lcp`:** benennt das LCP-Element mobil und empfiehlt nur, was fehlt.
+- **Versionen:**
+  - Je Komponente gibt es genau eine Version, aus der besten Quelle (Generator, eigene Assets, Bundle-Suffix, readme.txt).
+  - `2.7.0-wc.11.1.1` ist WooCommerce 11.1.1. Die WordPress-Standardversion an Plugin-Assets wird verworfen.
+  - WooCommerce steht nicht zusätzlich in der Plugin-Liste.
+- **Listen:** Prüfungen kürzen nie. Der Bericht zeigt Sicherheits- und Update-Listen vollständig, sonst fünf Zeilen plus „und X weitere“ und den Anhang.
+- **Mail:**
+  - Absendername, Message-ID und Date auf der eigenen Domain, Envelope-From `MAIL_FROM`.
+  - `List-Unsubscribe` bei wiederkehrenden Prüfungen.
+  - Neuer Testbefehl `python auftraege.py testmail <adresse>`.
+  - DNS-Checkliste in `mittwald-deploy.md`.
+- **HTTP-Client:** bietet Brotli nur an, wenn es entpackt werden kann. Vorher sah der Scan hinter LiteSpeed Binärdaten statt HTML.
+
+### B – Bündeln nach Ursache
+
+- `vendors.py`: Herstellerdatenbank mit Kategorie, Sitz, Einwilligungspflicht und DPF-Status.
+- `ursachen.py`: `root_cause` und `related_ids`, ein Hauptbefund je Ursache mit stabiler ID, Aufwand einmal je Bündel.
+- Sind Google Fonts der einzige einwilligungsrelevante Dienst, lautet die Maßnahme „Schriften lokal hosten“, ohne Blocker und ohne CMP.
+- GTM/GA ohne Einwilligung bleibt Blocker, mit der Maßnahme CMP plus Consent Mode v2.
+- DMARC und jQuery Migrate erscheinen je einmal. „p=none ohne rua“ heißt „weder Schutz noch Berichte“.
+
+### C – Scope
+
+- `scope_resolver.py`: Je Rechtsgebiet (BFSG, DSA, NIS2, AI Act, DPIA) gilt yes/no aus Angaben, likely_yes/likely_no aus dem Crawl mit Begründung, sonst unknown.
+- Abhängige Befunde entfallen, werden „bedingt“ (nicht in Note und Kosten) oder bleiben. Es gibt genau eine Klärung je Gebiet.
+- Nachweise sind nie zugleich „Mangel“ und „nicht erforderlich“.
+- Neues Scope-Feld `rolle`. DSA wird nur bei Plattformsoftware oder sichtbaren Plattformfunktionen angenommen.
+- Die Zielgruppe zählt Seiten statt Wörter, ohne Navigation. „Großhandel“ heißt B2B.
+- Neue Befundklassen `befund`, `klaerung`, `bedingt` und `manual_check`. Die Checkliste steht in einem eigenen Abschnitt.
+
+### D – Fehlalarme
+
+- Pflichtseiten werden aktiv gesucht und unter „Analysierte Seiten“ geführt. „Warenhandelsges. mbH“ wird jetzt als Firma erkannt.
+- Kontaktdaten liest ein gemeinsames Modul für Impressum und NAP. Ein Kontaktformular erfüllt den zweiten Kontaktweg.
+- Den Datenschutzbeauftragten verlangt die Prüfung nur, wenn einer benannt ist.
+- Drittanbieter zählen nur, wenn sie wirklich laden (kein gmpg.org).
+- CSRF-Allowlist für öffentliche Formulare (Warenkorb, Suche, Newsletter, Kontakt).
+- Feste Breiten werden per CSS-Parser geprüft: keine Media-Query-Bedingungen mehr, keine Container-Breiten.
+- Teilen-Knöpfe gelten nicht als tote Links.
+- readme.html „verrät die Version“ nur mit Beleg.
+- FAQPage nur bei echten FAQ.
+- DPIA wird nie aus Fließtext ausgelöst.
+- Die Open-Graph-Maßnahme nennt nur fehlende Tags.
+
+### E – Einstufung
+
+- install.php ist NIEDRIG, wenn sie „bereits installiert“ meldet.
+- HSTS ohne Pflicht zu `preload`.
+- Shop-Texte erscheinen nur bei Shops.
+- Bei DPF-zertifizierten Anbietern lautet die Maßnahme „DPF prüfen und nennen“ statt SCC/TIA.
+- WordPress-Zweig: Sicherheitsupdate im eigenen Zweig und Zweigwechsel stehen getrennt (WordPress.org stable-check). Major sind die ersten zwei Stellen.
+- Neuer Befund `cur.wp.default_content` für Beispielinhalte; solche Seiten fallen aus SEO und GEO.
+
+### F – Darstellung
+
+- Entities im Seitennamen werden aufgelöst.
+- `plural()` für alle Zähltitel, mit Wächter-Test.
+- Plattformnamen erscheinen in korrekter Schreibweise.
+- Zwei Teilnoten „KI-Governance“ und „KI-Sichtbarkeit (GEO)“ aus einer Quelle.
+- Anmelde-URLs erscheinen dedupliziert.
+- „Offene Fragen“ in der Freigabe sind die Klärungen.
+
+### G – Kosten
+
+- `aufwand.py`: Matrix je Befund und Plattform, teils je betroffener Seite.
+- Security-Header als ein Paket mit 1–2 h.
+- Ein Stundensatz, Standard 85 €/h (`WEBAUDIT_STUNDENSATZ`). Rollen-Sätze sind optional. Alte Archive behalten ihre Sätze.
+- Drei Kostenblöcke, die Formel steht im Bericht, dazu eine Plausibilitätswarnung im Log.
+
+### H – Neue Prüfungen
+
+- Crawler-Zugang für Such- und KI-Crawler aus robots.txt mit Gruppen, meta robots und X-Robots-Tag. GEO-Empfehlungen entfallen, wenn alle KI-Suchcrawler gesperrt sind.
+- Soft-404 nennt die Ursache.
+- Neuer Befund für doppelte Meta-Descriptions.
+
+### I – Modi und Umfang
+
+- Neue Berichtsmodi „Profi“ und „Einsteiger“: Im Einsteiger-Modus bekommt jeder Befund „Was heißt das?“, „Warum ist das wichtig?“, „So gehst du vor“ und einen Prompt für ChatGPT/Claude, dazu ein Glossar.
+- Module und Scope-Fragen sind im Formular der Startseite und des Portals wählbar.
+- Die Auswahl reist über `Auftrag.optionen` (Migration `f2a3b4c5d6e7`) bis zum Cronjob.
+
+### J – Vermarktung
+
+- CTA nach dem Kostenrahmen und am Berichtsende, Fußzeile mit Marke.
+- Texte, Pakete und Links kommen aus `WEBAUDIT_VERMARKTUNG` (JSON) bzw. einzelnen Umgebungsvariablen. Ohne Konfiguration erscheinen keine Preise.
+
+### Nicht umgesetzt
+
+- Lighthouse „Agentisches Browsing“ (optional): Ohne gültigen PSI-Schlüssel ließ sich nicht prüfen, ob die API es liefert.
+- Englische Plurale in den Befundtexten (`befundtexte.py`) bleiben wie bisher.
+- Nachreichen der Ladezeitmessung nach einem Konfigurationsfehler: Der Admin-Alarm nennt den Auftrag, das erneute Einreihen geht von Hand.
