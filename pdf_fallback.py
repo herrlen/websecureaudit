@@ -31,7 +31,7 @@ from reportlab.platypus import (Flowable, KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 from webaudit.models import Category, ScanResult, Severity
-from webaudit import einsteiger
+from webaudit import einsteiger, vermarktung
 from webaudit.report import belege, einordnung
 from webaudit.sprachhilfen import plattform_name, plural
 from webaudit.report import kosten as kosten_mod
@@ -700,6 +700,35 @@ def _einsteiger(finding, result: ScanResult) -> list:
     return teile
 
 
+def _angebot(story: list, kurz: bool = False) -> None:
+    """CTA aus der Konfiguration – nach dem Kostenrahmen ausführlich, am Ende kurz."""
+    v = vermarktung.laden()
+    if not v.aktiv:
+        return
+    inhalt: list = []
+    if not kurz:
+        inhalt.append(_p(v.titel, "cell_bold"))
+        inhalt.append(_p(v.text, "sub"))
+        if v.pakete:
+            zeilen = [[Paragraph(f"<b>{escape(p.name)}</b>", STYLES["cell"]),
+                       Paragraph(escape(p.inhalt), STYLES["cell"]),
+                       Paragraph(f"<b>{escape(p.preis)}</b>", STYLES["cell"])]
+                      for p in v.pakete]
+            inhalt.append(_tabelle(zeilen, [35 * mm, CONTENT_WIDTH - 85 * mm, 26 * mm]))
+    else:
+        inhalt.append(_p(v.retest, "sub"))
+    links = [f'<link href="{escape(v.kontakt_url)}" color="#2a78d6">'
+             f'{escape(v.kontakt_text)}</link>']
+    if v.termin_url:
+        links.append(f'<link href="{escape(v.termin_url)}" color="#2a78d6">'
+                     f'{escape(v.termin_text)}</link>')
+    links.append(f'<link href="{escape(v.marke_url)}" color="#2a78d6">'
+                 f'{escape(v.marke_kurz)}</link>')
+    inhalt.append(Paragraph(" &nbsp;·&nbsp; ".join(links), STYLES["body"]))
+    story.append(Spacer(1, 8))
+    story.append(KeepTogether(_karte(inhalt, links="#2a78d6")))
+
+
 def _glossar(result: ScanResult, story: list) -> None:
     if result.meta.get("modus") != "einsteiger":
         return
@@ -781,6 +810,7 @@ def _plan(plan: dict, story: list) -> None:
     story.append(KeepTogether([
         kopf, _tabelle(zeilen, [CONTENT_WIDTH - 60 * mm, 30 * mm, 30 * mm]),
         _p(kosten_mod.formel(plan), "sub")]))
+    _angebot(story)
 
 
 def _anhang(result: ScanResult, story: list) -> None:
@@ -844,7 +874,8 @@ def render_pdf(result: ScanResult, summary: dict, plan: dict, claude: dict,
         title=f"Website-Audit – {result.meta.get('site_name') or domain}",
         author="websecureaudit", subject="Website-Audit",
     )
-    doc.footer_left = f"websecureaudit · {domain} · webaudit {version}"
+    v = vermarktung.laden()
+    doc.footer_left = f"{v.marke} · {v.marke_kurz} · {domain} · webaudit {version}"
 
     story: list = []
     _kopf(result, story)
@@ -855,6 +886,7 @@ def render_pdf(result: ScanResult, summary: dict, plan: dict, claude: dict,
     _plan(plan, story)
     _glossar(result, story)
     _anhang(result, story)
+    _angebot(story, kurz=True)
 
     doc.build(story, onFirstPage=_seitenrahmen, onLaterPages=_seitenrahmen)
     return puffer.getvalue()

@@ -10,7 +10,7 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup
 
-from .. import befundtexte, einsteiger
+from .. import befundtexte, einsteiger, vermarktung
 from ..models import Category, ScanResult, Severity
 from ..sprachhilfen import plattform_name, plural
 
@@ -297,6 +297,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         schritte=lambda f: einsteiger.schritte(f, result.stack),
         prompt=lambda f: einsteiger.prompt(f, result.stack, result.target),
         glossar=einsteiger.glossar(result.findings),
+        angebot=vermarktung.laden(),
         kosten_zeilen=kosten_mod.zeilen(plan), kosten_formel=kosten_mod.formel(plan),
         posten_titel=kosten_mod.posten_titel,
         etikett=einordnung.etikett, aufwand_text=einordnung.aufwand_text,

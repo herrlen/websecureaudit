@@ -406,3 +406,9 @@ footer p { max-width: 90ch; }
 dl.glossar dt { font-weight: 700; margin-top: 8px; }
 dl.glossar dd { margin: 2px 0 0 0; }
 @media print { .einsteiger button.kopieren { display: none; } }
+
+/* Angebot (Vermarktung) */
+.angebot { margin-top: 18px; padding: 14px 16px; border-left: 3px solid var(--link, #2a78d6);
+           background: var(--surface, #fbfaf8); border-radius: 8px; }
+.angebot h3 { margin-top: 0; }
+.angebot-links .btn { display: inline-block; margin: 6px 8px 0 0; }

@@ -590,6 +590,21 @@ Angebot.</p>
   </table>
   <p class="sub abstand-oben-klein">{{ kosten_formel }}</p>
 </div>
+{% if angebot.aktiv %}
+<div class="angebot">
+  <h3>{{ angebot.titel }}</h3>
+  <p>{{ angebot.text }}</p>
+  {% if angebot.pakete %}
+  <table><tbody>
+  {% for p in angebot.pakete %}<tr><td><b>{{ p.name }}</b></td><td>{{ p.inhalt }}</td><td class="num"><b>{{ p.preis }}</b></td></tr>{% endfor %}
+  </tbody></table>
+  {% endif %}
+  <p class="angebot-links">
+    <a class="btn" href="{{ angebot.kontakt_url }}">{{ angebot.kontakt_text }}</a>
+    {% if angebot.termin_url %}<a class="btn" href="{{ angebot.termin_url }}">{{ angebot.termin_text }}</a>{% endif %}
+  </p>
+</div>
+{% endif %}
 </section>
 
 <section id="automatisierung">
@@ -757,7 +772,12 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 </section>
 
 <footer>
-  <p><b>websecureaudit {{ version }}</b> · Bericht erstellt {{ result.finished_at.replace("T", " ") }}</p>
+  {% if angebot.aktiv %}
+  <p class="angebot-ende">{{ angebot.retest }}
+    <a href="{{ angebot.kontakt_url }}">{{ angebot.kontakt_text }}</a>{% if angebot.termin_url %} ·
+    <a href="{{ angebot.termin_url }}">{{ angebot.termin_text }}</a>{% endif %}</p>
+  {% endif %}
+  <p><b><a href="{{ angebot.marke_url }}">{{ angebot.marke }}</a></b> · webaudit {{ version }} · Bericht erstellt {{ result.finished_at.replace("T", " ") }}</p>
   <p>Alle technischen Prüfungen erfolgten passiv (lesende HTTP-Requests, ein
   TLS-Handshake{% if result.meta.auth %}, ergänzt um einen authentifizierten
   Backend-Scan{% endif %}). Es wurden keine Schwachstellen ausgenutzt und keine
