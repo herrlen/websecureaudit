@@ -127,3 +127,32 @@ def test_gesundheit_meldet_kaputten_schluessel(daten, postfach, monkeypatch):
     monkeypatch.setattr(performance, "psi_schluessel_pruefen",
                         lambda key, client: pytest.fail("erneut abgefragt"))
     assert app._psi_gesundheit() is False
+
+
+def test_optionen_reisen_mit_dem_auftrag(db, daten, postfach, monkeypatch):
+    """Formular → Auftragstabelle → Prüflauf."""
+    import app
+    import auftraege
+
+    monkeypatch.setattr(app, "_psi_gesundheit", lambda **k: True)
+    gesehen = {}
+
+    def lauf(domain, empfaenger, optionen=None):
+        gesehen["optionen"] = optionen
+        return b"%PDF", {"overall": 50}, {"admin_alarme": [], "verdict": "PASS",
+                                          "text": "", "html": ""}
+    monkeypatch.setattr(app, "_run_audit", lauf)
+    monkeypatch.setattr(app, "_send_report_mail", lambda *a, **k: None)
+    wahl = {"modus": "einsteiger", "module": ["seo"], "antworten": {"dpo": "no"}}
+    auftraege.einreihen("kunde.de", "k@kunde.de", art="formular", optionen=wahl)
+    assert auftraege.abarbeiten() == 1
+    assert gesehen["optionen"] == wahl
+
+
+def test_startseite_zeigt_den_optionsbereich():
+    import app
+    html = app._landing_page_html(sprache="de")
+    assert 'name="optionen_gesendet"' in html
+    assert 'name="modul_seo"' in html and 'name="scope_zielgruppe"' in html
+    assert "Einsteiger" in html
+    assert "Beginner" in app._landing_page_html(sprache="en")

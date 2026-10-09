@@ -309,3 +309,23 @@ def test_zugang_ohne_anmeldung(klient, angemeldet):
 def test_gesundheit_nennt_die_zugangsverwaltung(klient):
     zustand = klient.get("/gesundheit").get_json()
     assert "zugangsverwaltung" in zustand
+
+
+def test_pruefung_aus_dem_portal_traegt_die_optionen(klient, angemeldet):
+    """Das Portal-Formular zeigt den Optionsbereich und schickt Modus,
+    Module und Antworten bis in die Auftragstabelle."""
+    import json
+
+    import datenbank
+    pfad = f"/domains/{angemeldet}"
+    seite = klient.get(pfad).get_data(as_text=True)
+    assert 'name="optionen_gesendet"' in seite and 'name="scope_rolle"' in seite
+    antwort = klient.post(f"{pfad}/pruefung", data={
+        "_token": token(klient, pfad), "optionen_gesendet": "ja",
+        "modus": "einsteiger", "modul_recht": "ja", "scope_zielgruppe": "b2b"})
+    assert antwort.status_code == 200
+    with datenbank.sitzung() as s:
+        auftrag = s.query(datenbank.Auftrag).one()
+        assert json.loads(auftrag.optionen) == {
+            "modus": "einsteiger", "module": ["recht"],
+            "antworten": {"zielgruppe": "b2b"}}

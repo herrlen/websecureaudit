@@ -31,6 +31,7 @@ from reportlab.platypus import (Flowable, KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 from webaudit.models import Category, ScanResult, Severity
+from webaudit import einsteiger
 from webaudit.report import belege, einordnung
 from webaudit.sprachhilfen import plattform_name, plural
 from webaudit.report import kosten as kosten_mod
@@ -635,7 +636,7 @@ def _befunde(result: ScanResult, story: list) -> None:
             continue
         story.append(_p(kategorie.label_de, "h3"))
         for finding in posten:
-            story.append(KeepTogether(_befund(finding)))
+            story.append(KeepTogether(_befund(finding, result)))
 
     liste = [f for f in einordnung.checkliste(result.findings)
              if f.severity is not Severity.OK]
@@ -647,10 +648,10 @@ def _befunde(result: ScanResult, story: list) -> None:
             "Schweregrad und fließen weder in die Note noch in den "
             "Umsetzungs-Kostenrahmen.", "sub"))
         for finding in liste:
-            story.append(KeepTogether(_befund(finding)))
+            story.append(KeepTogether(_befund(finding, result)))
 
 
-def _befund(finding) -> list:
+def _befund(finding, result: ScanResult | None = None) -> list:
     block: list = [
         Paragraph(f'{_chip(finding)} &nbsp;<b>{escape(finding.title)}</b>'
                   f' <font color="#898781" size="7.5">{escape(finding.id)}</font>',
@@ -666,6 +667,8 @@ def _befund(finding) -> list:
                                STYLES["body"]))
     if finding.manual_check:
         block.append(_p(f"Manuell zu prüfen: {finding.manual_check}", "sub"))
+    if result is not None and result.meta.get("modus") == "einsteiger":
+        block += _einsteiger(finding, result)
     hinweise = [einordnung.aufwand_text(finding)]
     if finding.references:
         hinweise.append("Quelle: " + " · ".join(
@@ -674,6 +677,40 @@ def _befund(finding) -> list:
     block.append(Paragraph(" &nbsp;·&nbsp; ".join(hinweise), STYLES["sub"]))
     block.append(Spacer(1, 7))
     return block
+
+
+def _einsteiger(finding, result: ScanResult) -> list:
+    """Einsteiger-Modus: in einfachen Worten, Schritt für Schritt, mit Prompt."""
+    e = einsteiger.erklaerung(finding, result.stack)
+    teile = [
+        Paragraph(f"<b>Was heißt das?</b> {escape(e.was)}", STYLES["body"]),
+        Paragraph(f"<b>Warum ist das wichtig?</b> {escape(e.warum)}", STYLES["body"]),
+    ]
+    schritte = einsteiger.schritte(finding, result.stack)
+    if schritte:
+        teile.append(Paragraph("<b>So gehst du vor</b>", STYLES["body"]))
+        for nr, schritt in enumerate(schritte, 1):
+            teile.append(Paragraph(f"{nr}. {escape(schritt)}", STYLES["sub"]))
+    prompt = einsteiger.prompt(finding, result.stack, result.target)
+    teile.append(Paragraph("<b>Prompt für ChatGPT oder Claude</b> (kopieren und "
+                           "einfügen)", STYLES["body"]))
+    teile.append(Paragraph(
+        f'<font face="Courier" size="7.5">'
+        f'{escape(prompt).replace(chr(10), "<br/>")}</font>', STYLES["sub"]))
+    return teile
+
+
+def _glossar(result: ScanResult, story: list) -> None:
+    if result.meta.get("modus") != "einsteiger":
+        return
+    begriffe = einsteiger.glossar(result.findings)
+    if not begriffe:
+        return
+    story.append(PageBreak())
+    story.append(_p("Glossar", "h2"))
+    for begriff, erklaerung in begriffe:
+        story.append(Paragraph(f"<b>{escape(begriff)}</b> – {escape(erklaerung)}",
+                               STYLES["body"]))
 
 
 def _plan(plan: dict, story: list) -> None:
@@ -816,6 +853,7 @@ def render_pdf(result: ScanResult, summary: dict, plan: dict, claude: dict,
     _ladezeit(result, story)
     _befunde(result, story)
     _plan(plan, story)
+    _glossar(result, story)
     _anhang(result, story)
 
     doc.build(story, onFirstPage=_seitenrahmen, onLaterPages=_seitenrahmen)

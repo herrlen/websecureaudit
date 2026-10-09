@@ -241,3 +241,13 @@ select { width:100%; border:1px solid var(--line-strong); background:var(--plane
 .codes { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr));
   gap:6px; list-style:none; padding:0; margin:10px 0 0; }
 .codes code { font-size:0.95rem; letter-spacing:0.04em; }
+
+/* Umfang und Angaben (optional) im Prüfformular */
+details.optionen { border: 1px solid var(--line, #ddd); border-radius: 10px;
+                   padding: 10px 14px; margin: 0 0 12px; }
+details.optionen summary { cursor: pointer; font-weight: 600; }
+details.optionen fieldset { border: 0; padding: 0; margin: 12px 0 0; }
+details.optionen legend { font-weight: 600; margin-bottom: 6px; }
+.optionen-wahl { display: block; margin: 4px 0; }
+.optionen-frage { margin: 8px 0; }
+.optionen-frage select { width: 100%; }

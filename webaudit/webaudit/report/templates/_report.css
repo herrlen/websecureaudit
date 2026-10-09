@@ -393,3 +393,16 @@ footer p { max-width: 90ch; }
 .abstand-oben { margin-top: 16px; }
 .abstand-oben-klein { margin: 14px 0 0; }
 .abstand-rundum { margin: 18px 0 24px; }
+
+/* Einsteiger-Modus */
+.einsteiger { margin-top: 12px; padding: 12px 14px; border-left: 3px solid var(--link, #2a78d6);
+              background: var(--surface-2, #f2f1ed); border-radius: 6px; }
+.einsteiger h4 { margin: 10px 0 4px; }
+.einsteiger ol { margin: 4px 0 8px 18px; padding: 0; }
+.einsteiger pre.prompt { white-space: pre-wrap; font-size: 0.85em; padding: 10px;
+                         background: var(--plane, #fff); border: 1px solid var(--line, #ddd);
+                         border-radius: 6px; }
+.einsteiger button.kopieren { margin-top: 6px; }
+dl.glossar dt { font-weight: 700; margin-top: 8px; }
+dl.glossar dd { margin: 2px 0 0 0; }
+@media print { .einsteiger button.kopieren { display: none; } }

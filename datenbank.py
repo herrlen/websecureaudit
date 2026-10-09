@@ -348,6 +348,9 @@ class Auftrag(Basis):
     # Scheitern nicht mehr zu unterscheiden, ob jemand dafuer gezahlt hat.
     bezahlt: Mapped[bool] = mapped_column(Boolean, default=False)
     fehler: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Berichtsmodus, Module und Scope-Antworten aus dem Formular (JSON).
+    # NULL heißt: Standard.
+    optionen: Mapped[str | None] = mapped_column(Text, nullable=True)
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
     gestartet_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     beendet_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

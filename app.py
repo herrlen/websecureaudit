@@ -686,8 +686,14 @@ def _zugang_ergebnis_merken(zugang: dict, result) -> None:
         _LOG.exception("Zugangsstatus konnte nicht vermerkt werden")
 
 
-def _run_audit(domain: str, empfaenger: str = "") -> tuple[bytes, dict, dict]:
-    """Prüft die Domain und liefert (PDF, Kennzahlen, Mailfassungen)."""
+def _run_audit(domain: str, empfaenger: str = "",
+               optionen: dict | None = None) -> tuple[bytes, dict, dict]:
+    """Prüft die Domain und liefert (PDF, Kennzahlen, Mailfassungen).
+
+    `optionen`: Berichtsmodus, Module und Scope-Antworten aus dem Formular
+    (webaudit.optionen.Optionen als dict); ohne Angabe der Standard.
+    """
+    from webaudit.optionen import Optionen
     from webaudit import __version__ as webaudit_version
     from webaudit import claudeplan, scoring
     from webaudit.config import Config
@@ -701,7 +707,8 @@ def _run_audit(domain: str, empfaenger: str = "") -> tuple[bytes, dict, dict]:
     config = Config.load(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT,
                          nur_oeffentliche_ziele=True)
     zugang = _backend_zugang(config, domain)
-    result = scan(f"https://{domain}", config)
+    result = scan(f"https://{domain}", config,
+                  optionen=Optionen.aus_dict(optionen))
     if zugang:
         _zugang_ergebnis_merken(zugang, result)
     if result.errors and not result.findings:
@@ -803,9 +810,9 @@ def _audit_worker() -> None:
     Seite, mehrere gleichzeitig wären weder höflich noch nötig.
     """
     while True:
-        domain, recipient, sprache = _audit_queue.get()
+        domain, recipient, sprache, optionen = _audit_queue.get()
         try:
-            report, summary, mail = _run_audit(domain, recipient)
+            report, summary, mail = _run_audit(domain, recipient, optionen)
             if _alarme_behandeln(domain, recipient, mail):
                 _LOG.warning("Bericht für %s zurückgehalten", domain)
                 continue
@@ -831,7 +838,8 @@ def _ensure_worker() -> None:
 
 
 def _queue_audit(domain: str, recipient: str, client_ip: str = "",
-                 sprache: str = sprachen.STANDARD) -> str:
+                 sprache: str = sprachen.STANDARD,
+                 optionen: dict | None = None) -> str:
     """Nimmt einen Prüfauftrag an; gibt die Bestätigung für die Seite zurück."""
     if not _smtp_configured():
         raise EingabeFehler("Der Versand ist derzeit nicht konfiguriert. "
@@ -852,7 +860,8 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "",
         # Der Auftrag steht in der Datenbank und ueberlebt einen Neustart.
         # Abgearbeitet wird er vom Cronjob, der jede Minute nachsieht.
         try:
-            auftraege.einreihen(domain, recipient, art="formular")
+            auftraege.einreihen(domain, recipient, art="formular",
+                                optionen=optionen)
             return sprachen.t("erfolg.eingereicht", sprache,
                               domain=domain, empfaenger=recipient)
         except auftraege.KontingentErschoepft as exc:
@@ -864,7 +873,7 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "",
 
     _ensure_worker()
     try:
-        _audit_queue.put_nowait((domain, recipient, sprache))
+        _audit_queue.put_nowait((domain, recipient, sprache, optionen))
     except queue.Full:
         raise EingabeFehler("Es warten derzeit zu viele Prüfungen. "
                             "Bitte versuch es in einigen Minuten erneut.",
@@ -1108,6 +1117,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                 </div>"""
     else:
         sprachwahl = ""
+    import optionenformular
+    optionen_feld = optionenformular.feld(sprache)
     return f"""
     <!doctype html>
     <html lang="{sprachen.HTML_LANG[sprache]}">
@@ -1303,6 +1314,14 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         code {{ background:var(--surface-2); border:1px solid var(--line);
                 border-radius:5px; padding:1px 5px; font-size:0.92em;
                 overflow-wrap:anywhere; }}
+        details.optionen {{ border:1px solid var(--line); border-radius:12px;
+                            padding:10px 14px; background:var(--surface); }}
+        details.optionen summary {{ cursor:pointer; font-weight:600; }}
+        details.optionen fieldset {{ border:0; padding:0; margin:12px 0 0; }}
+        details.optionen legend {{ font-weight:600; margin-bottom:6px; }}
+        .optionen-wahl {{ display:block; margin:4px 0; font-weight:400; }}
+        .optionen-frage {{ margin:8px 0; }}
+        .optionen-frage select {{ width:100%; }}
         .honest {{ margin-top:20px; border-left:3px solid var(--link); padding:4px 0 4px 16px;
                    color:var(--ink-2); max-width:70ch; }}
 
@@ -1388,6 +1407,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                   <input id="consent" name="consent" type="checkbox" value="ja" required>
                   <label for="consent">{T['scan.consent']}</label>
                 </div>
+                {optionen_feld}
                 {sprachwahl}
                 <button type="submit">{T['scan.absenden']}</button>
               </div>
@@ -3671,8 +3691,10 @@ def create_app() -> WebSecureAuditApp:
                     raise EingabeFehler("Bitte bestätige die "
                                         "Datenschutzbestimmungen.",
                                         "fehler.consent")
+                from webaudit.optionen import Optionen
                 message = _queue_audit(checked_domain, checked_email, client_ip,
-                                       _sprache(form))
+                                       _sprache(form),
+                                       Optionen.aus_formular(form).to_dict())
                 return Response(_landing_page_html(sprache=_sprache(form), success_msg=message), 200)
             except KontingentAus as exc:
                 return Response(_landing_page_html(

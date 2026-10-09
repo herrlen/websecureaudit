@@ -233,7 +233,9 @@ class Lauf:
 
 
 @functools.lru_cache(maxsize=None)
-def lauf(domain: str, szenario: str = "abgelaufen") -> Lauf:
+def lauf(domain: str, szenario: str = "abgelaufen", modus: str = "profi",
+         module: tuple[str, ...] | None = None,
+         antworten: tuple[tuple[str, str], ...] = ()) -> Lauf:
     from webaudit import __version__, claudeplan, scoring
     from webaudit.report import render_email_html, render_email_text, render_html
     from webaudit.roadmap import build as build_roadmap
@@ -244,8 +246,11 @@ def lauf(domain: str, szenario: str = "abgelaufen") -> Lauf:
     band = Band.laden(HIER / "fixtures" / "golden" / f"{domain}.json.gz")
     _psi_einspielen(band, domain, szenario)
     config = produktiv_config(psi_api_key=PSI_SCHLUESSEL)
+    from webaudit.optionen import MODULE, Optionen
+    optionen = Optionen(modus=modus, module=module or tuple(MODULE),
+                        antworten=dict(antworten))
     with abspielen(band):
-        result = scan(f"https://{domain}.com", config)
+        result = scan(f"https://{domain}.com", config, optionen=optionen)
     summary = scoring.summarize(result)
     plan = build_roadmap(result, config.rates)
     with tempfile.TemporaryDirectory() as tmp:

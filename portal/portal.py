@@ -21,6 +21,7 @@ import sys
 import time
 from pathlib import Path
 
+from markupsafe import Markup
 from flask import (Flask, abort, g, jsonify, make_response, redirect,
                    render_template, request, url_for)
 
@@ -33,6 +34,7 @@ umgebung.laden()
 
 import anmeldung  # noqa: E402
 import auftraege  # noqa: E402
+import optionenformular  # noqa: E402
 import berichte
 import mfa  # noqa: E402
 import domains  # noqa: E402
@@ -189,7 +191,10 @@ def _vorlagenwerte():
             # Damit eine Vorlage fragen kann, ob es zu einem Schluessel
             # ueberhaupt einen Text gibt - etwa fuer die Zugangsarten, deren
             # deutsche Quelle in zugaenge.py steht.
-            "texte": portaltexte.TEXTE}
+            "texte": portaltexte.TEXTE,
+            # Berichtsmodus, Module, Scope-Fragen – dasselbe Formular wie auf
+            # der Startseite
+            "optionen_feld": lambda: Markup(optionenformular.feld(sprache))}
 
 
 def _csp_mit_hashes(seite: str) -> str:
@@ -693,8 +698,10 @@ def domain_pruefung_starten(domain_id: int):
             "Für diese Domain fehlt noch der Nachweis. Ohne ihn lassen wir "
             "keine wiederholten Prüfungen zu.")), 400
     try:
+        from webaudit.optionen import Optionen
         auftraege.einreihen(domain["name"], g.konto.email, art="portal",
-                            konto_id=g.konto.id)
+                            konto_id=g.konto.id,
+                            optionen=Optionen.aus_formular(request.form).to_dict())
     except auftraege.KontingentErschoepft as fehler:
         # Gekauft wird auf der Verkaufsseite: Dort sitzt die Anbindung an
         # PayPal, und das Guthaben haengt ohnehin an der Domain - eine

@@ -17,6 +17,7 @@ Aufruf als Programm:
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import secrets
@@ -193,7 +194,8 @@ def guthaben_zurueckgeben(domain: str) -> None:
 
 
 def einreihen(domain: str, empfaenger: str, art: str = "formular",
-              konto_id: int | None = None) -> int | None:
+              konto_id: int | None = None,
+              optionen: dict | None = None) -> int | None:
     """Nimmt einen Auftrag an. Gibt die ID zurück – oder None ohne Datenbank."""
     if not datenbank.ist_konfiguriert():
         return None
@@ -218,7 +220,8 @@ def einreihen(domain: str, empfaenger: str, art: str = "formular",
                         f"24 Stunden aufgebraucht.")
                 bezahlt = True
         auftrag = datenbank.Auftrag(domain_name=domain, empfaenger=empfaenger,
-                                    art=art, konto_id=konto_id)
+                                    art=art, konto_id=konto_id,
+                                    optionen=json.dumps(optionen) if optionen else None)
         auftrag.bezahlt = bezahlt
         sitzung.add(auftrag)
         sitzung.commit()
@@ -271,7 +274,8 @@ def _beanspruchen(kennung: str) -> dict | None:
             return None
         return {"id": kandidat.id, "domain": kandidat.domain_name,
                 "empfaenger": kandidat.empfaenger, "art": kandidat.art,
-                "konto_id": kandidat.konto_id}
+                "konto_id": kandidat.konto_id,
+                "optionen": json.loads(kandidat.optionen) if kandidat.optionen else None}
 
 
 def _abschliessen(auftrag_id: int, fehler: str = "") -> None:
@@ -360,8 +364,11 @@ def abarbeiten(hoechstens: int = 3) -> int:
                 _LOG.exception("PSI-Gesundheitspruefung fehlgeschlagen")
         _LOG.info("Auftrag %s: %s wird geprueft", auftrag["id"], auftrag["domain"])
         try:
+            # Optionen nur, wenn welche gewählt wurden: Ältere Aufträge und
+            # wiederkehrende Prüfungen laufen mit dem Standard.
+            extra = {"optionen": auftrag["optionen"]} if auftrag["optionen"] else {}
             pdf, summary, mail = app._run_audit(auftrag["domain"],
-                                                auftrag["empfaenger"])
+                                                auftrag["empfaenger"], **extra)
             if app._alarme_behandeln(auftrag["domain"], auftrag["empfaenger"],
                                      mail):
                 _LOG.warning("Auftrag %s: Bericht zurueckgehalten", auftrag["id"])

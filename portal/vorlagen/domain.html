@@ -82,8 +82,9 @@
     <div class="karte">
       <h2>{{ t("domain.pruefen_h2") }}</h2>
       <p>{{ t("domain.pruefen_p") }}</p>
-      <form method="post" action="/domains/{{ domain.id }}/pruefung" class="reihe">
+      <form method="post" action="/domains/{{ domain.id }}/pruefung">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        {{ optionen_feld() }}
         <button type="submit">{{ t("domain.jetzt_pruefen") }}</button>
       </form>
 

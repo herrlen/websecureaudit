@@ -17,6 +17,7 @@ from .context import Context
 from .http import Client, normalize_url
 from .intel import Intel
 from .models import ScanResult
+from .optionen import Optionen
 from .scope import Scope
 
 Reporter = Callable[[str], None]
@@ -56,9 +57,12 @@ CHECKS: list[tuple[str, object]] = BEOBACHTUNG + BEWERTUNG
 
 def scan(target: str, config: Config | None = None,
          progress: Reporter | None = None,
-         scope: Scope | None = None) -> ScanResult:
+         scope: Scope | None = None,
+         optionen: Optionen | None = None) -> ScanResult:
     config = config or Config()
-    scope = scope or Scope()
+    optionen = optionen or Optionen.standard()
+    # Antworten aus dem Bestellformular sind Angaben des Verantwortlichen
+    scope = scope or optionen.scope()
     base = normalize_url(target)
     config.target = base
     say = progress or (lambda msg: None)
@@ -137,6 +141,9 @@ def scan(target: str, config: Config | None = None,
 
     def pruefe(liste: Iterable[tuple[str, object]]) -> None:
         for label, module in liste:
+            name = module.__name__.rsplit(".", 1)[-1]
+            if not optionen.pruefung_aktiv(name):
+                continue
             say(f"Prüfe: {label} …")
             try:
                 findings = module.run(ctx)
@@ -174,6 +181,9 @@ def scan(target: str, config: Config | None = None,
     #     Befund), genau eine Klärung je offenem Gebiet; was von außen nicht
     #     prüfbar ist, wird Checkliste
     result.findings = scope_resolver.einordnen(result.findings, status)
+    # Abgewählte Module: Was eine geteilte Prüfung dafür geliefert hat, fällt weg
+    result.findings = [f for f in result.findings
+                       if optionen.kategorie_aktiv(f.category)]
     checkliste.einordnen(result.findings)
 
     # 6d) Eine Ursache, ein Befund, ein Preis
@@ -217,6 +227,9 @@ def scan(target: str, config: Config | None = None,
         # Betreiber, nie in den Kundenbericht.
         "admin_alarme": ctx.extra.get("admin_alarme", []),
         "crawler_zugang": ctx.extra.get("crawler_zugang", {}),
+        "modus": optionen.modus,
+        "module": list(optionen.module),
+        "optionen": optionen.to_dict(),
     })
     result.finished_at = dt.datetime.now().isoformat(timespec="seconds")
     result.duration_s = time.monotonic() - started

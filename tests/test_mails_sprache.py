@@ -170,7 +170,8 @@ def test_die_warteschlange_traegt_die_sprache(monkeypatch):
     monkeypatch.setattr(datenbank, "ist_konfiguriert", lambda: False)
 
     anwendung._queue_audit("beispiel.de", "wer@beispiel.de", "", "en")
-    assert eingereiht == [("beispiel.de", "wer@beispiel.de", "en")]
+    # Viertes Feld: die Optionen aus dem Formular (ohne Angabe: Standard)
+    assert eingereiht == [("beispiel.de", "wer@beispiel.de", "en", None)]
 
 
 def test_berichtsbetreff_bleibt_deutsch():

@@ -159,6 +159,21 @@ war, entscheidet ein Mensch.
         {% if f.manual_check %}
         <div class="callout"><b>Manuell zu prüfen:</b> {{ f.manual_check|md }}</div>
         {% endif %}
+        {% if einsteiger_modus %}
+        {% set e = erklaerung(f) %}
+        <div class="einsteiger">
+          <h4>Was heißt das?</h4><p>{{ e.was }}</p>
+          <h4>Warum ist das wichtig?</h4><p>{{ e.warum }}</p>
+          {% set st = schritte(f) %}
+          {% if st %}
+          <h4>So gehst du vor</h4>
+          <ol>{% for s in st %}<li>{{ s }}</li>{% endfor %}</ol>
+          {% endif %}
+          <h4>Prompt für ChatGPT oder Claude</h4>
+          <pre class="prompt" id="prompt-{{ loop.index }}-{{ f.id }}">{{ prompt(f) }}</pre>
+          <button type="button" class="kopieren" data-ziel="prompt-{{ loop.index }}-{{ f.id }}">Prompt kopieren</button>
+        </div>
+        {% endif %}
         <div class="tagrow">
           {% if f.claude_fixable %}<span class="tag auto">Behebung automatisierbar</span>{% endif %}
           {% if not f.automated %}<span class="tag manual">Prüfung nur manuell</span>{% endif %}
@@ -647,6 +662,15 @@ Erster Lauf immer mit <span class="mono">DRY_RUN=1 ./run.sh</span>.
 </div>
 </section>
 
+{% if einsteiger_modus and glossar %}
+<section id="glossar">
+<h2>Glossar</h2>
+<dl class="glossar">
+{% for begriff, text in glossar %}<dt>{{ begriff }}</dt><dd>{{ text }}</dd>{% endfor %}
+</dl>
+</section>
+{% endif %}
+
 <section id="anhang">
 <h2>Anhang</h2>
 
@@ -746,6 +770,14 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 </div>
 
 <script>
+document.querySelectorAll('button.kopieren').forEach(function (knopf) {
+  knopf.addEventListener('click', function () {
+    var text = document.getElementById(knopf.dataset.ziel).textContent;
+    navigator.clipboard.writeText(text).then(function () {
+      knopf.textContent = 'Kopiert';
+    });
+  });
+});
 (function () {
   var root = document.documentElement;
   var btn = document.getElementById('theme-toggle');
