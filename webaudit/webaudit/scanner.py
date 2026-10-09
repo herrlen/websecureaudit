@@ -5,7 +5,8 @@ import datetime as dt
 import time
 from typing import Callable, Iterable
 
-from . import checkliste, crawl, fingerprint, golive, infer as infer_mod, scope_resolver
+from . import (checkliste, crawl, fingerprint, golive, infer as infer_mod,
+               scope_resolver, ursachen)
 from .auth import login
 from .checks import (accessibility, ai_systems, authn, backend, consent,
                      currency, evidence, exposure, geo, legal, mail, mobile,
@@ -157,6 +158,12 @@ def scan(target: str, config: Config | None = None,
     #     prüfbar ist, wird Checkliste
     result.findings = scope_resolver.einordnen(result.findings, status)
     checkliste.einordnen(result.findings)
+
+    # 6d) Eine Ursache, ein Befund, ein Preis
+    ursachen.zuordnen(result.findings, ctx.extra.get("third_party"),
+                      cmp_vorhanden=bool(ctx.extra.get("cmp")))
+    result.findings, aufgegangen = ursachen.buendeln(result.findings)
+    result.meta["zusammengefuehrt"] = aufgegangen
     result.meta["scope_status"] = status.flach()
     result.meta["scope_begruendung"] = status.to_dict()
 

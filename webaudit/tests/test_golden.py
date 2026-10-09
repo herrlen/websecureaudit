@@ -197,7 +197,6 @@ def test_a3_zaehler_gleich_eintraegen(domain):
 # =========================================================================
 # B – Bündeln nach Ursache
 # =========================================================================
-@offen("B")
 def test_b_prox_google_fonts_ein_cluster_lokal_hosten():
     l = lauf(PROX)
     fonts = [f for f in l.issues if getattr(f, "root_cause", "") == "vendor:google_fonts"]
@@ -207,12 +206,10 @@ def test_b_prox_google_fonts_ein_cluster_lokal_hosten():
     assert not any(f.severity.key == "blocker" for f in l.issues)
 
 
-@offen("B")
 def test_b_prox_freigabe_nicht_wegen_fonts_blockiert():
     assert lauf(PROX).result.gate.verdict != "BLOCKED"
 
 
-@offen("B")
 def test_b_char_consent_ein_cluster_mit_consent_mode():
     l = lauf(CHAR)
     cmp = [f for f in l.issues if getattr(f, "root_cause", "") == "consent:no_cmp"]
@@ -225,7 +222,6 @@ def test_b_char_consent_ein_cluster_mit_consent_mode():
 
 
 @BEIDE
-@offen("B")
 def test_b_jquery_migrate_einmal(domain):
     l = lauf(domain)
     assert len([f for f in l.issues if "migrate" in f.id]) == 1
@@ -236,7 +232,6 @@ def test_b_prox_dmarc_fehlt_ein_befund():
     assert [f.id for f in dmarc] == ["mail.dmarc.missing"]
 
 
-@offen("B", "DMARC ein Befund mit korrektem Text")
 def test_b_char_dmarc_ein_befund():
     dmarc = [f for f in lauf(CHAR).issues if f.id.startswith("mail.dmarc")]
     assert len(dmarc) == 1
@@ -245,7 +240,6 @@ def test_b_char_dmarc_ein_befund():
 
 
 @BEIDE
-@offen("B", "Kosten je Cluster einmal")
 def test_b_related_ids_nicht_bepreist(domain):
     l = lauf(domain)
     aufgegangen = {r for f in l.issues for r in getattr(f, "related_ids", [])}
@@ -519,7 +513,6 @@ def test_g_dokumentation_getrennt(domain):
 
 
 @BEIDE
-@offen("G", "kein Aufwand ohne belegten Mangel")
 def test_g_kein_aufwand_ohne_mangel(domain):
     for f in bepreist(lauf(domain)):
         if f.effort_hours[1] > 0:

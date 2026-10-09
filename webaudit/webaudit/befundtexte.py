@@ -90,19 +90,27 @@ TEXTE.update({
         "title": {"en": {
             "reject": "DMARC active with p=reject",
             "quarantine": "DMARC active, but only with p=quarantine",
-            "none": "DMARC is set to p=none – it only observes"}},
+            "none": "DMARC is set to p=none – it only observes",
+            "none_ohne_rua": "DMARC is set to p=none without a reporting address"}},
         "summary": {"en": {
             "reject": "Forged mail is rejected.",
             "quarantine": "Forged mail lands in the spam folder but is "
                           "delivered. The step to p=reject is still missing.",
             "none": "p=none rejects nothing and sorts out nothing. The record "
                     "only collects reports – right as an interim step, "
-                    "ineffective as a permanent state."}},
+                    "ineffective as a permanent state.",
+            "none_ohne_rua": "p=none without rua: neither protection nor "
+                             "reports. The record rejects no forged mail, and "
+                             "with no reporting address no evaluations arrive "
+                             "either. It is therefore ineffective."}},
         "recommendation": {"en": {
             "quarantine": "After evaluating the reports, move to the next "
                           "level: none → quarantine → reject.",
             "none": "After evaluating the reports, move to the next level: "
-                    "none → quarantine → reject."}},
+                    "none → quarantine → reject.",
+            "none_ohne_rua": "Add rua=mailto:…, evaluate the reports for two "
+                             "to four weeks, then move to p=quarantine and "
+                             "p=reject."}},
     },
     "mail.dmarc.rua": {
         "title": {"en": "DMARC without a reporting address (rua)"},

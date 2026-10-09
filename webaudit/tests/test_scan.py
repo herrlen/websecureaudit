@@ -135,9 +135,19 @@ def test_gate_is_evaluated(result):
     assert result.meta["scope"]["unknown_count"] > 0
 
 
+def _hauptbefund(result, fid):
+    """Ein Befund steht selbst im Ergebnis oder ist in einem Hauptbefund
+    aufgegangen (Bündeln nach Ursache, seit 1.20)."""
+    haupt = result.meta.get("zusammengefuehrt", {}).get(fid, fid)
+    return result.find(haupt)
+
+
 def test_consent_and_legal_findings(result):
     found = ids(result)
-    assert "consent.pre_consent_tracking" in found
+    cmp = _hauptbefund(result, "consent.pre_consent_tracking")
+    assert cmp.id == "consent.missing_cmp"
+    assert "consent.pre_consent_tracking" in cmp.related_ids
+    assert "Consent Mode v2" in cmp.recommendation
     assert "legal.imprint.missing" in found
     assert "legal.privacy_policy.missing" in found
 
@@ -150,7 +160,7 @@ def test_findings_carry_framework_references(result):
 
 def test_privacy_findings(result):
     found = ids(result)
-    assert "privacy.no_consent" in found
+    assert _hauptbefund(result, "privacy.no_consent").id == "consent.missing_cmp"
     assert "privacy.google_fonts" in found
 
 
@@ -317,5 +327,5 @@ def test_manual_checks_are_declared(result):
 def test_gate_blocks_this_site(result):
     assert result.gate.verdict == "BLOCKED"
     blocker_ids = {f.id for f in result.gate.blockers}
-    assert "consent.pre_consent_tracking" in blocker_ids
+    assert "consent.missing_cmp" in blocker_ids
     assert "legal.imprint.missing" in blocker_ids

@@ -194,8 +194,13 @@ def _dmarc(domain: str) -> list[Finding]:
         sev, titel = Severity.OK, "DMARC aktiv mit p=reject"
     elif wert == "quarantine":
         sev, titel = Severity.LOW, "DMARC aktiv, aber nur mit p=quarantine"
-    else:
+    elif hat_rua:
         sev, titel = Severity.MEDIUM, "DMARC steht auf p=none – es wirkt nur beobachtend"
+    else:
+        # Bis 1.19 stand hier „sammelt nur Berichte“ – ohne rua sammelt der
+        # Eintrag nicht einmal das (charcoal24, 09.10.2026).
+        wert = "none_ohne_rua"
+        sev, titel = Severity.MEDIUM, "DMARC steht auf p=none ohne Berichtsadresse"
 
     out = [Finding(
         id="mail.dmarc", category=C, severity=sev, title=titel,
@@ -206,11 +211,20 @@ def _dmarc(domain: str) -> list[Finding]:
                                "noch.",
                  "none": "p=none weist nichts ab und sortiert nichts aus. Der "
                          "Eintrag sammelt nur Berichte – als Zwischenschritt "
-                         "richtig, als Dauerzustand wirkungslos."}[wert],
+                         "richtig, als Dauerzustand wirkungslos.",
+                 "none_ohne_rua": "p=none ohne rua: weder Schutz noch "
+                                  "Berichte. Der Eintrag weist keine "
+                                  "gefälschte Mail ab, und weil keine "
+                                  "Berichtsadresse hinterlegt ist, kommen auch "
+                                  "keine Auswertungen an. Er ist damit "
+                                  "wirkungslos."}[wert],
         evidence=[f"TXT _dmarc.{domain}: {dmarc}"],
         recommendation="" if sev is Severity.OK else
-                       "Nach Auswertung der Berichte auf die nächste Stufe "
-                       "gehen: none → quarantine → reject.",
+                       ("rua=mailto:… ergänzen, die Berichte zwei bis vier "
+                        "Wochen auswerten, dann auf p=quarantine und "
+                        "p=reject gehen." if wert == "none_ohne_rua" else
+                        "Nach Auswertung der Berichte auf die nächste Stufe "
+                        "gehen: none → quarantine → reject."),
         effort_hours=(0, 0) if sev is Severity.OK else (1.0, 4.0),
         tags=["dns", "email"], frameworks=["NIS2"])]
 
