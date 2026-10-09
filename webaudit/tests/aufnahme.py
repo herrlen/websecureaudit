@@ -97,9 +97,13 @@ class Band:
 
     def seite(self, method: str, url: str, allow_redirects: bool,
               data: Any) -> Page | None:
-        for k in (_schluessel(method, url, allow_redirects, data),
-                  _schluessel("GET", url, allow_redirects),
-                  _schluessel("GET", url, True)):
+        # Rückfall auf den GET mit Weiterleitungen nur, wenn auch so gefragt
+        # wurde – ohne Weiterleitung ist die Antwort eine andere
+        kandidaten = [_schluessel(method, url, allow_redirects, data),
+                      _schluessel("GET", url, allow_redirects)]
+        if allow_redirects:
+            kandidaten.append(_schluessel("GET", url, True))
+        for k in kandidaten:
             if k in self.http:
                 return Page(**self.http[k])
         return None

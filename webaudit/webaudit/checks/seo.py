@@ -150,6 +150,9 @@ def _onpage(ctx: Context) -> list[Finding]:
         robots_meta = soup.find("meta", attrs={"name": re.compile("^robots$", re.I)})
         if robots_meta and "noindex" in (robots_meta.get("content") or "").lower():
             noindex.append(url)
+        elif "noindex" in (page.headers or {}).get("x-robots-tag", "").lower():
+            # Derselbe Ausschluss, nur im Antwort-Header – bis 1.19 übersehen
+            noindex.append(f"{url} (X-Robots-Tag-Header)")
 
         html_tag = soup.find("html")
         if not html_tag or not html_tag.get("lang"):
@@ -189,6 +192,21 @@ def _onpage(ctx: Context) -> list[Finding]:
                         bad_title_len,
                         "Auf 50–60 Zeichen optimieren.", (1.0, 4.0),
                         "Kürze bzw. erweitere die genannten Title-Tags auf 50–60 Zeichen."))
+    dupe_descs = {d: u for d, u in descs.items() if len(u) > 1}
+    if dupe_descs:
+        out.append(_agg(ctx, "seo.description.duplicate",
+                        "Doppelte Meta-Descriptions",
+                        Severity.LOW,
+                        "Mehrere Seiten tragen dieselbe Beschreibung. Im "
+                        "Suchergebnis sehen sie gleich aus, und Google ersetzt "
+                        "doppelte Descriptions oft durch einen eigenen Auszug.",
+                        [f"„{d[:60]}…“ ({len(d)} Zeichen) auf {len(u)} Seiten: "
+                         f"{', '.join(u)}" for d, u in dupe_descs.items()],
+                        "Je Seite eine eigene Description schreiben, die den "
+                        "Unterschied benennt.", (0.5, 2.0),
+                        "Schreibe für die genannten Seiten unterschiedliche "
+                        "Meta-Descriptions.",
+                        werte={"anzahl": len(dupe_descs)}))
     dupe_titles = {t: u for t, u in titles.items() if len(u) > 1}
     if dupe_titles:
         out.append(_agg(ctx, "seo.title.duplicate", "Doppelte Title-Tags",
@@ -346,13 +364,19 @@ def _technical(ctx: Context) -> list[Finding]:
                         "Lege eine robots.txt mit Sitemap-Verweis und sinnvollen "
                         "Disallow-Regeln an."))
     else:
-        if re.search(r"(?im)^\s*disallow:\s*/\s*$", robots) and \
-                not re.search(r"(?im)^\s*allow:", robots):
+        from .. import crawlerzugang
+        zugang = crawlerzugang.aus_ctx(ctx)
+        such_gesperrt = [f"{n}: {z['grund']}" for n, z in zugang.items()
+                         if z["art"] == crawlerzugang.SUCHE
+                         and z["grund"].startswith("robots.txt")]
+        if such_gesperrt:
             out.append(_agg(ctx, "seo.robots.blocks_all",
-                            "robots.txt sperrt die komplette Seite",
+                            "robots.txt sperrt Suchmaschinen aus",
                             Severity.CRITICAL,
-                            "`Disallow: /` verhindert die Indexierung vollständig.",
-                            [robots[:300]],
+                            "Die robots.txt verbietet Google bzw. Bing, die "
+                            "Startseite abzurufen – die Seite verschwindet aus "
+                            "der Suche.",
+                            such_gesperrt,
                             "Regel entfernen – typischer Überbleibsel aus der "
                             "Staging-Phase.", (0.2, 0.5),
                             "Entferne die Disallow-/-Regel aus der robots.txt "
@@ -401,16 +425,38 @@ def _technical(ctx: Context) -> list[Finding]:
     probe = ctx.client.get(ctx.url("/diese-seite-existiert-sicher-nicht-9x7"),
                            allow_redirects=True)
     if probe.ok and probe.status == 200:
+        # Ursache: Weiterleitung zur Startseite (typisch ein Plugin wie
+        # „404 to Homepage“ oder eine Redirection-Regel) oder eine
+        # Fehlerseite, die mit 200 ausgeliefert wird (Theme/Server)
+        ziel = probe.final_url or ""
+        zur_start = bool(probe.redirects) and \
+            urlparse.urlparse(ziel).path in ("", "/")
+        belege = [f"{probe.url} → {probe.status}"]
+        if zur_start:
+            belege.append(f"Weitergeleitet auf die Startseite ({ziel})")
+            ursache = ("Ursache: Nicht existierende Adressen werden auf die "
+                       "Startseite umgeleitet – meist "
+                       "ein Plugin wie „404 to Homepage“ / „All 404 Redirect to "
+                       "Homepage“ oder eine Regel im Redirection-Plugin.")
+            massnahme = ("Das Umleitungs-Plugin bzw. die Regel deaktivieren, "
+                         "sodass unbekannte Adressen eine Fehlerseite mit HTTP "
+                         "404 zeigen; gezielte 301-Weiterleitungen nur für "
+                         "umgezogene Seiten anlegen.")
+        else:
+            ursache = ("Ursache: Die Fehlerseite wird mit Status 200 "
+                       "ausgeliefert – meist Theme oder Serverkonfiguration.")
+            massnahme = "Fehlerseiten mit HTTP 404 (bzw. 410) ausliefern."
         out.append(_agg(ctx, "seo.soft404", "Soft-404: nicht existierende Seiten "
                                             "liefern Status 200",
                         Severity.MEDIUM,
                         "Suchmaschinen indexieren Fehlerseiten als vollwertige "
-                        "Inhalte – verwässert die Qualitätsbewertung der Domain.",
-                        [f"{probe.url} → {probe.status}"],
-                        "Fehlerseiten mit HTTP 404 (bzw. 410) ausliefern.",
-                        (1.0, 4.0),
+                        "Inhalte – verwässert die Qualitätsbewertung der Domain. "
+                        + ursache,
+                        belege, massnahme,
+                        (0.25, 1.0) if zur_start else (1.0, 4.0),
                         "Sorge dafür, dass nicht existierende URLs den Statuscode "
-                        "404 liefern und eine hilfreiche Fehlerseite anzeigen."))
+                        "404 liefern und eine hilfreiche Fehlerseite anzeigen.",
+                        werte={"variante": "umleitung" if zur_start else "status200"}))
     return out
 
 

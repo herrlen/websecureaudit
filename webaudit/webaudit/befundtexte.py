@@ -1405,8 +1405,14 @@ TEXTE.update({
 
 # --- GEO: KI-Sichtbarkeit und Lokalisierung (checks/geo.py) -----------------
 TEXTE.update({
+    "geo.ai.training_blocked": {
+        "title": {"en": "{anzahl} AI training crawlers blocked"},
+        "summary": {"en": "Only crawlers that collect training data are "
+                          "blocked. Visibility in AI search answers is "
+                          "unaffected – a legitimate decision."},
+    },
     "geo.ai.blocked_crawlers": {
-        "title": {"en": "{anzahl} AI crawlers are blocked by robots.txt"},
+        "title": {"en": "{anzahl} AI search crawlers are locked out"},
         "summary": {"en": "Systems that are locked out can neither cite nor "
                           "link the site in AI answers. That may be "
                           "deliberate (content protection) – for visibility "
@@ -1671,8 +1677,9 @@ TEXTE.update({
                                  "reference."},
     },
     "seo.robots.blocks_all": {
-        "title": {"en": "robots.txt blocks the entire site"},
-        "summary": {"en": "`Disallow: /` prevents indexing completely."},
+        "title": {"en": "robots.txt locks out search engines"},
+        "summary": {"en": "robots.txt forbids Google or Bing to fetch the "
+                          "home page – the site disappears from search."},
         "recommendation": {"en": "Remove the rule – a typical leftover from "
                                  "the staging phase."},
     },
@@ -1699,11 +1706,30 @@ TEXTE.update({
     },
     "seo.soft404": {
         "title": {"en": "Soft 404: non-existent pages return status 200"},
-        "summary": {"en": "Search engines index error pages as full content – "
-                          "it dilutes the quality assessment of the "
-                          "domain."},
-        "recommendation": {"en": "Deliver error pages with HTTP 404 (or "
-                                 "410)."},
+        "summary": {"en": {
+            "umleitung": "Search engines index error pages as full content – "
+                         "it dilutes the quality assessment of the domain. "
+                         "Cause: non-existent addresses are redirected to the "
+                         "home page – usually a plugin such as “404 to "
+                         "Homepage” or a rule in the Redirection plugin.",
+            "status200": "Search engines index error pages as full content – "
+                         "it dilutes the quality assessment of the domain. "
+                         "Cause: the error page is delivered with status 200 – "
+                         "usually the theme or server configuration."}},
+        "recommendation": {"en": {
+            "umleitung": "Deactivate the redirect plugin or rule so that "
+                         "unknown addresses show an error page with HTTP 404; "
+                         "create targeted 301 redirects only for moved pages.",
+            "status200": "Deliver error pages with HTTP 404 (or 410)."}},
+    },
+    "seo.description.duplicate": {
+        "title": {"en": "Duplicate meta descriptions"},
+        "summary": {"en": "Several pages carry the same description. In search "
+                          "results they look identical, and Google often "
+                          "replaces duplicate descriptions with its own "
+                          "excerpt."},
+        "recommendation": {"en": "Write a separate description per page that "
+                                 "names the difference."},
     },
     "seo.opengraph": {
         "title": {"en": "Open Graph data incomplete"},

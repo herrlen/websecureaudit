@@ -116,10 +116,13 @@ def test_seo_findings(result, finding_id):
 
 def test_geo_ai_findings(result):
     found = ids(result)
-    assert "geo.ai.blocked_crawlers" in found
+    # GPTBot und ClaudeBot sammeln Trainingsdaten. Sie zu sperren ist eine
+    # legitime Entscheidung und kostet keine Sichtbarkeit in KI-Suchen.
+    assert "geo.ai.training_blocked" in found
+    assert "geo.ai.blocked_crawlers" not in found
     assert "geo.ai.llms_txt" in found
     assert "geo.ai.schema.missing" in found
-    blocked = next(f for f in result.findings if f.id == "geo.ai.blocked_crawlers")
+    blocked = next(f for f in result.findings if f.id == "geo.ai.training_blocked")
     assert any("GPTBot" in e for e in blocked.evidence)
     assert any("ClaudeBot" in e for e in blocked.evidence)
 

@@ -213,6 +213,7 @@ def scan(target: str, config: Config | None = None,
         # Fehler auf unserer Seite (PSI-Schluessel, Kontingent): gehen an den
         # Betreiber, nie in den Kundenbericht.
         "admin_alarme": ctx.extra.get("admin_alarme", []),
+        "crawler_zugang": ctx.extra.get("crawler_zugang", {}),
     })
     result.finished_at = dt.datetime.now().isoformat(timespec="seconds")
     result.duration_s = time.monotonic() - started

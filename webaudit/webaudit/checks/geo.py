@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 
+from .. import crawlerzugang
 from .. import kontakt as kontakt_mod
 from ..context import Context
 from ..seitentyp import ist_shop
@@ -89,37 +90,52 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     robots = ctx.robots
 
-    # 1) Crawler-Zugriff
-    blocked: list[str] = []
-    for bot in AI_CRAWLERS:
-        block = re.search(
-            rf"(?ims)^\s*user-agent:\s*{re.escape(bot)}\s*$(.*?)(?=^\s*user-agent:|\Z)",
-            robots)
-        if block and re.search(r"(?im)^\s*disallow:\s*/\s*$", block.group(1)):
-            blocked.append(f"{bot} ({AI_CRAWLERS[bot]})")
-    if blocked:
+    # 1) Crawler-Zugriff – robots.txt mit Gruppen, meta robots, X-Robots-Tag
+    zugang = crawlerzugang.aus_ctx(ctx)
+    ki_suche = [f"{n} ({z['zweck']}): {z['grund']}" for n, z in zugang.items()
+                if z["art"] == crawlerzugang.KI_SUCHE and not z["erlaubt"]]
+    training = [f"{n} ({z['zweck']}): {z['grund']}" for n, z in zugang.items()
+                if z["art"] == crawlerzugang.KI_TRAINING and not z["erlaubt"]]
+    alle_ki_suche_weg = crawlerzugang.ki_suche_gesperrt(zugang)
+    if ki_suche:
         out.append(Finding(
-            id="geo.ai.blocked_crawlers", category=AI, severity=Severity.HIGH,
-            title=f"{len(blocked)} KI-Crawler werden per robots.txt ausgesperrt",
-            werte={"anzahl": len(blocked)},
-            summary="Ausgesperrte Systeme können die Seite in KI-Antworten weder "
-                    "zitieren noch verlinken. Das kann bewusst gewollt sein "
-                    "(Content-Schutz) – für Sichtbarkeit ist es ein Ausschlusskriterium.",
-            evidence=blocked,
-            recommendation="Bewusste Entscheidung dokumentieren. Für Sichtbarkeit: "
-                           "Such-Bots (OAI-SearchBot, PerplexityBot, Google-Extended) "
-                           "zulassen, reine Trainings-Bots ggf. separat behandeln.",
-            effort_hours=(0.5, 2.0), tags=["seo"], claude_fixable=True,
-            fix_prompt="Überarbeite die robots.txt so, dass KI-Such-Crawler "
-                       "(OAI-SearchBot, ChatGPT-User, PerplexityBot, Google-Extended, "
-                       "ClaudeBot) die öffentlichen Inhalte crawlen dürfen, und "
-                       "dokumentiere die Entscheidung je Bot."))
+            id="geo.ai.blocked_crawlers", category=AI,
+            severity=Severity.HIGH if alle_ki_suche_weg else Severity.MEDIUM,
+            title=f"{len(ki_suche)} KI-Suchcrawler werden ausgesperrt",
+            werte={"anzahl": len(ki_suche)},
+            summary="Ausgesperrte KI-Suchdienste können die Seite in Antworten "
+                    "weder zitieren noch verlinken. Das kann gewollt sein – für "
+                    "Sichtbarkeit in KI-Antworten ist es ein Ausschlusskriterium."
+                    + (" Weil alle KI-Suchcrawler gesperrt sind, entfallen die "
+                       "übrigen GEO-Empfehlungen, bis das geklärt ist."
+                       if alle_ki_suche_weg else ""),
+            evidence=ki_suche,
+            recommendation="Bewusste Entscheidung dokumentieren. Für Sichtbarkeit "
+                           "die Suchcrawler (OAI-SearchBot, ChatGPT-User, "
+                           "PerplexityBot, Claude-SearchBot) zulassen; reine "
+                           "Trainings-Crawler lassen sich getrennt davon sperren.",
+            effort_hours=(0.25, 1.0), tags=["seo"], claude_fixable=True,
+            fix_prompt="Überarbeite die robots.txt so, dass KI-Such-Crawler die "
+                       "öffentlichen Inhalte lesen dürfen; Trainings-Crawler "
+                       "nach Wunsch des Betreibers getrennt behandeln."))
+    elif training:
+        out.append(Finding(
+            id="geo.ai.training_blocked", category=AI, severity=Severity.INFO,
+            title=f"{len(training)} KI-Trainings-Crawler gesperrt",
+            werte={"anzahl": len(training)},
+            summary="Gesperrt sind nur Crawler, die Trainingsdaten sammeln. Die "
+                    "Sichtbarkeit in KI-Suchantworten bleibt davon unberührt – "
+                    "eine legitime Entscheidung.",
+            evidence=training, effort_hours=(0, 0)))
     else:
         out.append(Finding(
             id="geo.ai.crawlers_ok", category=AI, severity=Severity.OK,
             title="KI-Crawler sind nicht blockiert",
-            summary="robots.txt enthält keine expliziten Sperren für KI-Systeme.",
+            summary="robots.txt, meta robots und X-Robots-Tag lassen Such- und "
+                    "KI-Crawler zu.",
             effort_hours=(0, 0)))
+    if alle_ki_suche_weg:
+        return out
 
     # 2) llms.txt
     llms = ctx.client.get(ctx.url("/llms.txt"))

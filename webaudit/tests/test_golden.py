@@ -514,7 +514,6 @@ def test_g_kein_aufwand_ohne_mangel(domain):
 # H – Neue Prüfungen
 # =========================================================================
 @BEIDE
-@offen("H", "Crawler-Zugang für Such- und KI-Bots ausgewertet")
 def test_h_crawler_zugang(domain):
     l = lauf(domain)
     status = l.result.meta.get("crawler_zugang") or {}
@@ -523,13 +522,11 @@ def test_h_crawler_zugang(domain):
         assert bot in status
 
 
-@offen("H", "Soft-404 mit Ursache")
 def test_h_char_soft404_mit_ursache():
     f = lauf(CHAR).befund("seo.soft404")
     assert "Plugin" in f.summary + f.recommendation
 
 
-@offen("H", "Holzkohle/Briketts als Duplikat")
 def test_h_char_description_duplikat():
     l = lauf(CHAR)
     f = l.befund("seo.description.duplicate")
