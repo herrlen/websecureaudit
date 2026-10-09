@@ -61,9 +61,19 @@ class AuthConfig:
 
 @dataclass
 class RateCard:
-    """Stundensätze für die Kostenindikation (EUR, netto)."""
+    """Stundensätze für die Kostenindikation (EUR, netto).
+
+    Seit 1.20 gilt ein Satz für alles (`stundensatz`, Umgebung
+    WEBAUDIT_STUNDENSATZ). Die Rollen-Sätze greifen nur mit
+    `rollen_saetze: true` – dann weist der Bericht sie einzeln aus. Alte
+    Archive ohne `stundensatz` rechnen weiter mit ihren Rollen-Sätzen.
+    """
 
     currency: str = "EUR"
+    stundensatz: float = 85.0
+    rollen_saetze: bool = False
+    pm_zuschlag_min: float = 0.12   # Projektmanagement und QA
+    pm_zuschlag_max: float = 0.15
     dev_backend: float = 110.0
     dev_frontend: float = 100.0
     devops: float = 125.0
@@ -75,6 +85,8 @@ class RateCard:
     contingency: float = 0.15    # Risikozuschlag auf die Gesamtsumme
 
     def rate_for(self, tags: list[str]) -> float:
+        if not self.rollen_saetze:
+            return self.stundensatz
         mapping = {
             "backend": self.dev_backend,
             "frontend": self.dev_frontend,
@@ -140,6 +152,8 @@ class Config:
         cfg = cls(**clean(data, cls))
         cfg.auth = AuthConfig(**clean(auth_data, AuthConfig))
         cfg.rates = RateCard(**clean(rates_data, RateCard))
+        if os.getenv("WEBAUDIT_STUNDENSATZ"):
+            cfg.rates.stundensatz = float(os.environ["WEBAUDIT_STUNDENSATZ"])
         if cfg.ignore is None:
             cfg.ignore = []
         if cfg.auth.headers is None:

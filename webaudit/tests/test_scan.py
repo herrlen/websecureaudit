@@ -203,8 +203,7 @@ def test_roadmap_costs(result):
 
 def test_rate_card_affects_cost(result):
     cheap, pricey = Config().rates, Config().rates
-    pricey.dev_backend = pricey.dev_frontend = pricey.devops = 500
-    pricey.seo = pricey.pm = pricey.default = 500
+    pricey.stundensatz = 500
     assert (build_roadmap(result, pricey)["cost"]["total_max"]
             > build_roadmap(result, cheap)["cost"]["total_max"])
 

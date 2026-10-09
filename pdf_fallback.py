@@ -32,6 +32,7 @@ from reportlab.platypus import (Flowable, KeepTogether, PageBreak, Paragraph,
 
 from webaudit.models import Category, ScanResult, Severity
 from webaudit.report import belege, einordnung
+from webaudit.report import kosten as kosten_mod
 from webaudit.report.html import _verdict_text
 
 # --------------------------------------------------------------------------
@@ -701,7 +702,7 @@ def _plan(plan: dict, story: list) -> None:
                    Paragraph(f"<b>Kosten ({waehrung})</b>", STYLES["cell"])]]
         for posten in phase.items:
             finding = posten.finding
-            text = [f'{_chip(finding.severity)} <b>{escape(finding.title)}</b>'
+            text = [f'{_chip(finding.severity)} <b>{escape(kosten_mod.posten_titel(finding))}</b>'
                     f' <font color="#898781" size="7.5">{escape(finding.id)}</font>']
             if finding.recommendation:
                 text.append(_inline(finding.recommendation))
@@ -723,25 +724,25 @@ def _plan(plan: dict, story: list) -> None:
         story.append(_tabelle(zeilen, [CONTENT_WIDTH - 55 * mm, 22 * mm, 33 * mm]))
         story.append(Spacer(1, 10))
 
-    kosten = plan["cost"]
-    story.append(_p("Kostenrahmen", "h3"))
+    kopf = _p("Kostenrahmen", "h3")
     zeilen = [
         [Paragraph("<b>Position</b>", STYLES["cell"]),
          Paragraph(f"<b>von ({waehrung})</b>", STYLES["cell"]),
          Paragraph(f"<b>bis ({waehrung})</b>", STYLES["cell"])],
-        [_p("Umsetzung", "cell"), _p(_money(kosten["base_min"]), "cell"),
-         _p(_money(kosten["base_max"]), "cell")],
-        [_p("Projektmanagement und QA", "cell"), _p(_money(kosten["pm_min"]), "cell"),
-         _p(_money(kosten["pm_max"]), "cell")],
-        [_p("Risikozuschlag", "cell"), _p(_money(kosten["risk_min"]), "cell"),
-         _p(_money(kosten["risk_max"]), "cell")],
-        [Paragraph("<b>Gesamt</b>", STYLES["cell_bold"]),
-         Paragraph(f'<b>{_money(kosten["total_min"])}</b>', STYLES["cell_bold"]),
-         Paragraph(f'<b>{_money(kosten["total_max"])}</b>', STYLES["cell_bold"])],
     ]
-    story.append(_tabelle(zeilen, [CONTENT_WIDTH - 60 * mm, 30 * mm, 30 * mm]))
-    story.append(_p("Alle Beträge netto, als Indikation auf Basis der hinterlegten "
-                    "Stundensätze – kein Angebot.", "sub"))
+    for z in kosten_mod.zeilen(plan):
+        stil = "cell_bold" if z["art"] == "summe" else "cell"
+        fett = (lambda t: f"<b>{t}</b>") if z["art"] == "summe" else (lambda t: t)
+        grau = z["art"] in ("optional", "info")
+        label = escape(z["label"])
+        zeilen.append([
+            Paragraph(f'<font color="#52514e">{label}</font>' if grau else fett(label),
+                      STYLES[stil]),
+            Paragraph(fett(_money(z["von"])), STYLES[stil]),
+            Paragraph(fett(_money(z["bis"])), STYLES[stil])])
+    story.append(KeepTogether([
+        kopf, _tabelle(zeilen, [CONTENT_WIDTH - 60 * mm, 30 * mm, 30 * mm]),
+        _p(kosten_mod.formel(plan), "sub")]))
 
 
 def _anhang(result: ScanResult, story: list) -> None:

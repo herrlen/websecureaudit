@@ -262,6 +262,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         return (-f.severity.weight, f.id)
 
     from . import einordnung
+    from . import kosten as kosten_mod
     by_category = {
         c.key: sorted([f for f in result.findings if f.category is c
                        and f.klasse != "manual_check"], key=sort_key)
@@ -283,6 +284,8 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         result=result, summary=summary, plan=plan, claude=claude,
         by_category=by_category, stack=result.stack, version=version,
         checkliste=einordnung.checkliste(result.findings),
+        kosten_zeilen=kosten_mod.zeilen(plan), kosten_formel=kosten_mod.formel(plan),
+        posten_titel=kosten_mod.posten_titel,
         etikett=einordnung.etikett, aufwand_text=einordnung.aufwand_text,
         verdict_text=_verdict_text(result, summary), gate=result.gate,
         verdict_color=v_color, verdict_bg=v_bg, verdict_mark=v_mark,

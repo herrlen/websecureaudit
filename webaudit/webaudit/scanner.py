@@ -6,7 +6,7 @@ import time
 from typing import Callable, Iterable
 
 from . import (checkliste, crawl, fingerprint, golive, infer as infer_mod,
-               scope_resolver, ursachen, wp_standard)
+               scope_resolver, ursachen, wp_standard, aufwand)
 from .auth import login
 from .checks import (accessibility, ai_systems, authn, backend, consent,
                      currency, evidence, exposure, geo, legal, mail, mobile,
@@ -181,6 +181,9 @@ def scan(target: str, config: Config | None = None,
                       cmp_vorhanden=bool(ctx.extra.get("cmp")))
     result.findings, aufgegangen = ursachen.buendeln(result.findings)
     result.meta["zusammengefuehrt"] = aufgegangen
+
+    # 6e) Aufwand nach Plattform und Umfang, Header als ein Paket
+    aufwand.anwenden(result.findings, stack)
     result.meta["scope_status"] = status.flach()
     result.meta["scope_begruendung"] = status.to_dict()
 

@@ -523,9 +523,10 @@ prüfen und fließen weder in die Note noch in den Umsetzungs-Kostenrahmen.
 
 <section id="plan">
 <h2>7 · Phasenplan mit Kostenindikation</h2>
-<p class="sub">Aufwände sind Spannen aus Erfahrungswerten je Befundtyp.
-Kosten = Aufwand × Stundensatz zuzüglich Projektmanagement und Risikozuschlag.
-Eine Indikation für die Budgetplanung – kein Angebot.</p>
+<p class="sub">Aufwände sind Spannen aus Erfahrungswerten je Befundtyp und
+Plattform. Im Plan stehen nur belegte Mängel; Checkliste, Klärungen und bedingte
+Punkte sind nicht eingerechnet. Eine Indikation für die Budgetplanung – kein
+Angebot.</p>
 
 {% for phase in plan.phases %}
 {% if phase.items %}
@@ -547,7 +548,7 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
     <tbody>
     {% for item in phase.items %}
       <tr>
-        <td>{{ item.finding.title }}<br><span class="mono muted">{{ item.finding.id }}</span></td>
+        <td>{{ posten_titel(item.finding) }}<br><span class="mono muted">{{ item.finding.id }}</span></td>
         <td>{{ sev_badge(item.finding.severity) }}</td>
         <td class="num">{{ item.hours_min }}–{{ item.hours_max }}</td>
         <td class="num">{{ money(item.cost_min) }}–{{ money(item.cost_max) }}</td>
@@ -560,27 +561,19 @@ Eine Indikation für die Budgetplanung – kein Angebot.</p>
 {% endfor %}
 
 <div class="total">
-  <div class="sub">Gesamtinvestition (Indikation)</div>
-  <div class="big">{{ money(plan.cost.total_min) }} – {{ money(plan.cost.total_max) }} {{ plan.currency }}</div>
+  <div class="sub">Technische Umsetzung (Indikation)</div>
+  <div class="big">{{ money(plan.kosten.umsetzung.min) }} – {{ money(plan.kosten.umsetzung.max) }} {{ plan.currency }}</div>
   <table class="abstand-oben">
     <tbody>
-      <tr><td>Umsetzung ({{ plan.hours.min|round|int }}–{{ plan.hours.max|round|int }} h)</td>
-          <td class="num">{{ money(plan.cost.base_min) }} – {{ money(plan.cost.base_max) }}</td></tr>
-      <tr><td>Projektmanagement und QA (12–15 %)</td>
-          <td class="num">{{ money(plan.cost.pm_min) }} – {{ money(plan.cost.pm_max) }}</td></tr>
-      <tr><td>Risikozuschlag ({{ (plan.rates.contingency*100)|round|int }} %)</td>
-          <td class="num">{{ money(plan.cost.risk_min) }} – {{ money(plan.cost.risk_max) }}</td></tr>
-      <tr><td><b>Summe</b></td>
-          <td class="num"><b>{{ money(plan.cost.total_min) }} – {{ money(plan.cost.total_max) }}</b></td></tr>
-      <tr><td>abzüglich Automatisierungseffekt (Abschnitt 8)</td>
-          <td class="num num-gut">− bis {{ money(plan.automation.savings_max) }}</td></tr>
+    {% for z in kosten_zeilen %}
+      <tr{% if z.art in ("optional", "info") %} class="muted"{% endif %}>
+        <td>{% if z.art == "summe" %}<b>{{ z.label }}</b>{% else %}{{ z.label }}{% endif %}</td>
+        <td class="num">{% if z.art == "summe" %}<b>{{ money(z.von) }} – {{ money(z.bis) }}</b>{% else %}{{ money(z.von) }} – {{ money(z.bis) }}{% endif %}</td>
+      </tr>
+    {% endfor %}
     </tbody>
   </table>
-  <p class="sub abstand-oben-klein">
-    Stundensätze: Backend {{ plan.rates.dev_backend|round|int }} · Frontend
-    {{ plan.rates.dev_frontend|round|int }} · DevOps {{ plan.rates.devops|round|int }} ·
-    SEO {{ plan.rates.seo|round|int }} · PM {{ plan.rates.pm|round|int }} {{ plan.currency }}/h.
-  </p>
+  <p class="sub abstand-oben-klein">{{ kosten_formel }}</p>
 </div>
 </section>
 

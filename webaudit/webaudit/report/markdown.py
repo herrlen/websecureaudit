@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from .. import befundtexte
 from . import belege
+from . import kosten as kosten_mod
 from ..models import Category, ScanResult, Severity
 
 ICON = {Severity.BLOCKER: "⛔", Severity.CRITICAL: "🔴", Severity.HIGH: "🟠",
@@ -132,15 +133,13 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
                      f"{item.hours_min}–{item.hours_max} | "
                      f"{_money(item.cost_min)}–{_money(item.cost_max)} |")
         L.append("")
-    cost = plan["cost"]
+    L += ["### Kostenrahmen", "", f"| Position | {plan['currency']} |", "|---|---|"]
+    for z in kosten_mod.zeilen(plan):
+        betrag = f"{_money(z['von'])} – {_money(z['bis'])}"
+        L.append(f"| **{z['label']}** | **{betrag}** |" if z["art"] == "summe"
+                 else f"| {z['label']} | {betrag} |")
     L += [
-        "### Gesamtinvestition", "",
-        f"| Position | {plan['currency']} |", "|---|---|",
-        f"| Umsetzung | {_money(cost['base_min'])} – {_money(cost['base_max'])} |",
-        f"| Projektmanagement & QA | {_money(cost['pm_min'])} – {_money(cost['pm_max'])} |",
-        f"| Risikozuschlag | {_money(cost['risk_min'])} – {_money(cost['risk_max'])} |",
-        f"| **Summe** | **{_money(cost['total_min'])} – {_money(cost['total_max'])}** |",
-        f"| Automatisierungseffekt | − bis {_money(plan['automation']['savings_max'])} |",
+        "", kosten_mod.formel(plan),
         "",
         "## 8 · Automatisierte Behebung mit Claude", "",
         f"{claude['task_count']} Arbeitsaufträge erzeugt "

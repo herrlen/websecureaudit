@@ -48,7 +48,7 @@ REGELN: dict[str, Regel] = {
                   "Quelltext prüfen, dass keine Google-Font-URL mehr auftaucht, "
                   "und Google Fonts aus der Datenschutzerklärung streichen. Ein "
                   "Consent-Banner ist dafür nicht nötig.",
-        schweregrad=Severity.HIGH, aufwand=(0.5, 2.0)),
+        schweregrad=Severity.HIGH, aufwand=(0.5, 1.5)),
     "consent:no_cmp": Regel(
         haupt=("consent.missing_cmp", "consent.pre_consent_tracking",
                "privacy.no_consent"),

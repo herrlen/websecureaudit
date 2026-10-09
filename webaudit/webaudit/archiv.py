@@ -59,8 +59,11 @@ def aus_dict(daten: dict[str, Any]) -> tuple[ScanResult, RateCard]:
     if daten.get("gate"):
         result.gate = Gate.from_dict(daten["gate"], result)
     felder = set(RateCard.__dataclass_fields__)
-    rates = RateCard(**{k: v for k, v in (daten.get("rates") or {}).items()
-                        if k in felder})
+    gespeichert = daten.get("rates") or {}
+    rates = RateCard(**{k: v for k, v in gespeichert.items() if k in felder})
+    if gespeichert and "stundensatz" not in gespeichert:
+        # Archiv vor 1.20: mit den damaligen Rollen-Sätzen weiterrechnen
+        rates.rollen_saetze = True
     return result, rates
 
 

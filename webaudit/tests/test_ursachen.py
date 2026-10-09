@@ -38,7 +38,7 @@ def test_nur_schriften_ein_befund_lokal_hosten_ohne_blocker():
     assert haupt.root_cause == "vendor:google_fonts"
     assert "lokal" in haupt.recommendation and "CMP" not in haupt.recommendation
     assert haupt.severity is Severity.HIGH
-    assert haupt.effort_hours == (0.5, 2.0)          # eigener Bündelaufwand
+    assert haupt.effort_hours == (0.5, 1.5)          # eigener Bündelaufwand
     assert set(haupt.related_ids) == set(aufgegangen) == {
         "consent.missing_cmp", "consent.pre_consent_tracking",
         "privacy.no_consent", "consent.no_proof", "privacy.transfer.undocumented"}

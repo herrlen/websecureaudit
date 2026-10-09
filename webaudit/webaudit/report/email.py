@@ -225,9 +225,9 @@ Priorität. Gesamtnote {summary['overall']} von 100.
         {zeile("Offene Rückfragen", str(len(gate.open_scope) if gate else 0))}
         {zeile("Aufwand gesamt",
                f"{plan['hours']['min']:.0f}–{plan['hours']['max']:.0f} h")}
-        {zeile("Kostenindikation",
-               f"{_money(plan['cost']['total_min'])}–"
-               f"{_money(plan['cost']['total_max'])} {plan['currency']}")}
+        {zeile("Technische Umsetzung",
+               f"{_money(plan['kosten']['umsetzung']['min'])}–"
+               f"{_money(plan['kosten']['umsetzung']['max'])} {plan['currency']}")}
         {zeile("davon automatisierbar",
                f"{plan['automation']['share']} % ({claude['task_count']} Aufgaben)",
                "#0ca30c")}
@@ -335,8 +335,8 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
         f"Mittel / Niedrig    {counts['medium']} / {counts['low']}",
         f"Offene Rückfragen   {len(gate.open_scope) if gate else 0}",
         f"Aufwand             {plan['hours']['min']:.0f}-{plan['hours']['max']:.0f} h",
-        f"Kostenindikation    {_money(plan['cost']['total_min'])}-"
-        f"{_money(plan['cost']['total_max'])} {plan['currency']}",
+        f"Technische Umsetzung {_money(plan['kosten']['umsetzung']['min'])}-"
+        f"{_money(plan['kosten']['umsetzung']['max'])} {plan['currency']}",
         f"Automatisierbar     {plan['automation']['share']} % "
         f"({claude['task_count']} Aufgaben)",
         "",
