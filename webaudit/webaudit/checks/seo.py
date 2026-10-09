@@ -422,15 +422,21 @@ def _social(ctx: Context) -> list[Finding]:
     missing = [p for p in ("og:title", "og:description", "og:image", "og:url")
                if not og.get(p)]
     if missing:
+        # Nur nennen, was fehlt: charcoal24 hatte drei der vier Tags, die
+        # Maßnahme verlangte trotzdem alle vier.
+        def _bez(tag: str) -> str:
+            return "og:image (1200×630)" if tag == "og:image" else tag
+        liste = (", ".join(_bez(t) for t in missing[:-1]) + " und "
+                 + _bez(missing[-1])) if len(missing) > 1 else _bez(missing[0])
         out.append(_agg(ctx, "seo.opengraph", "Open-Graph-Daten unvollständig",
                         Severity.LOW,
                         "Beim Teilen in sozialen Netzwerken und Messengern "
                         "entsteht kein ansprechendes Vorschaubild.",
                         [f"Fehlend: {', '.join(missing)}"],
-                        "og:title, og:description, og:image (1200×630) und "
-                        "og:url im Template ergänzen.", (1.0, 4.0),
-                        "Ergänze vollständige Open-Graph- und Twitter-Card-Tags "
-                        "im Template inkl. dynamischem og:image."))
+                        f"{liste} im Template ergänzen.",
+                        (0.25, 1.0) if missing == ["og:image"] else (1.0, 4.0),
+                        f"Ergänze im Template: {', '.join(missing)}.",
+                        werte={"fehlend": ", ".join(missing)}))
     if not soup.find("meta", attrs={"name": re.compile("^twitter:card$", re.I)}):
         out.append(_agg(ctx, "seo.twittercard", "Twitter-Card-Tags fehlen",
                         Severity.INFO, "Vorschau auf X/Twitter bleibt unvollständig.",
@@ -438,6 +444,15 @@ def _social(ctx: Context) -> list[Finding]:
                         (0.5, 1.5),
                         "Ergänze Twitter-Card-Meta-Tags im Template."))
     return out
+
+
+TEILEN = re.compile(
+    r"(facebook\.com/sharer|facebook\.com/share\.php|facebook\.com/dialog/share|"
+    r"linkedin\.com/(shareArticle|sharing/share-offsite|cws/share)|"
+    r"(twitter|x)\.com/(share|intent/(tweet|post))|"
+    r"pinterest\.[a-z.]+/pin/create|reddit\.com/submit|xing\.com/(spi/)?shares?|"
+    r"api\.whatsapp\.com/send|wa\.me/\?|t\.me/share|telegram\.me/share|"
+    r"tumblr\.com/(share|widgets/share)|getpocket\.com/(save|edit))", re.I)
 
 
 def _links(ctx: Context) -> list[Finding]:
@@ -464,6 +479,10 @@ def _links(ctx: Context) -> list[Finding]:
                 continue
             url = urlparse.urljoin(basis, ziel).split("#")[0]
             if not url.startswith("http"):
+                continue
+            # Teilen-Knöpfe: Sie leiten zum Login weiter oder antworten 404,
+            # solange niemand angemeldet ist. Das ist kein toter Link.
+            if TEILEN.search(url):
                 continue
             host = (urlparse.urlparse(url).hostname or "").removeprefix("www.")
             liste = intern if host == eigener_host else extern

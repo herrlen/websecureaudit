@@ -366,9 +366,15 @@ def detect(pages: list[Page]) -> TechStack:
 # eigenen Seite einen Drittlandtransfer gemeldet, den es nicht gab - der
 # PayPal-Spendenknopf ist ein Link und sonst nichts.
 EINBINDUNG_RE = re.compile(
-    r"""<(?:script|iframe|img|link|source|video|audio|embed|object|track)\b"""
-    r"""[^>]*?(?:src|href|data-src|poster)\s*=\s*["'](https?://([^/"']+))""",
+    r"""<(script|iframe|img|link|source|video|audio|embed|object|track)\b"""
+    r"""([^>]*?)(?:src|href|data-src|poster)\s*=\s*["'](https?://([^/"']+))""",
     re.I)
+REL_RE = re.compile(r"""\brel\s*=\s*["']([^"']+)["']""", re.I)
+# <link>, die tatsächlich etwas laden. rel="profile" (gmpg.org/XFN),
+# canonical, alternate, shortlink, pingback, author laden nichts; preconnect
+# und dns-prefetch öffnen nur eine Verbindung.
+LADENDE_REL = {"stylesheet", "preload", "modulepreload", "icon",
+               "apple-touch-icon", "manifest", "prefetch"}
 
 
 def third_party_domains(pages: list[Page]) -> dict[str, int]:
@@ -383,7 +389,13 @@ def third_party_domains(pages: list[Page]) -> dict[str, int]:
     host = urlparse.urlparse(pages[0].final_url or pages[0].url).netloc.lower()
     for page in pages:
         for m in EINBINDUNG_RE.finditer(page.html or ""):
-            domain = m.group(2).lower()
+            if m.group(1).lower() == "link":
+                tag_ende = (page.html or "").find(">", m.end())
+                tag = m.group(0) + (page.html or "")[m.end():tag_ende]
+                rel = REL_RE.search(tag)
+                if not rel or not set(rel.group(1).lower().split()) & LADENDE_REL:
+                    continue
+            domain = m.group(4).lower()
             if domain == host or domain.endswith("." + host.removeprefix("www.")):
                 continue
             counts[domain] = counts.get(domain, 0) + 1

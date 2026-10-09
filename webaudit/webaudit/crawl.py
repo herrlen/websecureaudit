@@ -92,3 +92,66 @@ def soup_of(page: Page) -> BeautifulSoup:
 
 def page_origin(page: Page) -> str:
     return origin(page.final_url or page.url)
+
+
+# --------------------------------------------------------------------------
+# Pflichtseiten
+# --------------------------------------------------------------------------
+# Sie werden immer gesucht und zusätzlich zu den Inhaltsseiten geprüft – das
+# Seitenbudget bleibt für Produkt- und Inhaltsseiten. Bis 1.19 holte die
+# Impressumsprüfung die Seite nebenbei, ohne sie unter „Analysierte Seiten“
+# zu nennen; der Bericht bewertete also eine Seite, die er nicht aufführte.
+PFLICHTSEITEN = {
+    "impressum": r"impressum|imprint|legal[-_ ]?notice|anbieterkennzeichnung",
+    "datenschutz": r"datenschutz|privacy",
+    "agb": r"\bagb\b|allgemeine[- ]geschäftsbedingungen|terms",
+    "widerruf": r"widerruf|cancellation|rückgabe",
+    "kontakt": r"\bkontakt\b|\bcontact\b",
+    "barrierefreiheit": r"barrierefrei|accessibility",
+}
+PFLICHT_PFADE = {
+    "impressum": ("/impressum/", "/impressum", "/imprint/", "/legal-notice/"),
+    "datenschutz": ("/datenschutz/", "/datenschutzerklaerung/", "/privacy-policy/",
+                    "/privacy/"),
+}
+
+
+def pflichtseiten(client: Client, base: str, pages: list[Page]) -> dict[str, Page]:
+    """Impressum, Datenschutz, AGB, Widerruf, Kontakt, Barrierefreiheit.
+
+    Reihenfolge der Suche: Links in der Fußzeile, dann alle Links der
+    geprüften Seiten, dann übliche Pfade (nur Impressum und Datenschutz).
+    """
+    gefunden: dict[str, Page] = {}
+    kandidaten: dict[str, list[str]] = {art: [] for art in PFLICHTSEITEN}
+    for footer_zuerst in (True, False):
+        for page in pages:
+            soup = BeautifulSoup(page.html or "", "html.parser")
+            for a in soup.find_all("a", href=True):
+                if footer_zuerst and not a.find_parent("footer"):
+                    continue
+                url = urlparse.urljoin(page.final_url or page.url, a["href"]).split("#")[0]
+                if not same_host(url, base) or SKIP_EXT.search(url):
+                    continue
+                text = f"{a['href']} {a.get_text(' ', strip=True)}"
+                for art, muster in PFLICHTSEITEN.items():
+                    if re.search(muster, text, re.I) and url not in kandidaten[art]:
+                        kandidaten[art].append(url)
+    geraten: set[str] = set()
+    for art, pfade in PFLICHT_PFADE.items():
+        for p in pfade:
+            url = urlparse.urljoin(base, p)
+            if url not in kandidaten[art]:
+                kandidaten[art].append(url)
+                geraten.add(url)
+
+    for art, urls in kandidaten.items():
+        for url in urls[:6]:
+            page = client.get(url)
+            # Ein verlinkter Treffer zählt, ein geratener Pfad nur mit Inhalt
+            # (viele Seiten liefern für jeden Pfad eine 200er-Startseite)
+            if page.ok and page.status == 200 and (
+                    url not in geraten or len(page.html or "") > 800):
+                gefunden[art] = page
+                break
+    return gefunden

@@ -23,6 +23,8 @@ class Context:
     robots: str = ""
     scope: Scope = field(default_factory=Scope)
     extra: dict = field(default_factory=dict)
+    # Impressum, Datenschutz, AGB … – zusätzlich zu den Inhaltsseiten
+    pflichtseiten: dict = field(default_factory=dict)
 
     _soups: dict = field(default_factory=dict, repr=False)
     _texte: dict = field(default_factory=dict, repr=False)

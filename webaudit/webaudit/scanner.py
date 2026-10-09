@@ -105,6 +105,14 @@ def scan(target: str, config: Config | None = None,
 
     ctx = Context(base=base, config=config, client=client, intel=intel,
                   pages=pages, stack=stack, scope=scope)
+    ctx.pflichtseiten = crawl.pflichtseiten(client, base, pages)
+    for page in ctx.pflichtseiten.values():
+        url = page.final_url or page.url
+        if url not in result.pages and url.rstrip("/") not in \
+                [p.rstrip("/") for p in result.pages]:
+            result.pages.append(url)
+    result.meta["pflichtseiten"] = {art: p.final_url or p.url
+                                    for art, p in ctx.pflichtseiten.items()}
     ctx.robots = client.robots_txt(base)
     ctx.extra["sitemap_urls"] = crawl.sitemap_urls(client, base, limit=500)
     ctx.extra["third_party"] = fingerprint.third_party_domains(pages)

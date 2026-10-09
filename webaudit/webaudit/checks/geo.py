@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import re
 
+from .. import kontakt as kontakt_mod
 from ..context import Context
 from ..models import Category, Finding, Severity
 
@@ -34,6 +35,24 @@ VALUABLE_SCHEMA = {
     "HowTo", "Article", "BlogPosting", "BreadcrumbList", "WebSite",
     "Review", "AggregateRating", "Person", "Service", "Event",
 }
+
+
+def _hat_faq(ctx: Context) -> bool:
+    """Echte FAQ: aufklappbare Fragen oder mindestens drei Frage-Überschriften
+    mit Text darunter."""
+    for page in ctx.pages:
+        soup = ctx.soup(page)
+        if len(soup.find_all("details")) >= 2:
+            return True
+        if soup.find(attrs={"class": re.compile(r"\bfaq|accordion", re.I)}) or \
+                soup.find(id=re.compile(r"faq", re.I)):
+            return True
+        fragen = [h for h in soup.find_all(["h2", "h3", "h4"])
+                  if h.get_text(strip=True).endswith("?")
+                  and h.find_next_sibling(["p", "div", "ul"])]
+        if len(fragen) >= 3:
+            return True
+    return False
 
 
 def _jsonld(ctx: Context) -> tuple[set[str], list[str]]:
@@ -156,8 +175,11 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
             missing.append("Product/Offer (Preis, Verfügbarkeit)")
         if "BreadcrumbList" not in types:
             missing.append("BreadcrumbList (Kontext der Seitenhierarchie)")
-        if "FAQPage" not in types:
-            missing.append("FAQPage (direkt zitierfähige Frage-Antwort-Paare)")
+        # FAQPage nur, wo es echte FAQ gibt. Google zeigt FAQ-Rich-Results
+        # seit 2023 nur noch für Behörden- und Gesundheitsseiten; ein
+        # pauschales „FAQPage fehlt“ ist deshalb falsch.
+        if "FAQPage" not in types and _hat_faq(ctx):
+            missing.append("FAQPage (die Seite enthält Fragen mit Antworten)")
         if missing:
             out.append(Finding(
                 id="geo.ai.schema.incomplete", category=AI, severity=Severity.MEDIUM,
@@ -378,7 +400,7 @@ def _geo_targeting(ctx: Context) -> list[Finding]:
     local_signals = types & {"LocalBusiness", "Store", "Restaurant", "Organization"}
     has_address = bool(re.search(
         r"(PostalAddress|streetAddress|itemprop=[\"']address)", ctx.html_all))
-    phone = re.search(r"(\+49|0)[\s\-/()]*\d[\d\s\-/()]{6,}", ctx.html_all)
+    phone = kontakt_mod.ermitteln(ctx).telefone
 
     if not local_signals or not has_address:
         out.append(Finding(

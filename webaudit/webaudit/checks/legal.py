@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 import urllib.parse as urlparse
 
+from .. import kontakt as kontakt_mod
+from .. import vendors as vendor_db
 from ..context import Context
 from ..models import Category, Finding, Severity
 
@@ -23,8 +25,9 @@ WITHDRAWAL_PATTERNS = r"(widerruf|widerrufsbelehrung|rückgabe|cancellation)"
 
 # § 5 DDG – Pflichtangaben und ihre Erkennungsmuster
 IMPRINT_FIELDS = {
-    "Name / Firma": r"(gmbh|ag\b|ug\b|kg\b|ohg|e\.?k\.?|e\.?v\.?|gbr|ltd|"
-                    r"inhaber|einzelunternehm|firma)",
+    # „Warenhandelsges. mbH“ (proximaham): mbH steht nicht immer hinter einem G
+    "Name / Firma": r"(gmbh|\bmbh\b|gesellschaft|\bges\.|ag\b|ug\b|kg\b|ohg|"
+                    r"e\.?k\.?|e\.?v\.?|gbr|ltd|inhaber|einzelunternehm|firma)",
     "Anschrift": r"\b\d{5}\s+[A-ZÄÖÜ][\wäöüß-]+|straße|strasse|str\.\s*\d|"
                  r"platz\s*\d|weg\s*\d",
     "E-Mail oder Kontaktformular": r"(mailto:|[\w.+-]+@[\w-]+\.[a-z]{2,}|kontaktformular)",
@@ -38,7 +41,6 @@ IMPRINT_FIELDS = {
 # Art. 13 DSGVO – Pflichtinhalte der Datenschutzerklärung
 POLICY_SECTIONS = {
     "Verantwortlicher": r"(verantwortlich|controller|verantwortliche stelle)",
-    "Datenschutzbeauftragter": r"(datenschutzbeauftragt|data protection officer|dsb)",
     "Verarbeitungszwecke": r"(zweck|purpose|wofür|verwenden wir)",
     "Rechtsgrundlagen": r"(rechtsgrundlage|art\.?\s*6|artikel\s*6|legal basis|"
                         r"berechtigtes interesse|einwilligung)",
@@ -74,19 +76,23 @@ def _fetch_text(ctx: Context, url: str) -> tuple[str, int]:
         page, ("script", "style", "nav", "header", "footer")), page.status
 
 
+def _pflichtseite(ctx: Context, art: str) -> str | None:
+    if not ctx.pflichtseiten and not ctx.extra.get("pflichtseiten_gesucht"):
+        # Ohne Scanner (Einzelaufruf): selbst suchen, einmal
+        from ..crawl import pflichtseiten
+        ctx.pflichtseiten = pflichtseiten(ctx.client, ctx.base, ctx.pages)
+        ctx.extra["pflichtseiten_gesucht"] = True
+    page = ctx.pflichtseiten.get(art)
+    return (page.final_url or page.url) if page else None
+
+
 def _imprint(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
-    url = _find_link(ctx, IMPRINT_PATTERNS)
-    if not url:
-        for guess in ("/impressum", "/impressum/", "/imprint", "/legal-notice"):
-            page = ctx.client.get(ctx.url(guess))
-            if page.ok and page.status == 200 and len(page.html) > 800:
-                url = page.final_url or ctx.url(guess)
-                break
+    url = _pflichtseite(ctx, "impressum")
     if not url:
         out.append(Finding(
             id="legal.imprint.missing", category=L, severity=Severity.HIGH,
-            title="Kein Impressum verlinkt",
+            title="Impressum nicht gefunden",
             summary="§ 5 DDG verlangt für geschäftsmäßige digitale Dienste "
                     "Anbieterinformationen, die leicht erkennbar, unmittelbar "
                     "erreichbar und ständig verfügbar sind.",
@@ -103,6 +109,11 @@ def _imprint(ctx: Context) -> list[Finding]:
     text, status = _fetch_text(ctx, url)
     missing = [name for name, pattern in IMPRINT_FIELDS.items()
                if not re.search(pattern, text, re.I)]
+    # Zweiter Kontaktweg: Telefon im Impressum oder ein Kontaktformular auf
+    # der Website – dieselbe Ermittlung wie für die NAP-Prüfung
+    kontakt = kontakt_mod.ermitteln(ctx)
+    if "Telefon oder zweiter Kontaktweg" in missing and kontakt.zweiter_weg:
+        missing.remove("Telefon oder zweiter Kontaktweg")
     # Register/USt-ID sind rechtsformabhängig – nur als Hinweis führen
     hard_missing = [m for m in missing
                     if m not in ("Registereintrag", "Umsatzsteuer-ID")]
@@ -152,14 +163,7 @@ def _imprint(ctx: Context) -> list[Finding]:
 
 def _privacy_policy(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
-    url = _find_link(ctx, PRIVACY_PATTERNS)
-    if not url:
-        for guess in ("/datenschutz", "/datenschutzerklaerung", "/privacy",
-                      "/privacy-policy"):
-            page = ctx.client.get(ctx.url(guess))
-            if page.ok and page.status == 200 and len(page.html) > 1000:
-                url = page.final_url or ctx.url(guess)
-                break
+    url = _pflichtseite(ctx, "datenschutz")
     if not url:
         out.append(Finding(
             id="legal.privacy_policy.missing", category=P, severity=Severity.HIGH,
@@ -182,6 +186,13 @@ def _privacy_policy(ctx: Context) -> list[Finding]:
 
     missing = [name for name, pattern in POLICY_SECTIONS.items()
                if not re.search(pattern, text, re.I)]
+    # Den Datenschutzbeauftragten verlangt Art. 13 nur, wenn einer benannt
+    # ist – in Deutschland meist erst ab 20 Personen (§ 38 BDSG). Fehlt er,
+    # ist das kein Mangel, sondern eine Frage an den Betreiber.
+    dsb_genannt = re.search(r"(datenschutzbeauftragt|data protection officer|"
+                            r"\bdsb\b)", text, re.I)
+    if not dsb_genannt and ctx.scope.is_yes("dpo"):
+        missing.append("Datenschutzbeauftragter (laut Angabe benannt)")
     if missing:
         sev = Severity.HIGH if len(missing) >= 4 else Severity.MEDIUM
         out.append(Finding(
@@ -218,7 +229,10 @@ def _privacy_policy(ctx: Context) -> list[Finding]:
         brand = core.split(".")[0]
         if len(brand) < 4:
             continue
-        if brand not in disclosed and core not in disclosed:
+        vendor = vendor_db.finde(domain)
+        namen = [vendor.name.lower()] if vendor else []
+        if brand not in disclosed and core not in disclosed and \
+                not any(n in disclosed for n in namen):
             undisclosed.append(domain)
     if undisclosed:
         out.append(Finding(

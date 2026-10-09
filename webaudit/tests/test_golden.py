@@ -317,17 +317,14 @@ def test_c_bedingt_nicht_bepreist(domain):
 # =========================================================================
 # D – Fehlalarme
 # =========================================================================
-@offen("D")
 def test_d_char_kein_csrf_fuer_warenkorb():
     assert lauf(CHAR).befund("sec.form.csrf") is None
 
 
-@offen("D", "gmpg.org lädt nichts")
 def test_d_char_kein_gmpg():
     assert "gmpg.org" not in lauf(CHAR).kundentext
 
 
-@offen("D", "DSB nur INFO / manuell prüfen")
 def test_d_char_kein_dsb_mangel():
     f = lauf(CHAR).befund("legal.privacy_policy.incomplete")
     assert f is None or "Datenschutzbeauftragt" not in " ".join(f.evidence)
@@ -340,7 +337,6 @@ def test_d_citability_nur_mit_mangel(domain):
     assert f is None or any(e.startswith("Fehlt") for e in f.evidence)
 
 
-@offen("D", "FAQPage nicht pauschal")
 def test_d_char_kein_faqpage_pauschal():
     f = lauf(CHAR).befund("geo.ai.schema.incomplete")
     assert f is None or "FAQPage" not in " ".join(f.evidence)
@@ -350,14 +346,12 @@ def test_d_prox_kein_dpia_befund():
     assert lauf(PROX).befund("privacy.dpia.trigger") is None
 
 
-@offen("D", "Media-Query-Breiten sind kein Überlauf")
 def test_d_prox_keine_feste_breite_aus_media_queries():
     f = lauf(PROX).befund("mobile.feste_breite")
     assert f is None or not {"width:992px", "width:768px", "width:544px"} & \
         {e.split(": ", 1)[-1] for e in f.evidence}
 
 
-@offen("D", "Share-Endpunkte sind keine toten Links")
 def test_d_prox_keine_share_links():
     l = lauf(PROX)
     for fid in ("seo.redirect_chains", "seo.broken_links.extern"):
@@ -368,7 +362,6 @@ def test_d_prox_keine_share_links():
 
 
 @BEIDE
-@offen("D", "Impressum gecrawlt oder „nicht gefunden“")
 def test_d_impressum_analysiert(domain):
     l = lauf(domain)
     if l.befund("legal.imprint.missing"):
@@ -378,7 +371,6 @@ def test_d_impressum_analysiert(domain):
                    for p in l.result.pages)
 
 
-@offen("D", "Telefon-Befunde konsistent")
 def test_d_char_telefon_konsistent():
     l = lauf(CHAR)
     nap = l.befund("geo.local.nap")
@@ -389,14 +381,12 @@ def test_d_char_telefon_konsistent():
 
 
 @BEIDE
-@offen("D", "readme.html verrät nur mit Beleg eine Version")
 def test_d_readme_ohne_versionsbehauptung(domain):
     f = lauf(domain).befund("expo.wp_readme")
     assert f is not None
     assert "verrät Version" not in f.title or re.search(r"\d+\.\d", " ".join(f.evidence))
 
 
-@offen("D", "OG-Maßnahme nennt nur og:image")
 def test_d_char_opengraph_nur_fehlendes():
     f = lauf(CHAR).befund("seo.opengraph")
     assert "og:image" in f.recommendation

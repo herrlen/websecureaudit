@@ -99,21 +99,84 @@ def _viewport(ctx: Context) -> list[Finding]:
 BREITE = re.compile(r"(?<![-\w])(?:min-)?width\s*:\s*(\d{3,5})px", re.I)
 
 
+def css_regeln(css: str) -> list[tuple[list[str], str, str]]:
+    """Zerlegt CSS in (Media-Bedingungen, Selektor, Deklarationen).
+
+    Bewusst klein: Es reicht, Blöcke zu verschachteln und @media-Bedingungen
+    mitzuführen. Kommentare fallen vorher weg.
+    """
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    regeln: list[tuple[list[str], str, str]] = []
+    stapel: list[str] = []          # offene Block-Köpfe
+    kopf_start = 0
+    i = 0
+    while i < len(css):
+        z = css[i]
+        if z == "{":
+            stapel.append(css[kopf_start:i].strip())
+            kopf_start = i + 1
+        elif z == "}":
+            if stapel:
+                kopf = stapel.pop()
+                inhalt = css[kopf_start:i]
+                if not kopf.startswith("@") and "{" not in inhalt:
+                    medien = [k for k in stapel if k.lower().startswith("@media")]
+                    regeln.append((medien, kopf, inhalt))
+            kopf_start = i + 1
+        i += 1
+    return regeln
+
+
+def _gilt_bei(medien: list[str], breite: int) -> bool:
+    """Gilt eine Regel bei dieser Viewport-Breite? min-width über der Breite
+    heißt nein; max-width unter der Breite ebenfalls."""
+    for m in medien:
+        for wert in re.findall(r"min-width\s*:\s*(\d+)px", m, re.I):
+            if int(wert) > breite:
+                return False
+        for wert in re.findall(r"max-width\s*:\s*(\d+)px", m, re.I):
+            if int(wert) < breite:
+                return False
+    return True
+
+
+def _ueberlaeuft(deklarationen: str) -> int | None:
+    """Feste Breite über dem schmalsten Gerät, die nicht durch max-width
+    gedeckelt ist."""
+    breiten = [int(w) for w in BREITE.findall(deklarationen)]
+    if not breiten or max(breiten) <= SCHMALSTES_GERAET:
+        return None
+    deckel = re.search(r"(?<![-\w])max-width\s*:\s*(\d+(?:\.\d+)?)(%|vw|px)",
+                       deklarationen, re.I)
+    if deckel:
+        zahl, einheit = float(deckel.group(1)), deckel.group(2).lower()
+        if einheit in ("%", "vw") and zahl <= 100:
+            return None
+        if einheit == "px" and zahl <= SCHMALSTES_GERAET:
+            return None
+    return max(breiten)
+
+
 def _feste_breiten(ctx: Context) -> list[Finding]:
     """Feste Pixelbreiten, die breiter sind als das schmalste Gerät."""
     soup = ctx.soup(ctx.home)
     treffer: list[str] = []
 
     for el in soup.find_all(style=True):
-        for wert in BREITE.finditer(el.get("style", "")):
-            if int(wert.group(1)) > SCHMALSTES_GERAET:
-                treffer.append(f"<{el.name} style=\"…width:{wert.group(1)}px…\">")
-                break
+        breite = _ueberlaeuft(el.get("style", ""))
+        if breite:
+            treffer.append(f"<{el.name} style=\"…width:{breite}px…\">")
 
+    # Nur Regeln, die bei 320 px gelten. Bis 1.19 zählte jede Zahl hinter
+    # „width:“ – auch Container-Breiten in @media (min-width: 992px) und
+    # sogar die Media-Bedingung selbst (proximaham, 09.10.2026).
     for block in soup.find_all("style"):
-        for wert in BREITE.finditer(block.get_text()):
-            if int(wert.group(1)) > SCHMALSTES_GERAET:
-                treffer.append(f"<style>: width:{wert.group(1)}px")
+        for medien, selektor, dekl in css_regeln(block.get_text()):
+            if not _gilt_bei(medien, SCHMALSTES_GERAET):
+                continue
+            breite = _ueberlaeuft(dekl)
+            if breite:
+                treffer.append(f"<style>: {selektor[:80]} {{ width:{breite}px }}")
 
     # Das width-Attribut an Tabellen ist die alte Variante desselben Fehlers.
     # Bilder bleiben bewusst aussen vor: Dort ist `width` samt `height`

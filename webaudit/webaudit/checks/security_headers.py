@@ -352,6 +352,29 @@ def check_cors(ctx: Context) -> list[Finding]:
 
 
 # ------------------------------------------------------------------ Formulare
+# Öffentliche Formulare ohne Zustandsänderung in einem Konto. Sie tragen
+# bewusst keinen Nonce: WooCommerce lässt „In den Warenkorb“ ohne Nonce,
+# weil Nonces das Page-Caching brechen. Ein CSRF-Angriff braucht eine
+# Sitzung, deren Rechte er missbraucht – Suche, Warenkorb, Newsletter mit
+# Double-Opt-in, Kontakt, Kommentar und Login haben keine solche.
+OEFFENTLICH = re.compile(
+    r"(variations_form|\bcart\b|add-to-cart|add_to_cart|woocommerce-product|"
+    r"search|suche|searchform|newsletter|mailpoet|subscribe|abonn|"
+    r"wpforms|wpcf7|contact|kontakt|comment|login|loginform|register|"
+    r"lostpassword|lost_password)", re.I)
+
+
+def _oeffentlich(form) -> bool:
+    if (form.get("role") or "").lower() == "search":
+        return True
+    merkmale = " ".join([
+        form.get("id") or "", " ".join(form.get("class") or []),
+        form.get("action") or "", form.get("name") or "",
+        " ".join((i.get("name") or "") + " " + (i.get("type") or "")
+                 for i in form.find_all(["input", "button"]))])
+    return bool(OEFFENTLICH.search(merkmale))
+
+
 def check_forms(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     insecure_action, no_csrf, pw_over_http = [], [], []
@@ -367,7 +390,7 @@ def check_forms(ctx: Context) -> list[Finding]:
                 insecure_action.append(f"{page.url}: action={action}")
                 if has_pw:
                     pw_over_http.append(f"{page.url}: Passwortfeld an {action}")
-            if method == "post" and not re.search(
+            if method == "post" and not _oeffentlich(form) and not re.search(
                     r"csrf|token|nonce|_wpnonce|authenticity", fields, re.I):
                 label = (form.get("id") or form.get("class") or action or "?")
                 no_csrf.append(f"{page.url}: <form action={action or '/'}> ({label})")
@@ -400,8 +423,11 @@ def check_forms(ctx: Context) -> list[Finding]:
                     "Nutzer ausgelöst werden. Hinweis: manche Frameworks setzen "
                     "den Token per JavaScript – bitte manuell gegenprüfen.",
             evidence=no_csrf,
-            recommendation="CSRF-Token serverseitig erzeugen und validieren "
-                           "(WordPress: `wp_nonce_field()` / `check_admin_referer()`).",
+            recommendation="Für Formulare, die im Konto etwas ändern: "
+                           "CSRF-Token serverseitig erzeugen und validieren "
+                           "(WordPress: `wp_nonce_field()` / `check_admin_referer()`). "
+                           "Öffentliche Formulare wie Warenkorb, Suche oder "
+                           "Newsletter brauchen keinen.",
             effort_hours=(2.0, 8.0), tags=["backend"], claude_fixable=True,
             fix_prompt="Ergänze CSRF-Schutz für alle POST-Formulare "
                        "(Token-Generierung + serverseitige Validierung) und "

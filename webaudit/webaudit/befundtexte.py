@@ -232,7 +232,17 @@ TEXTE.update({
     "expo.uploads_listing": _offen("Directory listing in /uploads/"),
     "expo.wp_users": _offen("User list through the WP REST API"),
     "expo.xmlrpc": _offen("XML-RPC active"),
-    "expo.wp_readme": _offen("WordPress readme.html (reveals the version)"),
+    "expo.wp_readme": {
+        "title": {"en": {"offen": "WordPress readme.html reveals the version ({version})",
+                         "erkennbar": "WordPress recognisable (readme.html reachable)"}},
+        "summary": {"en": {"offen": "`{pfad}` names the installed WordPress "
+                                    "version. That makes targeted attacks on "
+                                    "known flaws easier.",
+                           "erkennbar": "`{pfad}` is reachable but names no "
+                                        "version. It only shows that WordPress "
+                                        "is in use – the paths of every page "
+                                        "reveal that too."}},
+    },
     "expo.wp_install": _offen("install.php reachable"),
     "expo.securitytxt": {
         "title": {"en": {"ok": "security.txt present"}},
@@ -279,8 +289,7 @@ for _id, _text in _EXPO_EMPFEHLUNG.items():
     TEXTE[_id]["recommendation"] = {"en": {"offen": _text}}
 for _id in ("expo.svn", "expo.dsstore", "expo.composer", "expo.packagejson",
             "expo.phpinfo", "expo.serverstatus", "expo.wpconfig.bak",
-            "expo.wpconfig.tilde", "expo.wpconfig.txt", "expo.wp_readme",
-            "expo.wp_install"):
+            "expo.wpconfig.tilde", "expo.wpconfig.txt", "expo.wp_install"):
     TEXTE[_id]["recommendation"] = {"en": {
         "offen": "Block access to `{pfad}` server-side or remove the file."}}
 
@@ -1633,8 +1642,7 @@ TEXTE.update({
         "title": {"en": "Open Graph data incomplete"},
         "summary": {"en": "Sharing on social networks and messengers produces "
                           "no appealing preview image."},
-        "recommendation": {"en": "Add og:title, og:description, og:image "
-                                 "(1200×630) and og:url to the template."},
+        "recommendation": {"en": "Add to the template: {fehlend}."},
     },
     "seo.twittercard": {
         "title": {"en": "Twitter Card tags missing"},

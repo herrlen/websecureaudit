@@ -188,23 +188,19 @@ def _dpia_triggers(ctx: Context) -> list[Finding]:
         triggers.append("Angebot richtet sich (auch) an Minderjährige")
     if scope.is_yes("ki_entscheidungen"):
         triggers.append("KI-gestützte Entscheidungen mit Wirkung auf Personen")
-    # Wortanfang verlangen: sonst schlaegt "Systemdiagnose" als
-    # Gesundheitsbezug an – im eigenen Audit genau so passiert.
-    #
-    # Und vorher die Rechtstexte entschaerfen: "Verletzung des Lebens, des
-    # Koerpers oder der Gesundheit" ist die uebliche Haftungsformel und steht
-    # in fast jedem deutschen AGB-Text. Sie als Hinweis auf
-    # Gesundheitsdatenverarbeitung zu werten, meldet einen HOCH-Befund bei
-    # jedem, der ordentliche Nutzungsbedingungen hat – am 2026-08-22 auf der
-    # eigenen Seite aufgefallen.
-    ohne_floskeln = HAFTUNGSFLOSKEL_RE.sub(" ", html)
-    if re.search(r"\b(gesundheit|diagnose|patient|therapie|krankenkasse)",
-                 ohne_floskeln, re.I):
-        triggers.append("Gesundheitsbezogene Begriffe im Seiteninhalt")
-    if re.search(r"(bewerbung|lebenslauf|karriere/bewerb)", html, re.I):
-        triggers.append("Bewerbungs-/Beschäftigtendaten")
-    if re.search(r"(schufa|bonität|creditreform|scoring)", html, re.I):
-        triggers.append("Bonitäts-/Scoring-Bezug")
+    # Begriffe im Fließtext lösen nie allein etwas aus: Ein Lachs-Großhändler,
+    # der „gut für die Gesundheit“ schreibt, erhebt keine Gesundheitsdaten
+    # (proximaham, 09.10.2026 – vorher schon „Systemdiagnose“ und die
+    # Haftungsformel in AGB). Gezählt wird, was erhoben wird: Formularfelder
+    # und Uploads.
+    from ..scope_resolver import _ERHEBUNG_ART9
+    felder = sorted({m.group(1).lower() for m in _ERHEBUNG_ART9.finditer(html)})
+    if felder:
+        triggers.append("Formularfelder für besondere Kategorien: "
+                        + ", ".join(felder))
+    if re.search(r'<input[^>]+type=["\']file[^>]*>', html, re.I) and \
+            re.search(r"(bewerbung|lebenslauf)", html, re.I):
+        triggers.append("Upload von Bewerbungsunterlagen")
     if len(ctx.extra.get("third_party", {})) > 15:
         triggers.append("Sehr viele Drittanbieter – umfangreiche Datenweitergabe")
 

@@ -74,6 +74,39 @@ REMEDIATION = {
 }
 
 
+def _readme(url: str, path: str, body: str, page) -> Finding:
+    """readme.html verrät nur dann etwas, wenn eine Version darin steht.
+
+    Aktuelle WordPress-Versionen liefern die readme.html ohne
+    Versionsnummer aus. Bis 1.19 hieß der Befund trotzdem „verrät Version“.
+    """
+    version = re.search(r"Version\s+(\d+\.\d+(?:\.\d+)?)", body[:8000], re.I)
+    if version:
+        return Finding(
+            id="expo.wp_readme", category=C, severity=Severity.LOW,
+            title=f"WordPress readme.html verrät die Version ({version.group(1)})",
+            url=url, werte={"pfad": path, "variante": "offen",
+                            "version": version.group(1)},
+            summary=f"`{path}` nennt die installierte WordPress-Version. "
+                    "Das erleichtert gezielte Angriffe auf bekannte Lücken.",
+            evidence=[f"{url} → 200", f"Gefunden: „{version.group(0)}“"],
+            recommendation=f"Zugriff auf `{path}` sperren oder die Datei "
+                           "entfernen (sie kommt mit jedem Update wieder – "
+                           "Sperre in der Serverkonfiguration ist dauerhaft).",
+            effort_hours=(0.25, 0.5), tags=["devops"], claude_fixable=True,
+            fix_prompt=f"Sperre `{path}` in der Serverkonfiguration.")
+    return Finding(
+        id="expo.wp_readme", category=C, severity=Severity.INFO,
+        title="WordPress erkennbar (readme.html erreichbar)",
+        url=url, werte={"pfad": path, "variante": "erkennbar"},
+        summary=f"`{path}` ist erreichbar, nennt aber keine Version. Es zeigt "
+                "nur, dass WordPress im Einsatz ist – das verraten auch die "
+                "Pfade jeder Seite.",
+        evidence=[f"{url} → 200 ({page.bytes} Bytes), keine Versionsangabe"],
+        recommendation=f"Optional: `{path}` sperren.",
+        effort_hours=(0, 0), tags=["devops"])
+
+
 def _check_path(ctx: Context, path: str, fid: str, title: str,
                 severity: Severity, signature: str) -> Finding | None:
     url = ctx.url(path)
@@ -83,6 +116,8 @@ def _check_path(ctx: Context, path: str, fid: str, title: str,
     body = page.html or ""
     if signature and not re.search(signature, body[:8000], re.I):
         return None
+    if fid == "expo.wp_readme":
+        return _readme(url, path, body, page)
     if severity is Severity.OK:
         return Finding(id=fid, category=C, severity=Severity.OK,
                        title=f"{title} vorhanden", url=url,
