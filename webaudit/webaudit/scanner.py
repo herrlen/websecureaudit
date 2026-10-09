@@ -95,6 +95,9 @@ def scan(target: str, config: Config | None = None,
 
     # 3) Stack erkennen
     stack = fingerprint.detect(pages)
+    if stack.platform == "wordpress" and stack.plugins:
+        # Höchste Quelle für Plugin-Versionen; braucht je Plugin einen Abruf
+        fingerprint.readme_versionen(client, base, stack)
     say(f"Plattform erkannt: {stack.platform}"
         + (f" / {stack.ecommerce}" if stack.ecommerce else ""))
     result.stack = stack

@@ -208,6 +208,11 @@ class TechStack:
     cdn: str | None = None
     analytics: list[str] = field(default_factory=list)
     evidence: list[str] = field(default_factory=list)
+    # Woher eine Version stammt (Komponente → readme | generator | asset |
+    # bundle) und welche widersprechenden Werte verworfen wurden. Im Bericht
+    # steht je Komponente genau eine Version.
+    versionsquellen: dict[str, str] = field(default_factory=dict)
+    versionskonflikte: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self)

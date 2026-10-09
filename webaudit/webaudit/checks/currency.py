@@ -241,6 +241,11 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
 
     outdated, abandoned, unknown = [], [], []
     for slug, version in sorted(ctx.stack.plugins.items()):
+        # WooCommerce hat mit cur.woo.outdated einen eigenen Befund. Hier
+        # noch einmal gelistet, stand es doppelt im Bericht und doppelt im
+        # Kostenrahmen.
+        if slug == "woocommerce" and ctx.stack.ecommerce == "woocommerce":
+            continue
         info = ctx.intel.latest_wp_plugin(slug)
         if not info:
             unknown.append(f"{slug} {version or ''}".strip())

@@ -86,6 +86,159 @@ CDN_HEADER_MARKERS: list[tuple[str, str]] = [
 ]
 
 
+# Dateien, die ein Plugin mitliefert, deren ?ver= aber die Version der
+# Bibliothek ist, nicht die des Plugins (WPForms: jquery.validate 1.21.0).
+_BIBLIOTHEK = re.compile(
+    r"jquery|validate|punycode|mailcheck|select2|selectwoo|photoswipe|"
+    r"flexslider|zoom|js\.cookie|blockui|underscore|swiper|slick|lodash|"
+    r"moment|chart|popper|bootstrap|sourcebuster|dompurify|hoverintent|"
+    r"mediaelement|imagesloaded|masonry|backbone|tinymce|polyfill", re.I)
+
+# Plugin-Generatoren: <meta name="generator" content="WooCommerce 9.1.2">
+_GENERATOR_PLUGIN = {
+    "woocommerce": "woocommerce",
+    "site kit by google": "google-site-kit",
+    "elementor": "elementor",
+    "wpml ver:": "sitepress-multilingual-cms",
+    "powered by slider revolution": "revslider",
+    "all in one seo": "all-in-one-seo-pack",
+}
+
+_HASH = re.compile(r"[0-9a-f]{10,}", re.I)
+_VERSION = re.compile(r"\d+(?:\.\d+){0,3}")
+# Gebündelte Bibliothek mit Plugin-Suffix: 2.7.0-wc.11.1.1 heißt
+# „jQuery BlockUI 2.7.0, ausgeliefert mit WooCommerce 11.1.1“
+_BUNDLE = re.compile(r"(\d+(?:\.\d+){0,3})-([a-z]+)\.(\d+(?:\.\d+){0,3})", re.I)
+
+
+def _versionsschluessel(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:4])
+
+
+def _wp_kern_aus_assets(html: str) -> str | None:
+    """WordPress-Version aus den ?ver= der Kernskripte.
+
+    Nicht der erste Treffer: /wp-includes/js/jquery/jquery.min.js?ver=3.7.1
+    ist die jQuery-Version und machte aus WordPress 7 ein „WordPress 3.7.1“.
+    """
+    zaehler: dict[str, int] = {}
+    for m in re.finditer(r"/wp-includes/([^\"'?\s]+)\?ver=([^\"'&\s]+)", html):
+        datei, ver = m.group(1), m.group(2)
+        if _BIBLIOTHEK.search(datei) or not _VERSION.fullmatch(ver):
+            continue
+        zaehler[ver] = zaehler.get(ver, 0) + 1
+    if not zaehler:
+        return None
+    return max(zaehler, key=lambda v: (zaehler[v], _versionsschluessel(v)))
+
+
+def _plugin_versionen(html: str, wp_version: str | None
+                      ) -> dict[str, tuple[str | None, str, list[tuple[str, str]]]]:
+    """Eine Version je Plugin, mit Quelle und verworfenen Gegenkandidaten.
+
+    Priorität: Generator-Meta > Mehrheit der eigenen Assets > Bundle-Suffix.
+    Die readme.txt (noch höher) liest `readme_versionen` nach, weil sie
+    einen eigenen Abruf braucht. Verworfen werden Hashes, Versionen
+    mitgelieferter Bibliotheken und die WordPress-Version, die WordPress an
+    Assets ohne eigene Versionsangabe hängt.
+    """
+    assets: dict[str, dict[str, int]] = {}
+    bundle: dict[str, str] = {}
+    verworfen: dict[str, list[tuple[str, str]]] = {}
+    gesehen: list[str] = []
+    for m in re.finditer(
+            r"/wp-content/plugins/([a-z0-9_\-]+)/([^\"'\s]*?)(?:\?ver=([^\"'&\s]+))?[\"'&\s]",
+            html, re.I):
+        slug, datei, ver = m.group(1).lower(), m.group(2), m.group(3)
+        if slug not in gesehen:
+            gesehen.append(slug)
+        if not ver:
+            continue
+        b = _BUNDLE.fullmatch(ver)
+        if b:
+            bundle.setdefault(slug, b.group(3))
+            verworfen.setdefault(slug, []).append(
+                (b.group(1), f"Bibliotheksversion in {datei.rsplit('/', 1)[-1]}"))
+            continue
+        if _HASH.fullmatch(ver) or not _VERSION.fullmatch(ver):
+            continue
+        if _BIBLIOTHEK.search(datei.rsplit("/", 1)[-1]):
+            verworfen.setdefault(slug, []).append(
+                (ver, f"Bibliotheksversion in {datei.rsplit('/', 1)[-1]}"))
+            continue
+        if wp_version and ver == wp_version:
+            verworfen.setdefault(slug, []).append((ver, "WordPress-Standardversion"))
+            continue
+        assets.setdefault(slug, {})
+        assets[slug][ver] = assets[slug].get(ver, 0) + 1
+
+    generator: dict[str, str] = {}
+    for inhalt in re.findall(
+            r'<meta[^>]+name=["\']generator["\'][^>]+content=["\']([^"\']+)',
+            html, re.I):
+        klein = inhalt.lower()
+        for name, slug in _GENERATOR_PLUGIN.items():
+            if klein.startswith(name):
+                v = _VERSION.search(inhalt[len(name):])
+                if v:
+                    generator[slug] = v.group(0)
+                    if slug not in gesehen:
+                        gesehen.append(slug)
+
+    raus: dict[str, tuple[str | None, str, list[tuple[str, str]]]] = {}
+    for slug in gesehen:
+        kandidaten = assets.get(slug, {})
+        if slug in generator:
+            wahl, quelle = generator[slug], "generator"
+        elif kandidaten:
+            wahl = max(kandidaten, key=lambda v: (kandidaten[v],
+                                                  _versionsschluessel(v)))
+            quelle = "asset"
+        elif slug in bundle:
+            wahl, quelle = bundle[slug], "bundle"
+        else:
+            wahl, quelle = None, ""
+        abweichend = [(v, "seltener als die gewählte Version")
+                      for v in kandidaten if v != wahl]
+        raus[slug] = (wahl, quelle, list(dict.fromkeys(
+            (v, g) for v, g in verworfen.get(slug, []) + abweichend
+            if v != wahl)))
+    return raus
+
+
+def readme_versionen(client, base: str, stack: TechStack,
+                     hoechstens: int = 15) -> None:
+    """Füllt Plugin-Versionen aus „Stable tag“ der readme.txt nach.
+
+    Nur für Plugins ohne Version aus Generator oder Assets. Die readme wird
+    von Hand gepflegt und hinkt bei Patch-Releases nach (charcoal24 am
+    09.10.2026: WooCommerce-readme 11.1.0, installiert 11.1.1); der ?ver=
+    der Assets kommt dagegen aus der Versionskonstante des Codes.
+    Widersprüche werden vermerkt, nie zwei Versionen ausgegeben.
+    """
+    import logging
+    log = logging.getLogger("webaudit.fingerprint")
+    for slug in list(stack.plugins)[:hoechstens]:
+        seite = client.get(f"{base.rstrip('/')}/wp-content/plugins/{slug}/readme.txt")
+        if seite.status != 200 or not seite.html:
+            continue
+        m = re.search(r"^\s*Stable tag:\s*(\d+(?:\.\d+){0,3})\s*$", seite.html,
+                      re.I | re.M)
+        if not m:
+            continue
+        readme, bisher = m.group(1), stack.plugins.get(slug)
+        if not bisher:
+            stack.plugins[slug] = readme
+            stack.versionsquellen[slug] = "readme"
+            if slug == "woocommerce" and stack.ecommerce == "woocommerce":
+                stack.ecommerce_version = readme
+        elif bisher != readme:
+            konflikt = (f"{slug}: readme.txt nennt {readme}, die Assets "
+                        f"{bisher} – {bisher} gilt")
+            stack.versionskonflikte.append(konflikt)
+            log.info("Versionskonflikt %s", konflikt)
+
+
 def _first(pattern: str, text: str) -> str | None:
     m = re.search(pattern, text, re.I)
     return m.group(1) if m and m.groups() else None
@@ -149,11 +302,13 @@ def detect(pages: list[Page]) -> TechStack:
         if gen:
             stack.platform_version = gen.group(1)
             stack.evidence.append("WP-Version aus <meta generator>")
+            stack.versionsquellen["wordpress"] = "generator"
         if not stack.platform_version:
-            ver = re.search(rf"/wp-includes/[^\"']+\?ver={VERSION_RE}", html_all)
+            ver = _wp_kern_aus_assets(html_all)
             if ver:
-                stack.platform_version = ver.group(1)
+                stack.platform_version = ver
                 stack.evidence.append("WP-Version aus wp-includes ?ver= Parameter")
+                stack.versionsquellen["wordpress"] = "asset"
         theme = re.search(r"/wp-content/themes/([a-z0-9_\-]+)/", html_all, re.I)
         if theme:
             stack.theme = theme.group(1)
@@ -162,18 +317,17 @@ def detect(pages: list[Page]) -> TechStack:
                 html_all)
             if tver:
                 stack.theme_version = tver.group(1)
+        for slug, (ver, quelle, verworfen) in _plugin_versionen(
+                html_all, stack.platform_version).items():
+            stack.plugins[slug] = ver
+            if ver:
+                stack.versionsquellen[slug] = quelle
+            stack.versionskonflikte += [f"{slug}: {v} verworfen ({grund})"
+                                        for v, grund in verworfen]
         if re.search(r"woocommerce|wc-add-to-cart|/plugins/woocommerce/",
                      html_all, re.I):
             stack.ecommerce = "woocommerce"
-            wc = re.search(rf"/plugins/woocommerce/[^\"']+\?ver={VERSION_RE}", html_all)
-            if wc:
-                stack.ecommerce_version = wc.group(1)
-        for m in re.finditer(
-                rf"/wp-content/plugins/([a-z0-9_\-]+)/[^\"']*?(?:\?ver={VERSION_RE})?[\"']",
-                html_all, re.I):
-            slug, ver = m.group(1), m.group(2)
-            if slug not in stack.plugins or (ver and not stack.plugins.get(slug)):
-                stack.plugins[slug] = ver
+            stack.ecommerce_version = stack.plugins.get("woocommerce")
 
     # ---- Frameworks
     for name, pattern in FRAMEWORK_MARKERS:

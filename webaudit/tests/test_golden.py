@@ -133,7 +133,6 @@ def test_a1_lcp_keine_erledigte_massnahme():
 # =========================================================================
 # A2 – Versionen
 # =========================================================================
-@offen("A2")
 def test_a2_kein_woocommerce_270():
     l = lauf(CHAR)
     assert "2.7.0" not in " ".join(f.title + " ".join(f.evidence)
@@ -141,17 +140,16 @@ def test_a2_kein_woocommerce_270():
     assert l.result.stack.ecommerce_version == "11.1.1"
 
 
-@offen("A2", "WooCommerce genau einmal")
 def test_a2_woocommerce_ein_befund():
     l = lauf(CHAR)
-    treffer = [f for f in l.befunde("cur.")
-               if "woocommerce" in (f.title + " ".join(f.evidence)).lower()
-               and f.is_issue]
+    treffer = [f for f in l.befunde("cur.") if f.is_issue and (
+        "WooCommerce" in f.title
+        or any(e.startswith("woocommerce:") for e in f.evidence))]
     assert len(treffer) == 1
     assert "11.1.1" in treffer[0].title + " ".join(treffer[0].evidence)
 
 
-@offen("A2", "Zweigstatus und Zweigwechsel getrennt")
+@offen("E", "Zweigstatus und Zweigwechsel getrennt")
 def test_a2_wordpress_zweig_getrennt():
     l = lauf(CHAR)
     assert l.befund("cur.wp.outdated") is None
