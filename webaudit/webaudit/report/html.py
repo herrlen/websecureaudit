@@ -12,6 +12,7 @@ from markupsafe import Markup
 
 from .. import befundtexte
 from ..models import Category, ScanResult, Severity
+from ..sprachhilfen import plattform_name, plural
 
 TEMPLATES = Path(__file__).parent / "templates"
 
@@ -208,29 +209,35 @@ def psi_aufbereiten(psi: dict | None) -> dict | None:
 
 def _verdict_text(result: ScanResult, summary: dict) -> str:
     c = summary["counts"]
-    stack = result.stack
-    platform = stack.platform
-    if stack.ecommerce:
-        platform += f" / {stack.ecommerce}"
-    teile = [f"Geprüft wurde eine **{platform}**-Anwendung auf "
-             f"{result.meta.get('pages_scanned', 0)} Seiten."]
+    plattform = plattform_name(result.stack)
+    seiten = plural(len(result.pages) or result.meta.get("pages_scanned", 0),
+                    "Seite", "Seiten")
+    teile = [f"Geprüft wurde eine **{plattform}**-Website auf {seiten}."
+             if plattform != "keine bekannte Plattform" else
+             f"Geprüft wurde eine Website auf {seiten}."]
     if c["blocker"]:
-        teile.append(f"**{c['blocker']} Befunde blockieren die Freigabe** "
-                     f"und stehen in Phase G des Maßnahmenplans.")
+        teile.append(f"**{plural(c['blocker'], 'Befund blockiert', 'Befunde blockieren')}"
+                     f" die Freigabe** und {'steht' if c['blocker'] == 1 else 'stehen'}"
+                     f" in Phase G des Maßnahmenplans.")
     elif c["critical"]:
-        teile.append(f"**{c['critical']} kritische Befunde** erfordern sofortiges Handeln.")
+        teile.append(f"**{plural(c['critical'], 'kritischer Befund', 'kritische Befunde')}**"
+                     f" {'erfordert' if c['critical'] == 1 else 'erfordern'} sofortiges Handeln.")
     elif c["high"]:
-        teile.append(f"Keine Blocker, aber {c['high']} Befunde mit hoher Priorität, "
+        teile.append(f"Keine Blocker, aber "
+                     f"{plural(c['high'], 'Befund', 'Befunde')} mit hoher Priorität, "
                      f"die vor der Freigabe zu bewerten sind.")
     else:
         teile.append("Weder Blocker noch hochpriorisierte Probleme gefunden.")
     if c["conditional"]:
-        teile.append(f"{c['conditional']} Kontrollen hängen von Angaben ab, die "
-                     f"eine Website nicht preisgibt.")
-    ai = summary["scores"].get("geo_ai", 100)
-    if ai < 70:
-        teile.append(f"Der größte ungenutzte Hebel liegt mit {ai} von 100 Punkten "
-                     f"bei der Sichtbarkeit in KI-Systemen.")
+        teile.append(f"{plural(c['conditional'], 'Frage ist', 'Fragen sind')} "
+                     f"offen, die eine Website nicht beantwortet – sie stehen als "
+                     f"Klärung im Bericht.")
+    # Dieselbe Zahl wie die Teilnote „KI-Sichtbarkeit (GEO)“ im Überblick
+    if "geo" in summary.get("groups", {}):
+        ai = summary["groups"]["geo"]["score"]
+        if ai < 70:
+            teile.append(f"Der größte ungenutzte Hebel liegt mit {ai} von 100 "
+                         f"Punkten bei der Sichtbarkeit in KI-Systemen.")
     return " ".join(teile)
 
 
@@ -284,6 +291,7 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
         result=result, summary=summary, plan=plan, claude=claude,
         by_category=by_category, stack=result.stack, version=version,
         checkliste=einordnung.checkliste(result.findings),
+        plural=plural, plattform_name=plattform_name,
         kosten_zeilen=kosten_mod.zeilen(plan), kosten_formel=kosten_mod.formel(plan),
         posten_titel=kosten_mod.posten_titel,
         etikett=einordnung.etikett, aufwand_text=einordnung.aufwand_text,

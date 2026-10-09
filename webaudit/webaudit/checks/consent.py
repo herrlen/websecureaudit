@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 
 from ..context import Context
+from ..sprachhilfen import plural
 from ..http import Client
 from ..models import Category, Finding, Severity
 
@@ -217,7 +218,7 @@ def run(ctx: Context) -> list[Finding]:
     if unclear_cookies:
         out.append(Finding(
             id="consent.unclassified_cookies", category=C, severity=Severity.MEDIUM,
-            title=f"{len(unclear_cookies)} Cookies ohne erkennbare Einordnung",
+            title=f"{plural(len(unclear_cookies), "Cookie ohne erkennbare Einordnung", "Cookies ohne erkennbare Einordnung")}",
             werte={"anzahl": len(unclear_cookies)},
             summary="Diese Cookies werden vor jeder Einwilligung gesetzt und "
                     "lassen sich anhand des Namens weder eindeutig als technisch "

@@ -32,6 +32,7 @@ from reportlab.platypus import (Flowable, KeepTogether, PageBreak, Paragraph,
 
 from webaudit.models import Category, ScanResult, Severity
 from webaudit.report import belege, einordnung
+from webaudit.sprachhilfen import plattform_name, plural
 from webaudit.report import kosten as kosten_mod
 from webaudit.report.html import _verdict_text
 
@@ -258,12 +259,12 @@ def _kopf(result: ScanResult, story: list) -> None:
     name = result.meta.get("site_name") or domain
     story.append(_p("Website-Audit · Prüfbericht", "eyebrow"))
     story.append(_p(name, "title"))
-    seiten = result.meta.get("pages_scanned", len(result.pages))
+    seiten = len(result.pages) or result.meta.get("pages_scanned", 0)
     story.append(Paragraph(
         f"<b>{escape(result.target)}</b> &nbsp;·&nbsp; "
         f"{escape((result.started_at or '')[:10])} um "
         f"{escape((result.started_at or '')[11:16])} Uhr &nbsp;·&nbsp; "
-        f"{seiten} Seiten", STYLES["meta"]))
+        f"{plural(seiten, 'Seite', 'Seiten')}", STYLES["meta"]))
 
 
 def _ueberblick(result: ScanResult, summary: dict, story: list) -> None:
@@ -331,7 +332,7 @@ def _freigabe(result: ScanResult, story: list) -> None:
     kacheln = [
         ("Blocker", len(getattr(gate, "blockers", []))),
         ("Hoch, offen", len(getattr(gate, "high", []))),
-        ("Offene Fragen", len(getattr(gate, "open_scope", []))),
+        ("Offene Klärungen", len(getattr(gate, "conditionals", []))),
         ("Nachweise offen", len(getattr(gate, "missing_evidence", []))),
     ]
     zeile = Table([[Paragraph(k, STYLES["tile_k"]) for k, _ in kacheln],
@@ -748,7 +749,7 @@ def _plan(plan: dict, story: list) -> None:
 def _anhang(result: ScanResult, story: list) -> None:
     story.append(_p("Prüfumfang", "h2"))
     stack = result.stack
-    plattform = stack.platform + (f" / {stack.ecommerce}" if stack.ecommerce else "")
+    plattform = plattform_name(stack)
     zeilen = [[Paragraph("<b>Merkmal</b>", STYLES["cell"]),
                Paragraph("<b>Ergebnis</b>", STYLES["cell"])]]
     for label, wert in (("Ziel", result.target),

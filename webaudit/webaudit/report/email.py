@@ -15,6 +15,7 @@ import html as html_mod
 from typing import Any
 
 from .. import befundtexte
+from ..sprachhilfen import plural
 from ..models import ScanResult, Severity
 
 VERDICT = {
@@ -196,7 +197,7 @@ Priorität. Gesamtnote {summary['overall']} von 100.
         {_e(ziel)}</div>
       <div style="font-size:13px;color:#898781;margin-top:2px;">
         {_e(host)} · {_e(result.started_at[:10])} ·
-        {result.meta.get('pages_scanned', 0)} Seiten geprüft</div>
+        {plural(len(result.pages) or result.meta.get('pages_scanned', 0), 'Seite', 'Seiten')} geprüft</div>
     </td></tr>
 
     <tr><td style="padding:14px 28px 0;">
@@ -222,7 +223,7 @@ Priorität. Gesamtnote {summary['overall']} von 100.
                SEV_COLOR['blocker'] if counts['blocker'] else '#0ca30c')}
         {zeile("Hohe Priorität", str(counts['high']), SEV_COLOR['high'])}
         {zeile("Mittel / Niedrig", f"{counts['medium']} / {counts['low']}")}
-        {zeile("Offene Rückfragen", str(len(gate.open_scope) if gate else 0))}
+        {zeile("Offene Klärungen", str(len(gate.conditionals) if gate else 0))}
         {zeile("Aufwand gesamt",
                f"{plan['hours']['min']:.0f}–{plan['hours']['max']:.0f} h")}
         {zeile("Technische Umsetzung",
@@ -318,7 +319,8 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
 
     zeilen = [
         f"WEBSITE-AUDIT · {ziel}",
-        f"{host} · {result.started_at[:10]} · {result.meta.get('pages_scanned', 0)} Seiten geprüft",
+        f"{host} · {result.started_at[:10]} · "
+        f"{plural(len(result.pages) or result.meta.get('pages_scanned', 0), 'Seite', 'Seiten')} geprüft",
         "=" * 62,
         "",
         f"FREIGABEENTSCHEIDUNG: {gate.verdict if gate else 'REVIEW_REQUIRED'}",
@@ -333,7 +335,7 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
         f"Blocker     {counts['blocker']}",
         f"Hohe Priorität      {counts['high']}",
         f"Mittel / Niedrig    {counts['medium']} / {counts['low']}",
-        f"Offene Rückfragen   {len(gate.open_scope) if gate else 0}",
+        f"Offene Klärungen    {len(gate.conditionals) if gate else 0}",
         f"Aufwand             {plan['hours']['min']:.0f}-{plan['hours']['max']:.0f} h",
         f"Technische Umsetzung {_money(plan['kosten']['umsetzung']['min'])}-"
         f"{_money(plan['kosten']['umsetzung']['max'])} {plan['currency']}",

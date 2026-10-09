@@ -106,10 +106,15 @@ def test_gate_review_when_scope_unknown():
     result = ScanResult(target="https://example.test/")
     result.add(_finding("seo.title.length", Severity.LOW, Category.SEO))
     scope = Scope()
+    # Wie im Scanner: Die Scope-Auflösung erzeugt die Klärungen (hier NIS2)
+    from webaudit import scope_resolver
+    status = scope_resolver.aufloesen(scope)
+    result.findings = scope_resolver.einordnen(result.findings, status)
     golive.annotate(result, scope)
     gate = golive.evaluate(result, scope)
     assert gate.verdict == golive.REVIEW
-    assert gate.open_scope
+    assert "nis2_status" in gate.open_scope
+    assert any("NIS2" in g for g in gate.reasons)
 
 
 def _full_scope() -> Scope:

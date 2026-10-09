@@ -13,6 +13,7 @@ import urllib.parse as urlparse
 from .. import kontakt as kontakt_mod
 from .. import vendors as vendor_db
 from ..context import Context
+from ..sprachhilfen import plural
 from ..models import Category, Finding, Severity
 
 L = Category.LEGAL
@@ -121,7 +122,7 @@ def _imprint(ctx: Context) -> list[Finding]:
     if hard_missing:
         out.append(Finding(
             id="legal.imprint.incomplete", category=L, severity=Severity.HIGH,
-            title=f"Impressum unvollständig ({len(hard_missing)} Pflichtangaben fehlen)",
+            title=f"Impressum unvollständig ({plural(len(hard_missing), 'Pflichtangabe fehlt', 'Pflichtangaben fehlen')})",
             werte={"anzahl": len(hard_missing)},
             summary="Im Impressum wurden nicht alle nach § 5 DDG erwarteten "
                     "Angaben gefunden.",
@@ -197,7 +198,7 @@ def _privacy_policy(ctx: Context) -> list[Finding]:
         sev = Severity.HIGH if len(missing) >= 4 else Severity.MEDIUM
         out.append(Finding(
             id="legal.privacy_policy.incomplete", category=P, severity=sev,
-            title=f"Datenschutzerklärung unvollständig ({len(missing)} Pflichtinhalte)",
+            title=f"Datenschutzerklärung unvollständig ({plural(len(missing), 'Pflichtinhalt', 'Pflichtinhalte')})",
             werte={"anzahl": len(missing)},
             summary="Nicht alle nach Art. 13 DSGVO erforderlichen Angaben wurden "
                     "gefunden.",
@@ -239,7 +240,7 @@ def _privacy_policy(ctx: Context) -> list[Finding]:
             id="legal.vendor_disclosure_gap", category=P,
             severity=Severity.HIGH if len(undisclosed) > 3 else Severity.MEDIUM,
             werte={"anzahl": len(undisclosed)},
-            title=f"{len(undisclosed)} eingebundene Dienste nicht in der "
+            title=f"{plural(len(undisclosed), "eingebundener Dienst nicht in der ", "eingebundene Dienste nicht in der ")}"
                   f"Datenschutzerklärung genannt",
             summary="Diese Drittanbieter werden technisch eingebunden, tauchen im "
                     "Text der Datenschutzerklärung aber nicht auf. Jeder Empfänger "

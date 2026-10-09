@@ -50,6 +50,15 @@ KLAERUNG_ID = {
 # ausgeschlossen sind – das muss der Betreiber bestätigen, nicht der Crawler.
 KLAERUNG_AUCH_BEI_EHER_NEIN = {"bfsg"}
 
+# Scope-Fragen, die eine Klärung beantworten
+FRAGEN = {
+    "bfsg": ("zielgruppe", "mitarbeiterzahl", "jahresumsatz"),
+    "dsa": ("rolle",),
+    "nis2": ("nis2_status", "kritis"),
+    "ai_act": ("ki_einsatz",),
+    "dpia": ("art9_daten", "profiling"),
+}
+
 # Welche Befunde von welchem Gebiet abhängen (Präfix oder genaue ID)
 ABHAENGIG: list[tuple[str, str]] = [
     ("a11y.statement", "bfsg"),

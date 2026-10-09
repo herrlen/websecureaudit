@@ -168,7 +168,7 @@ def test_bestand_wird_immer_gemeldet():
          "status": "active"}])})
     befund = nach_id(backend._wp_rest_plugins(_Ctx(client)),
                      "backend.wp.rest.bestand")
-    assert "1 Plugins" in befund.title
+    assert "1 Plugin installiert" in befund.title
 
 
 def test_verwehrter_endpunkt_wird_benannt():

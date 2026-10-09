@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 
 from ..context import Context
+from ..sprachhilfen import plural
 from ..seitentyp import ist_shop
 from ..models import Category, Finding, Severity
 
@@ -37,7 +38,7 @@ def run(ctx: Context) -> list[Finding]:
     if unlabeled:
         out.append(Finding(
             id="a11y.labels", category=C, severity=Severity.MEDIUM,
-            title=f"{len(unlabeled)} Formularfelder ohne Beschriftung",
+            title=f"{plural(len(unlabeled), "Formularfeld ohne Beschriftung", "Formularfelder ohne Beschriftung")}",
             werte={"anzahl": len(unlabeled),
                    "variante": "shop" if ist_shop(ctx) else "allgemein"},
             summary="Screenreader-Nutzer erfahren nicht, was einzugeben ist."
@@ -96,7 +97,7 @@ def run(ctx: Context) -> list[Finding]:
     if bad_tabindex:
         out.append(Finding(
             id="a11y.tabindex", category=C, severity=Severity.LOW,
-            title=f"{len(bad_tabindex)} Elemente mit positivem tabindex",
+            title=f"{plural(len(bad_tabindex), "Element mit positivem tabindex", "Elemente mit positivem tabindex")}",
             werte={"anzahl": len(bad_tabindex)},
             summary="Positive tabindex-Werte zerstören die natürliche "
                     "Tab-Reihenfolge.",

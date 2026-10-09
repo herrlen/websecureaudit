@@ -18,6 +18,7 @@ import re
 from bs4 import BeautifulSoup
 
 from ..context import Context
+from ..sprachhilfen import plural
 from ..intel import is_older
 from ..models import Category, Finding, Severity
 
@@ -111,7 +112,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
     if needs_update:
         out.append(Finding(
             id="backend.wp.plugins.pending", category=CUR, severity=Severity.HIGH,
-            title=f"{len(needs_update)} Plugins mit verfügbarem Update",
+            title=f"{plural(len(needs_update), "Plugin mit verfügbarem Update", "Plugins mit verfügbarem Update")}",
             werte={"anzahl": len(needs_update)},
             summary="Exakte Liste aus dem Backend (zuverlässiger als die "
                     "Erkennung von außen).",
@@ -124,7 +125,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
     if inactive:
         out.append(Finding(
             id="backend.wp.plugins.inactive", category=SEC, severity=Severity.MEDIUM,
-            title=f"{len(inactive)} inaktive Plugins installiert",
+            title=f"{plural(len(inactive), "inaktives Plugin installiert", "inaktive Plugins installiert")}",
             werte={"anzahl": len(inactive)},
             summary="Deaktivierte Plugins bleiben im Dateisystem und sind bei "
                     "einer Schwachstelle in bestimmten Fällen trotzdem "
@@ -138,7 +139,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
                        "Datenbank-Rückstände."))
     out.append(Finding(
         id="backend.wp.plugins.inventory", category=C, severity=Severity.INFO,
-        title=f"Plugin-Inventar: {len(plugins)} Plugins "
+        title=f"Plugin-Inventar: {plural(len(plugins), 'Plugin', 'Plugins')} "
               f"({len(plugins) - len(inactive)} aktiv)",
         werte={"gesamt": len(plugins), "aktiv": len(plugins) - len(inactive)},
         summary="Vollständige Liste aus dem Backend.",
@@ -293,7 +294,7 @@ def _shopify(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.shopify.script_tags", category=Category.PERFORMANCE,
             severity=Severity.MEDIUM,
-            title=f"{len(tags)} ScriptTags aktiv",
+            title=f"{plural(len(tags), "ScriptTag aktiv", "ScriptTags aktiv")}",
             werte={"anzahl": len(tags)},
             summary="Von Apps eingefügte Skripte bleiben oft nach der "
                     "Deinstallation zurück und belasten jede Seite.",
@@ -386,7 +387,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.rest.plugins_veraltet", category=CUR,
             severity=Severity.HIGH,
-            title=f"{len(veraltet)} Plugins sind nicht auf dem Stand",
+            title=f"{plural(len(veraltet), "Plugin ist nicht auf dem Stand", "Plugins sind nicht auf dem Stand")}",
             werte={"anzahl": len(veraltet)},
             summary="Die Versionen stammen aus dem Backend und sind damit "
                     "exakt – nicht geraten. Veraltete Plugins sind der mit "
@@ -402,7 +403,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="backend.wp.rest.plugins_inaktiv", category=SEC,
             severity=Severity.MEDIUM,
-            title=f"{len(inaktiv)} inaktive Plugins liegen installiert herum",
+            title=f"{plural(len(inaktiv), "inaktives Plugin liegt installiert herum", "inaktive Plugins liegen installiert herum")}",
             werte={"anzahl": len(inaktiv)},
             summary="Inaktive Plugins werden nicht ausgeführt, aber ihre "
                     "Dateien liegen im Webverzeichnis und werden oft auch "
@@ -415,7 +416,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
 
     out.append(Finding(
         id="backend.wp.rest.bestand", category=C, severity=Severity.INFO,
-        title=f"{len(plugins)} Plugins installiert",
+        title=f"{plural(len(plugins), "Plugin installiert", "Plugins installiert")}",
             werte={"anzahl": len(plugins)},
         summary="Vollständiger Bestand aus dem Backend.",
         evidence=sorted(bestand), effort_hours=(0, 0),
@@ -444,7 +445,7 @@ def _wp_rest_themes(ctx: Context) -> list[Finding]:
     return [Finding(
         id="backend.wp.rest.themes_veraltet", category=CUR,
         severity=Severity.MEDIUM,
-        title=f"{len(veraltet)} Themes sind nicht auf dem Stand",
+        title=f"{plural(len(veraltet), "Theme ist nicht auf dem Stand", "Themes sind nicht auf dem Stand")}",
             werte={"anzahl": len(veraltet)},
         summary="Auch ein nicht aktives Theme wird mit ausgeliefert und kann "
                 "eine Lücke enthalten.",

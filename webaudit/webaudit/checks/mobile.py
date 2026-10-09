@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 
 from ..context import Context
+from ..sprachhilfen import plural
 from ..seitentyp import SHOP_B2C, seitentyp
 from ..models import Category, Finding, Severity
 
@@ -195,7 +196,7 @@ def _feste_breiten(ctx: Context) -> list[Finding]:
         return []
     return [Finding(
         id="mobile.feste_breite", category=C, severity=Severity.MEDIUM,
-        title=f"{len(treffer)} Elemente mit fester Breite über {SCHMALSTES_GERAET} px",
+        title=f"{plural(len(treffer), "Element mit fester Breite über", "Elemente mit fester Breite über")} {SCHMALSTES_GERAET} px",
         werte={"anzahl": len(treffer), "breite": SCHMALSTES_GERAET},
         summary="Feste Pixelbreiten passen sich schmalen Geräten nicht an. "
                 "Die Folge ist waagerechtes Scrollen – der Besucher schiebt "
@@ -235,7 +236,7 @@ def _tastaturen(ctx: Context) -> list[Finding]:
         return []
     return [Finding(
         id="mobile.tastatur", category=C, severity=Severity.LOW,
-        title=f"{len(falsch)} Eingabefelder öffnen die falsche Tastatur",
+        title=f"{plural(len(falsch), "Eingabefeld öffnet die falsche Tastatur", "Eingabefelder öffnen die falsche Tastatur")}",
         werte={"anzahl": len(falsch)},
         summary="Auf dem Telefon bestimmt der Feldtyp die Tastatur. Eine "
                 "Telefonnummer auf der Buchstabentastatur einzutippen, kostet "

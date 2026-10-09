@@ -177,7 +177,13 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
                          if f.klasse == "klaerung" and not f.accepted]
     gate.manual_reviews = [f for f in result.findings
                            if f.needs_manual_review and f.is_issue]
-    gate.open_scope = scope.unknown_keys()
+    # Offen sind die Fragen hinter den Klärungen – nicht jede unbeantwortete
+    # Zeile des Fragebogens (bis 1.19 „12 offene Fragen“ neben zwei Klärungen)
+    from .scope_resolver import FRAGEN, GEBIET_NAMEN
+    gebiete = [f.haengt_ab for f in gate.conditionals if f.haengt_ab]
+    gate.open_scope = list(dict.fromkeys(
+        k for g in gebiete for k in FRAGEN.get(g, ())
+        if scope.is_unknown(k) or scope.is_inferred(k)))
     gate.inferred = [dict(v, key=k) for k, v in scope.inferred.items()]
     gate.unconfirmed = scope.unbestaetigt()
     gate.missing_evidence = [
@@ -195,13 +201,15 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
             + (" …" if len(gate.blockers) > 5 else ""))
         return gate
 
-    if gate.open_scope:
+    if gate.conditionals:
         gate.verdict = REVIEW
-        n = len(gate.open_scope)
+        n = len(gate.conditionals)
+        namen = ", ".join(GEBIET_NAMEN.get(f.haengt_ab, f.title)
+                          for f in gate.conditionals)
         gate.reasons.append(
-            f"{n} Scope-{'Frage' if n == 1 else 'Fragen'} unbeantwortet – ohne "
-            f"diese Angaben lässt sich die Anwendbarkeit von BFSG, NIS2, DSA "
-            f"und AI Act nicht bestimmen.")
+            f"{n} {'Klärung' if n == 1 else 'Klärungen'} offen ({namen}) – bis "
+            f"dahin stehen abhängige Punkte als „bedingt“ im Bericht, ohne "
+            f"Einfluss auf Note und Kosten.")
     if gate.high:
         gate.verdict = REVIEW
         n = len(gate.high)
@@ -219,20 +227,6 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
             + ", ".join(e["titel"] for e in gate.missing_evidence[:4])
             + (" …" if len(gate.missing_evidence) > 4 else "")
             + ". Ob sie vorliegen, kann von aussen niemand feststellen.")
-    if gate.unconfirmed:
-        gate.verdict = REVIEW
-        n = len(gate.unconfirmed)
-        gate.reasons.append(
-            f"{n} aus dem Crawl abgeleitete Scope-{'Angabe ist' if n == 1 else 'Angaben sind'} "
-            f"zu unsicher und {'muss' if n == 1 else 'müssen'} bestätigt werden: "
-            + ", ".join(gate.unconfirmed))
-    if gate.conditionals:
-        gate.verdict = REVIEW
-        n = len(gate.conditionals)
-        gate.reasons.append(
-            f"{n} {'Kontrolle ist' if n == 1 else 'Kontrollen sind'} "
-            f"scope-abhängig und {'braucht' if n == 1 else 'brauchen'} eine "
-            f"fachliche Entscheidung.")
 
     if not gate.reasons:
         gate.verdict = PASS

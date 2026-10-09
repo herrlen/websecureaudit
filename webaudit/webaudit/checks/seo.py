@@ -5,6 +5,7 @@ import re
 import urllib.parse as urlparse
 
 from ..context import Context
+from ..sprachhilfen import plural
 from ..models import Category, Finding, Severity
 
 C = Category.SEO
@@ -276,7 +277,7 @@ def _onpage(ctx: Context) -> list[Finding]:
         if blockiert:
             out.append(_agg(
                 ctx, "seo.noindex.disallowed",
-                f"{len(blockiert)} Seiten mit noindex, das nie gelesen wird",
+                f"{plural(len(blockiert), "Seite mit noindex, das nie gelesen wird", "Seiten mit noindex, das nie gelesen wird")}",
                 Severity.HIGH,
                 "Diese Seiten tragen `noindex`, sind in der robots.txt aber "
                 "zugleich gesperrt. Das hebt sich gegenseitig auf: Wer die "
@@ -568,7 +569,7 @@ def _links(ctx: Context) -> list[Finding]:
     if tot_intern:
         out.append(_agg(
             ctx, "seo.broken_links.intern",
-            f"{len(tot_intern)} tote Links in der eigenen Website",
+            f"{plural(len(tot_intern), "toter Link in der eigenen Website", "tote Links in der eigenen Website")}",
             Severity.HIGH,
             "Diese Verweise zeigen auf eigene Seiten, die es nicht mehr gibt. "
             "Besucher landen im Nichts, und Suchmaschinen verlieren den Pfad "
@@ -583,7 +584,7 @@ def _links(ctx: Context) -> list[Finding]:
     if tot_extern:
         out.append(_agg(
             ctx, "seo.broken_links.extern",
-            f"{len(tot_extern)} tote Links nach außen",
+            f"{plural(len(tot_extern), "toter Link nach außen", "tote Links nach außen")}",
             Severity.LOW,
             "Verweise auf fremde Seiten, die nicht mehr erreichbar sind. "
             "Kein Fehler der eigenen Website, aber sichtbar für jeden Besucher.",
@@ -596,7 +597,7 @@ def _links(ctx: Context) -> list[Finding]:
     if ketten:
         out.append(_agg(
             ctx, "seo.redirect_chains",
-            f"{len(ketten)} Links mit Weiterleitungskette",
+            f"{plural(len(ketten), "Link mit Weiterleitungskette", "Links mit Weiterleitungskette")}",
             Severity.LOW,
             "Jeder Sprung ist eine zusätzliche Anfrage, bevor der Inhalt "
             "kommt – auf Mobilfunk spürbar. Suchmaschinen brechen lange "
@@ -610,7 +611,7 @@ def _links(ctx: Context) -> list[Finding]:
     if unsicher:
         out.append(_agg(
             ctx, "seo.interne_http_links",
-            f"{len(unsicher)} interne Links zeigen noch auf http://",
+            f"{plural(len(unsicher), "interner Link zeigt noch auf http://", "interne Links zeigen noch auf http://")}",
             Severity.LOW,
             "Jeder Aufruf läuft erst unverschlüsselt und wird dann "
             "umgeleitet. Das kostet einen Sprung und öffnet ein Zeitfenster, "

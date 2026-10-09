@@ -45,7 +45,8 @@ DEFAULT_WEIGHT = 0.03
 GROUP_LABELS = {
     "security": "Sicherheit",
     "legal": "Recht & Datenschutz",
-    "ai": "KI",
+    "ai": "KI-Governance",
+    "geo": "KI-Sichtbarkeit (GEO)",
     "currency": "Aktualität",
     "visibility": "Sichtbarkeit & Qualität",
     "evidence": "Nachweise",
@@ -101,10 +102,15 @@ def summarize(result: ScanResult) -> dict:
     letter, label, color = grade(overall)
 
     # Reihenfolge nach Gewicht der Gruppe, nicht alphabetisch
-    GROUP_ORDER = ["security", "legal", "ai", "currency", "visibility", "evidence"]
+    GROUP_ORDER = ["security", "legal", "ai", "currency", "visibility", "geo",
+                   "evidence"]
     groups: dict[str, list[str]] = {}
     for c in present:
-        groups.setdefault(c.group, []).append(c.key)
+        # KI-Sichtbarkeit steht als eigene Teilnote neben „KI-Governance“: Bis
+        # 1.19 hieß der Governance-Wert nur „KI 96“, während der Text „63 von
+        # 100 bei KI-Sichtbarkeit“ sagte – zwei Zahlen, ein Name.
+        gruppe = "geo" if c is Category.GEO_AI else c.group
+        groups.setdefault(gruppe, []).append(c.key)
     group_scores = {
         group: round(sum(scores[Category.from_key(k)] for k in keys) / len(keys))
         for group, keys in groups.items()

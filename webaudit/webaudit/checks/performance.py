@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from ..context import Context
+from ..sprachhilfen import plural
 from ..models import Category, Finding, Severity
 
 C = Category.PERFORMANCE
@@ -102,7 +103,7 @@ def _basics(ctx: Context) -> list[Finding]:
         if len(blocking_js) > 2:
             out.append(Finding(
                 id="perf.render_blocking", category=C, severity=Severity.MEDIUM,
-                title=f"{len(blocking_js)} render-blockierende Skripte im <head>",
+                title=f"{plural(len(blocking_js), "render-blockierendes Skript im <head>", "render-blockierende Skripte im <head>")}",
             werte={"anzahl": len(blocking_js)},
                 summary="Blockierende Skripte verzögern das erste Rendering "
                         "und verschlechtern LCP direkt.",
@@ -130,7 +131,7 @@ def _basics(ctx: Context) -> list[Finding]:
         if len(no_dims) / len(imgs) > 0.3:
             out.append(Finding(
                 id="perf.img.dimensions", category=C, severity=Severity.MEDIUM,
-                title=f"{len(no_dims)} Bilder ohne width/height",
+                title=f"{plural(len(no_dims), "Bild ohne width/height", "Bilder ohne width/height")}",
             werte={"anzahl": len(no_dims)},
                 summary="Fehlende Maßangaben verursachen Layout-Sprünge (CLS) – "
                         "einer der drei Core Web Vitals.",
@@ -172,7 +173,7 @@ def _third_party(ctx: Context) -> list[Finding]:
     if len(domains) > 12:
         return [Finding(
             id="perf.third_party", category=C, severity=Severity.MEDIUM,
-            title=f"{len(domains)} Drittanbieter-Domains eingebunden",
+            title=f"{plural(len(domains), "Drittanbieter-Domain eingebunden", "Drittanbieter-Domains eingebunden")}",
             werte={"anzahl": len(domains)},
             summary="Jede zusätzliche Domain kostet DNS-Lookup, Verbindungsaufbau "
                     "und Ausführungszeit – und ist zugleich ein Sicherheits- und "
@@ -479,7 +480,7 @@ def _massnahmen(data: dict) -> list[Finding]:
            else Severity.LOW)
     return [Finding(
         id="perf.massnahmen", category=C, severity=sev,
-        title=f"{len(chancen)} Einzelmaßnahmen mit rund {gesamt:.1f} s Zeitgewinn",
+        title=f"{plural(len(chancen), "Einzelmaßnahme mit rund", "Einzelmaßnahmen mit rund")} {gesamt:.1f} s Zeitgewinn",
             werte={"anzahl": len(chancen), "sekunden": f"{gesamt:.1f}"},
         summary="Lighthouse beziffert, was jede Maßnahme einspart. Die Summe "
                 "ist eine Obergrenze – die Posten überschneiden sich teilweise.",

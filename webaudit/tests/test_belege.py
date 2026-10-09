@@ -53,3 +53,18 @@ def test_keine_pruefung_kuerzt_ihre_belege():
                     "created_at" not in zeile:
                 verstoesse.append(f"{datei.name}:{nr}: {zeile.strip()}")
     assert not verstoesse, "\n".join(verstoesse)
+
+
+def test_zaehltitel_nutzen_den_pluralhelfer():
+    """„1 Pflichtangaben fehlen“, „1 tote Links“ – bis 1.19 in Kundenberichten.
+    Ein Titel, der eine Anzahl vor ein Wort setzt, geht über plural()."""
+    # SPF-Einträge erscheinen erst ab zwei; Crawler, Benutzer und „x von y“
+    # lauten in Einzahl und Mehrzahl gleich
+    erlaubt = ("SPF-Einträge", "Crawler gesperrt", "Benutzer mit", "} von {len(")
+    verstoesse = []
+    for datei in CHECKS.glob("*.py"):
+        for nr, zeile in enumerate(datei.read_text().splitlines(), 1):
+            if re.search(r'title=f"[^"]*\{len\(\w+\)\} [A-Za-zÄÖÜäöü]', zeile) and \
+                    not any(w in zeile for w in erlaubt):
+                verstoesse.append(f"{datei.name}:{nr}: {zeile.strip()}")
+    assert not verstoesse, "\n".join(verstoesse)

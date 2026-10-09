@@ -15,6 +15,23 @@ import re
 import urllib.parse as urlparse
 
 from ..context import Context
+from ..sprachhilfen import plural
+
+
+def _eindeutig(urls) -> list[str]:
+    """Jede Anmeldeseite einmal: ohne ?redirect_to=…&reauth=1, ohne
+    Schrägstrich am Ende (proximaham listete wp-login.php viermal)."""
+    raus: list[str] = []
+    for url in urls:
+        teile = urlparse.urlsplit(url)
+        abfrage = "&".join(p for p in teile.query.split("&")
+                           if p and not p.startswith(("redirect_to=", "reauth=",
+                                                      "redirect=", "return")))
+        sauber = urlparse.urlunsplit((teile.scheme, teile.netloc,
+                                      teile.path.rstrip("/") or "/", abfrage, ""))
+        if sauber not in raus:
+            raus.append(sauber)
+    return raus
 from ..models import Category, Finding, Severity
 
 A = Category.AUTH
@@ -112,7 +129,7 @@ def _login_analysis(ctx: Context) -> list[Finding]:
                     "kontinuierliche Authentifizierung dagegen ausdrücklich. "
                     "Für privilegierte Zugänge ist MFA in jedem Fall Stand der Technik."
                     + (" NIS2-Pflicht laut Scope: ja." if nis2 else ""),
-            evidence=[f"Geprüfte Anmeldeseiten: {', '.join(u for u, _ in logins)}"],
+            evidence=[f"Geprüfte Anmeldeseiten: {', '.join(_eindeutig(u for u, _ in logins))}"],
             recommendation="Phishingresistente MFA (WebAuthn/Passkey) mindestens "
                            "für Administratoren und privilegierte Rollen "
                            "verpflichtend machen; TOTP als Fallback.",
@@ -356,7 +373,7 @@ def _admin_exposure(ctx: Context) -> list[Finding]:
         id="auth.admin.exposed_no_protection", category=A, severity=severity,
         werte={"anzahl": len(reachable)},
             title=f"Administrationsinterface aus dem Internet erreichbar "
-              f"({len(reachable)} Pfade)",
+              f"({plural(len(reachable), 'Pfad', 'Pfade')})",
         summary="Öffentlich erreichbare Administration ist dauerhaftem "
                 "automatisiertem Passwort-Raten ausgesetzt. Ohne zusätzliche "
                 "Schutzschicht ist ein einziges schwaches Passwort ausreichend "

@@ -43,7 +43,7 @@
   <div class="meta-row">
     <span><b>{{ result.target }}</b></span>
     <span>{{ result.started_at[:10] }}, {{ result.started_at[11:16] }} Uhr</span>
-    <span>{{ result.meta.pages_scanned }} Seiten · {{ result.meta.requests }} Requests</span>
+    <span>{{ plural(result.pages|length or result.meta.pages_scanned, "Seite", "Seiten") }} · {{ result.meta.requests }} Requests</span>
     <span>Rechtsstand {{ baseline.stand }}</span>
     <span>websecureaudit {{ version }}</span>
   </div>
@@ -204,7 +204,7 @@ war, entscheidet ein Mensch.
       <div class="tile"><div class="k">Blocker</div>
         <div class="v{{ ' v-kritisch' if gate.blockers }}">{{ gate.blockers|length }}</div></div>
       <div class="tile"><div class="k">Hoch, offen</div><div class="v">{{ gate.high|length }}</div></div>
-      <div class="tile"><div class="k">Offene Fragen</div><div class="v">{{ gate.open_scope|length }}</div></div>
+      <div class="tile"><div class="k">Offene Klärungen</div><div class="v">{{ gate.conditionals|length }}</div></div>
       <div class="tile"><div class="k">Fehlende Nachweise</div><div class="v">{{ gate.missing_evidence|length }}</div></div>
       <div class="tile"><div class="k">Manuell zu prüfen</div><div class="v">{{ gate.manual_reviews|length }}</div></div>
       <div class="tile"><div class="k">Akzeptierte Risiken</div><div class="v">{{ gate.accepted|length }}</div></div>
@@ -682,7 +682,7 @@ sie ersparen die Rückfrage, lösen aber allein keinen Blocker aus.</p>
 
 <h3>Erkannter Technologie-Stack</h3>
 <div class="scope-grid">
-  <div class="scope-item"><span class="k">Plattform</span><div class="v">{{ stack.platform }}
+  <div class="scope-item"><span class="k">Plattform</span><div class="v">{{ plattform_name(stack) }}
     {{ stack.platform_version or "" }}</div></div>
   {% if stack.ecommerce %}<div class="scope-item"><span class="k">E-Commerce</span>
     <div class="v">{{ stack.ecommerce }} {{ stack.ecommerce_version or "" }}</div></div>{% endif %}

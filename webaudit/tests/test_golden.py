@@ -433,7 +433,6 @@ def test_e_prox_beispielseite():
 # =========================================================================
 # F – Darstellung
 # =========================================================================
-@offen("F")
 def test_f_prox_titel_ohne_entity():
     l = lauf(PROX)
     assert "&#8211;" not in l.result.meta["site_name"]
@@ -442,7 +441,6 @@ def test_f_prox_titel_ohne_entity():
 
 
 @BEIDE
-@offen("F", "KI-Werte aus einer Quelle, klar benannt")
 def test_f_ki_werte_konsistent(domain):
     l = lauf(domain)
     text = l.pdf_text
@@ -456,7 +454,6 @@ def test_f_ki_werte_konsistent(domain):
 
 
 @BEIDE
-@offen("F", "Plurale")
 def test_f_plurale(domain):
     text = lauf(domain).kundentext
     for falsch in (r"\b1 Pflichtangaben", r"\b1 Pflichtinhalte", r"\b1 tote Links",
@@ -464,17 +461,21 @@ def test_f_plurale(domain):
         assert not re.search(falsch, text), falsch
 
 
-@offen("F", "Anmelde-URLs dedupliziert")
 def test_f_prox_mfa_urls_einmal():
     f = lauf(PROX).befund("auth.admin.no_mfa")
     urls = re.findall(r"https://\S+?(?=,|$)", " ".join(f.evidence))
     assert len(urls) == len(set(urls))
 
 
-@BEIDE
-@offen("F", "Plattformnamen sauber")
-def test_f_plattformnamen(domain):
-    assert not re.search(r"\bwordpress\b|\bwoocommerce\b", lauf(domain).pdf_text)
+@pytest.mark.parametrize("domain,name", [(PROX, "WordPress"),
+                                         (CHAR, "WordPress / WooCommerce")])
+def test_f_plattformnamen(domain, name):
+    """Plugin-Slugs wie woocommerce-germanized bleiben klein – der Name der
+    Plattform nicht."""
+    text = lauf(domain).pdf_text
+    assert f"eine {name}-Website" in text
+    assert f"Plattform {name}" in text
+    assert not re.search(r"eine \*?\*?wordpress|Plattform wordpress", text)
 
 
 @BEIDE

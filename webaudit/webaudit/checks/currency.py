@@ -9,6 +9,7 @@ import datetime as dt
 import re
 
 from ..context import Context
+from ..sprachhilfen import plural
 from ..intel import BASELINE, is_older, parse_version, version_gap
 from ..models import Category, Finding, Severity
 
@@ -355,7 +356,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
     if outdated:
         out.append(Finding(
             id="cur.wp.plugins.outdated", category=C, severity=Severity.HIGH,
-            title=f"{len(outdated)} veraltete WordPress-Plugins",
+            title=f"{plural(len(outdated), "veraltetes WordPress-Plugin", "veraltete WordPress-Plugins")}",
             werte={"anzahl": len(outdated)},
             summary="Plugin-Schwachstellen sind der mit Abstand häufigste "
                     "Kompromittierungsweg bei WordPress-Installationen.",
@@ -372,7 +373,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
     if abandoned:
         out.append(Finding(
             id="cur.wp.plugins.abandoned", category=C, severity=Severity.HIGH,
-            title=f"{len(abandoned)} verwaiste oder entfernte Plugins",
+            title=f"{plural(len(abandoned), "verwaistes oder entferntes Plugin", "verwaiste oder entfernte Plugins")}",
             werte={"anzahl": len(abandoned)},
             summary="Nicht mehr gepflegte Plugins erhalten keine Sicherheitsfixes. "
                     "Aus dem Verzeichnis entfernte Plugins wurden häufig wegen einer "
@@ -388,7 +389,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
     if unknown:
         out.append(Finding(
             id="cur.wp.plugins.premium", category=C, severity=Severity.MEDIUM,
-            title=f"{len(unknown)} Plugins nicht im offiziellen Verzeichnis",
+            title=f"{plural(len(unknown), "Plugin nicht im offiziellen Verzeichnis", "Plugins nicht im offiziellen Verzeichnis")}",
             werte={"anzahl": len(unknown)},
             summary="Premium-/Custom-Plugins lassen sich nicht automatisch gegen "
                     "einen Release-Feed prüfen. Genau hier fehlen Updates oft am längsten.",

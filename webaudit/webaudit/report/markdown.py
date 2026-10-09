@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .. import befundtexte
+from ..sprachhilfen import plattform_name
 from . import belege
 from . import kosten as kosten_mod
 from ..models import Category, ScanResult, Severity
@@ -68,7 +69,7 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
             L.append("")
 
     L += [
-        f"**Plattform:** {stack.platform}"
+        f"**Plattform:** {plattform_name(stack)}"
         + (f" / {stack.ecommerce}" if stack.ecommerce else "")
         + (f" {stack.platform_version}" if stack.platform_version else ""),
         "",

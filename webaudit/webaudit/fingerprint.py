@@ -1,6 +1,7 @@
 """Technologie-Erkennung (passiv, aus HTML + Headern)."""
 from __future__ import annotations
 
+import html as html_mod
 import re
 import urllib.parse as urlparse
 
@@ -424,14 +425,16 @@ def site_name(pages: list[Page]) -> str | None:
         for pattern in SITE_NAME_PATTERNS:
             treffer = re.search(pattern, html, re.I | re.S)
             if treffer:
-                name = treffer.group(1).strip()
+                # &#8211; & Co. aus dem Quelltext auflösen – bis 1.19 stand
+                # „Großhandel &#8211; MSC“ im Berichtstitel (proximaham)
+                name = html_mod.unescape(treffer.group(1)).strip()
                 if name:
                     return name
     for page in pages:
         match = TITLE_RE.search(page.html or "")
         if not match:
             continue
-        titel = re.sub(r"\s+", " ", match.group(1)).strip()
+        titel = re.sub(r"\s+", " ", html_mod.unescape(match.group(1))).strip()
         if not titel:
             continue
         teile = [t.strip() for t in TITEL_TRENNER.split(titel) if t.strip()]

@@ -13,6 +13,7 @@ import re
 from .. import crawlerzugang
 from .. import kontakt as kontakt_mod
 from ..context import Context
+from ..sprachhilfen import plural
 from ..seitentyp import ist_shop
 from ..models import Category, Finding, Severity
 
@@ -101,7 +102,7 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
         out.append(Finding(
             id="geo.ai.blocked_crawlers", category=AI,
             severity=Severity.HIGH if alle_ki_suche_weg else Severity.MEDIUM,
-            title=f"{len(ki_suche)} KI-Suchcrawler werden ausgesperrt",
+            title=f"{plural(len(ki_suche), "KI-Suchcrawler wird ausgesperrt", "KI-Suchcrawler werden ausgesperrt")}",
             werte={"anzahl": len(ki_suche)},
             summary="Ausgesperrte KI-Suchdienste können die Seite in Antworten "
                     "weder zitieren noch verlinken. Das kann gewollt sein – für "
@@ -257,7 +258,7 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
     q_headings = [h.get_text(strip=True) for h in soup.find_all(["h2", "h3"])
                   if h.get_text(strip=True).endswith("?")]
     (signals if q_headings else missing_signals).append(
-        f"{len(q_headings)} Frage-Überschriften" if q_headings
+        f"{plural(len(q_headings), "Frage-Überschrift", "Frage-Überschriften")}" if q_headings
         else "Keine Frage-Überschriften (KI-Systeme matchen Nutzerfragen auf H2/H3)")
 
     has_lists = len(soup.find_all(["ul", "ol"])) >= 3
