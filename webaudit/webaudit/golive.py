@@ -133,6 +133,10 @@ def annotate(result: ScanResult, scope: Scope) -> None:
         if finding.accepted:
             continue
 
+        # Nur belegte Mängel können die Freigabe blockieren
+        if finding.klasse != "befund":
+            continue
+
         reason = blocker_reason(finding, strikt)
         if reason:
             finding.blocks_golive = True
@@ -168,9 +172,9 @@ def evaluate(result: ScanResult, scope: Scope) -> Gate:
     # stehen als Checkliste im Report.
     gate.high = [f for f in result.findings
                  if f.severity in (Severity.HIGH, Severity.CRITICAL)
-                 and not f.accepted and not f.id.startswith("evid.")]
+                 and not f.accepted and f.klasse == "befund"]
     gate.conditionals = [f for f in result.findings
-                         if f.severity is Severity.CONDITIONAL and not f.accepted]
+                         if f.klasse == "klaerung" and not f.accepted]
     gate.manual_reviews = [f for f in result.findings
                            if f.needs_manual_review and f.is_issue]
     gate.open_scope = scope.unknown_keys()

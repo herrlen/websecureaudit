@@ -5,7 +5,7 @@ import datetime as dt
 import time
 from typing import Callable, Iterable
 
-from . import crawl, fingerprint, golive, infer as infer_mod
+from . import checkliste, crawl, fingerprint, golive, infer as infer_mod, scope_resolver
 from .auth import login
 from .checks import (accessibility, ai_systems, authn, backend, consent,
                      currency, evidence, exposure, geo, legal, mail, mobile,
@@ -145,8 +145,20 @@ def scan(target: str, config: Config | None = None,
         say(f"{len(ableitungen)} Scope-Angaben aus dem Crawl abgeleitet")
         result.meta["inferred_scope"] = [a.to_dict() for a in ableitungen]
 
+    # 6a) Eine Wahrheit je Rechtsgebiet – alle abhängigen Regeln lesen sie
+    status = scope_resolver.aufloesen(scope, ctx)
+    ctx.extra["scope_status"] = status
+
     # 6b) Scope-abhängige Prüfungen – sie sehen die Ableitungen
     pruefe(BEWERTUNG)
+
+    # 6c) Einordnen: abhängige Befunde nach Scope-Zustand (entfallen, bedingt,
+    #     Befund), genau eine Klärung je offenem Gebiet; was von außen nicht
+    #     prüfbar ist, wird Checkliste
+    result.findings = scope_resolver.einordnen(result.findings, status)
+    checkliste.einordnen(result.findings)
+    result.meta["scope_status"] = status.flach()
+    result.meta["scope_begruendung"] = status.to_dict()
 
     # 7) Freigabe-Bewertung: Normbezüge, Blocker-Status, Risikoakzeptanz
     golive.annotate(result, scope)

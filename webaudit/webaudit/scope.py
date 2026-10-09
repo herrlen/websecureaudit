@@ -108,6 +108,13 @@ QUESTIONS: list[ScopeQuestion] = [
                   "(Marktplatz, UGC, Bewertungen, Community)?",
                   "Entscheidet über die DSA-Vermittler-/Plattformrolle.",
                   ["DSA"]),
+    ScopeQuestion("rolle",
+                  "Welche Rolle hat die Website: eigener Shop, Marktplatz, "
+                  "Hosting, Online-Plattform oder keine davon?",
+                  "Der DSA gilt nur für Vermittlungs-, Hosting- und "
+                  "Plattformdienste – nicht für einen Shop, der eigene Ware "
+                  "verkauft.",
+                  ["DSA"]),
     ScopeQuestion("ki_einsatz", "Wird KI eingesetzt (Chatbot, Empfehlungen, "
                                 "Generierung, Agenten, Scoring)?",
                   "Löst AI-Act-Rollen- und Risikoklassifizierung aus.",
@@ -165,6 +172,8 @@ class Scope:
     admin_zugang_oeffentlich: str = UNKNOWN
     drittlandtransfer: str = UNKNOWN
     dsa_rolle: str = UNKNOWN
+    # eigener_shop | marktplatz | hosting | plattform | keine | unknown
+    rolle: str = UNKNOWN
     ki_einsatz: str = UNKNOWN
     ki_rolle: str = UNKNOWN              # anbieter | betreiber | beides | unknown
     ki_entscheidungen: str = UNKNOWN

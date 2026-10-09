@@ -267,6 +267,7 @@ def run(ctx: Context) -> list[Finding]:
     needs_consent = bool(active_services or blocked or tracking_cookies
                          or fremde_zaehler
                          or (matomo and not matomo_ausgenommen))
+    ctx.extra["einwilligung_noetig"] = needs_consent
     if needs_consent and not cmps:
         out.append(Finding(
             id="consent.missing_cmp", category=C, severity=Severity.HIGH,

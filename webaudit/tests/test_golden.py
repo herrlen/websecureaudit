@@ -256,31 +256,40 @@ def test_b_related_ids_nicht_bepreist(domain):
 # =========================================================================
 # C – Scope: eine Wahrheit, drei Zustände
 # =========================================================================
-@offen("C")
 def test_c_prox_b2b_erkannt():
     l = lauf(PROX)
     assert l.result.meta["scope_status"]["zielgruppe"] == "likely_b2b"
+    assert l.result.meta["scope_status"]["bfsg"] == "likely_no"
+
+
+def test_c_char_beides_und_eigener_shop():
+    status = lauf(CHAR).result.meta["scope_status"]
+    assert status["zielgruppe"] == "likely_beides"
+    assert status["rolle"] == "likely_eigener_shop"
+    assert status["dsa"] == "likely_no"
+
+
+@offen("E", "Shop-/B2C-Texte nur bei Shop bzw. B2C")
+def test_e_prox_keine_shoptexte():
+    l = lauf(PROX)
     assert "B2C-Onlineshop" not in l.kundentext
     assert "Kreditkarten-Skimmer" not in l.kundentext
 
 
 @BEIDE
-@offen("C", "BFSG als Klärung, nicht Pflicht, ohne Widerspruch")
 def test_c_bfsg_widerspruchsfrei(domain):
     l = lauf(domain)
     assert l.befund("a11y.statement") is None or klasse(l.befund("a11y.statement")) == "bedingt"
     assert l.befund("evid.bfsg_erklaerung.na") is None
 
 
-@offen("C", "keine DSA-Befunde für eigenen Shop")
 def test_c_char_keine_dsa():
     l = lauf(CHAR)
-    assert not [f for f in l.issues if f.id.startswith("dsa.")]
-    assert not l.befunde("evid.dsa_prozess")
+    assert not [f for f in l.result.findings if f.id.startswith("dsa.")]
+    assert not [f for f in l.befunde("evid.dsa_prozess") if f.is_issue]
 
 
 @BEIDE
-@offen("C", "nie Mangel und nicht erforderlich zugleich")
 def test_c_kein_widerspruch_mangel_und_na(domain):
     l = lauf(domain)
     ids = l.ids()
@@ -295,20 +304,18 @@ def test_c_kein_widerspruch_mangel_und_na(domain):
 
 
 @BEIDE
-@offen("C", "Klärung je Rechtsgebiet genau einmal")
 def test_c_klaerung_einmal_je_gebiet(domain):
     l = lauf(domain)
-    klaerungen = [f for f in l.issues if f.severity.key == "conditional"]
-    gebiete = [f.id.split(".")[0] for f in klaerungen]
-    assert len(gebiete) == len(set(gebiete))
+    gebiete = [f.haengt_ab for f in l.result.findings if klasse(f) == "klaerung"]
+    assert gebiete and len(gebiete) == len(set(gebiete))
 
 
 @BEIDE
-@offen("C", "Bedingtes nicht in Note und Kosten")
 def test_c_bedingt_nicht_bepreist(domain):
     l = lauf(domain)
     bedingt = [f for f in l.issues if klasse(f) == "bedingt"]
-    assert bedingt
+    if domain == CHAR:              # Barrierefreiheitserklärung hängt am BFSG
+        assert [f.id for f in bedingt] == ["a11y.statement"]
     for f in bedingt:
         assert f.id not in geplant(l)
 
@@ -345,7 +352,6 @@ def test_d_char_kein_faqpage_pauschal():
     assert f is None or "FAQPage" not in " ".join(f.evidence)
 
 
-@offen("D")
 def test_d_prox_kein_dpia_befund():
     assert lauf(PROX).befund("privacy.dpia.trigger") is None
 
@@ -423,7 +429,6 @@ def test_e_char_hsts_ohne_preload():
 
 
 @BEIDE
-@offen("E", "Nachweise nur in Checkliste")
 def test_e_nachweise_nicht_in_note_und_kosten(domain):
     l = lauf(domain)
     for f in l.result.findings:
@@ -458,9 +463,12 @@ def test_f_ki_werte_konsistent(domain):
     l = lauf(domain)
     text = l.pdf_text
     assert "KI 96" not in text
-    m = re.search(r"(\d+) von 100 Punkten bei der Sichtbarkeit in KI", text)
-    if m:
-        assert f"KI-Sichtbarkeit (GEO) {m.group(1)}" in text
+    # Die Teilnote heißt so wie im Überblickstext und kommt aus derselben Zahl
+    m = re.search(r"KI-Sichtbarkeit \(GEO\) (\d+)", text)
+    assert m
+    satz = re.search(r"(\d+) von 100 Punkten bei der Sichtbarkeit in KI", text)
+    if satz:
+        assert satz.group(1) == m.group(1)
 
 
 @BEIDE

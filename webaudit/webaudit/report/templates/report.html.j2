@@ -128,6 +128,11 @@ war, entscheidet ein Mensch.
 <span class="sev sev-{{ sev.key }}"><span class="glyph">{{ severity_glyph[sev.key] }}</span>{{ sev.label_de }}</span>
 {% endmacro %}
 
+{% macro badge(f) %}
+{% set e = etikett(f) %}
+<span class="sev sev-{{ e[0] }}"><span class="glyph">{{ severity_glyph.get(e[0], "·") }}</span>{{ e[1] }}</span>
+{% endmacro %}
+
 {# titel gehoert ins Makro und nicht davor: Beim Filtern nach Schwere wird
    die ganze Gruppe ausgeblendet, wenn nichts uebrig bleibt. Stuende die
    Ueberschrift daneben, bliebe sie ohne Inhalt stehen. #}
@@ -138,7 +143,7 @@ war, entscheidet ein Mensch.
     {% for f in items %}
     <details class="finding" data-sev="{{ f.severity.key }}" {% if f.severity.key in ("blocker","critical","high") %}open{% endif %}>
       <summary>
-        {{ sev_badge(f.severity) }}
+        {{ badge(f) }}
         <span class="ftitle">{{ f.title }}</span>
       </summary>
       <div class="fbody">
@@ -160,7 +165,7 @@ war, entscheidet ein Mensch.
           {% for fw in f.frameworks %}<span class="tag">{{ fw }}</span>{% endfor %}
         </div>
         <p class="metaline">
-          <span>Aufwand {{ f.effort_hours[0] }}–{{ f.effort_hours[1] }} h</span>
+          <span>{{ aufwand_text(f) }}</span>
           <span>{{ status_label.get(f.status, f.status|upper) }}</span>
           {% if f.automated %}
           <span>Beobachtungssicherheit {{ (f.confidence * 100)|round|int }} %</span>
@@ -501,7 +506,7 @@ Browser-Gegenprüfung.</p>
 </section>
 
 <section id="nachweise">
-<h2>6 · Nachweise und Dokumentation</h2>
+<h2>6 · Checkliste &amp; Nachweise</h2>
 <p class="sub">Ein Scanner kann feststellen, <i>dass</i> ein Drittanbieter
 kontaktiert wird – nicht, ob dafür ein Auftragsverarbeitungsvertrag existiert.</p>
 <div class="callout note">
@@ -509,9 +514,11 @@ kontaktiert wird – nicht, ob dafür ein Auftragsverarbeitungsvertrag existiert
 Dokumente vorliegen, ist von außen grundsätzlich nicht feststellbar. Deshalb
 fließt er <b>nicht in die Gesamtnote</b> ein und ändert das Freigabeurteil nicht.
 Er nennt, was die einschlägigen Normen an Rechenschaft verlangen – abhaken kann
-das nur, wer in die Unterlagen sieht.
+das nur, wer in die Unterlagen sieht. Auch Punkte wie Session-Handling oder ein
+zweiter Faktor hinter dem Login stehen hier: Sie lassen sich von außen nicht
+prüfen und fließen weder in die Note noch in den Umsetzungs-Kostenrahmen.
 </div>
-{{ findings_block(by_category.evidence) }}
+{{ findings_block(checkliste) }}
 </section>
 
 <section id="plan">

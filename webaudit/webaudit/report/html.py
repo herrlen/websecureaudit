@@ -261,8 +261,10 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
     def sort_key(f):
         return (-f.severity.weight, f.id)
 
+    from . import einordnung
     by_category = {
-        c.key: sorted([f for f in result.findings if f.category is c], key=sort_key)
+        c.key: sorted([f for f in result.findings if f.category is c
+                       and f.klasse != "manual_check"], key=sort_key)
         for c in Category
     }
     scope_data = result.meta.get("scope", {})
@@ -280,6 +282,8 @@ def render_html(result: ScanResult, summary: dict, plan: dict, claude: dict,
     return template.render(
         result=result, summary=summary, plan=plan, claude=claude,
         by_category=by_category, stack=result.stack, version=version,
+        checkliste=einordnung.checkliste(result.findings),
+        etikett=einordnung.etikett, aufwand_text=einordnung.aufwand_text,
         verdict_text=_verdict_text(result, summary), gate=result.gate,
         verdict_color=v_color, verdict_bg=v_bg, verdict_mark=v_mark,
         severity_glyph=SEVERITY_GLYPH, status_label=STATUS_LABEL,

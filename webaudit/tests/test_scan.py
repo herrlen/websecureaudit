@@ -280,7 +280,10 @@ def test_ai_findings(result):
 def test_evidence_controls_present(result):
     found = ids(result)
     assert "evid.ropa" in found
-    assert "evid.isms.na" in found or "evid.isms" in found
+    # NIS2 ist offen: Der Nachweis hängt von der Klärung ab – bis 1.19 hieß
+    # er hier „nicht erforderlich“, neben der offenen NIS2-Klärung
+    assert "evid.isms.bedingt" in found
+    assert "evid.isms.na" not in found
     ropa = next(f for f in result.findings if f.id == "evid.ropa")
     assert ropa.automated is False
     assert ropa.evidence_required == ["ropa"]

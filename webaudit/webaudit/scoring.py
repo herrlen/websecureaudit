@@ -61,7 +61,10 @@ GRADES = [
 
 
 def category_score(findings: list[Finding], category: Category) -> int:
-    relevant = [f for f in findings if f.category is category]
+    # Nur belegte Mängel: Klärungen, bedingte Punkte und die Checkliste
+    # bewerten Nichtwissen, nicht die Website.
+    relevant = [f for f in findings if f.category is category
+                and f.klasse == "befund"]
     if not relevant:
         return 100
     score = 100 - sum(DEDUCTION[f.severity] for f in relevant)
@@ -82,13 +85,19 @@ def summarize(result: ScanResult) -> dict:
     # Nichtwissens – die Liste ist eine Checkliste, keine Messung.
     present = {c: s for c, s in scores.items()
                if c is not Category.EVIDENCE
-               and any(f.category is c for f in result.findings)}
+               and any(f.category is c and f.klasse == "befund"
+                       for f in result.findings)}
     weight_of = lambda cat: WEIGHTS.get(cat, DEFAULT_WEIGHT)  # noqa: E731
     total_weight = sum(weight_of(c) for c in present) or 1
     overall = sum(scores[c] * weight_of(c) for c in present) / total_weight
 
-    counts = {s.key: len([f for f in result.findings if f.severity is s])
-              for s in Severity}
+    counts = {s.key: len([f for f in result.findings if f.severity is s
+                          and f.klasse == "befund"]) for s in Severity}
+    # Klärungen behalten ihren Platz unter "conditional"
+    counts["conditional"] = len(result.nach_klasse("klaerung"))
+    counts["bedingt"] = len(result.nach_klasse("bedingt"))
+    counts["checkliste"] = len([f for f in result.nach_klasse("manual_check")
+                                if f.is_issue])
     letter, label, color = grade(overall)
 
     # Reihenfolge nach Gewicht der Gruppe, nicht alphabetisch
@@ -110,7 +119,7 @@ def summarize(result: ScanResult) -> dict:
         "scores": {c.key: scores[c] for c in Category},
         "score_labels": {c.key: c.label_de for c in Category},
         "counts": counts,
-        "issue_count": len(result.issues),
+        "issue_count": len(result.befunde),
         "categories_present": [c.key for c in present],
         "groups": {g: {"label": GROUP_LABELS.get(g, g), "score": group_scores[g],
                        "categories": groups[g]}

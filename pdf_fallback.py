@@ -31,7 +31,7 @@ from reportlab.platypus import (Flowable, KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 from webaudit.models import Category, ScanResult, Severity
-from webaudit.report import belege
+from webaudit.report import belege, einordnung
 from webaudit.report.html import _verdict_text
 
 # --------------------------------------------------------------------------
@@ -110,10 +110,16 @@ def _p(text: str, style: str = "body") -> Paragraph:
     return Paragraph(_inline(text), STYLES[style])
 
 
-def _chip(severity: Severity) -> str:
-    hintergrund, schrift = SEVERITY_STIL.get(severity.key, ("#f2f1ed", "#52514e"))
+def _chip(was) -> str:
+    """Etikett eines Befunds (Klasse oder Schweregrad) oder eines Schweregrads."""
+    if isinstance(was, Severity):
+        key, label = was.key, was.label_de
+    else:
+        key, label = einordnung.etikett(was)
+    hintergrund, schrift = SEVERITY_STIL.get(
+        key, einordnung.STIL.get(key, ("#f2f1ed", "#52514e")))
     return (f'<font backColor="{hintergrund}" color="{schrift}" size="7.5"> '
-            f'{escape(severity.label_de.upper())} </font>')
+            f'{escape(label.upper())} </font>')
 
 
 def _money(value: float) -> str:
@@ -620,7 +626,8 @@ def _befunde(result: ScanResult, story: list) -> None:
 
     for kategorie in Category:
         posten = sorted([f for f in result.findings
-                         if f.category is kategorie and f.severity is not Severity.OK],
+                         if f.category is kategorie and f.severity is not Severity.OK
+                         and f.klasse != "manual_check"],
                         key=sortierung)
         if not posten:
             continue
@@ -628,10 +635,22 @@ def _befunde(result: ScanResult, story: list) -> None:
         for finding in posten:
             story.append(KeepTogether(_befund(finding)))
 
+    liste = [f for f in einordnung.checkliste(result.findings)
+             if f.severity is not Severity.OK]
+    if liste:
+        story.append(_p("Checkliste & Nachweise", "h3"))
+        story.append(_p(
+            "Was sich von außen nicht prüfen lässt: Dokumente, Session-Handling, "
+            "ein zweiter Faktor hinter dem Login. Diese Punkte haben keinen "
+            "Schweregrad und fließen weder in die Note noch in den "
+            "Umsetzungs-Kostenrahmen.", "sub"))
+        for finding in liste:
+            story.append(KeepTogether(_befund(finding)))
+
 
 def _befund(finding) -> list:
     block: list = [
-        Paragraph(f'{_chip(finding.severity)} &nbsp;<b>{escape(finding.title)}</b>'
+        Paragraph(f'{_chip(finding)} &nbsp;<b>{escape(finding.title)}</b>'
                   f' <font color="#898781" size="7.5">{escape(finding.id)}</font>',
                   STYLES["body"]),
     ]
@@ -645,7 +664,7 @@ def _befund(finding) -> list:
                                STYLES["body"]))
     if finding.manual_check:
         block.append(_p(f"Manuell zu prüfen: {finding.manual_check}", "sub"))
-    hinweise = [f"Aufwand {finding.effort_hours[0]}–{finding.effort_hours[1]} h"]
+    hinweise = [einordnung.aufwand_text(finding)]
     if finding.references:
         hinweise.append("Quelle: " + " · ".join(
             f'<link href="{escape(u)}" color="#2a78d6">{escape(u)}</link>'

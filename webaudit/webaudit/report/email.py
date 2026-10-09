@@ -139,7 +139,7 @@ def render_email_html(result: ScanResult, summary: dict, plan: dict,
     host = result.target.replace("https://", "").replace("http://", "").rstrip("/")
     ziel = result.meta.get("site_name") or host
 
-    top = sorted([f for f in result.issues], key=lambda f: -f.severity.weight)[:5]
+    top = sorted(result.befunde, key=lambda f: -f.severity.weight)[:5]
 
     def zeile(label: str, wert: str, farbe_wert: str = "#0b0b0b") -> str:
         return (f'<tr>'
@@ -314,7 +314,7 @@ def render_email_text(result: ScanResult, summary: dict, plan: dict,
     counts = summary["counts"]
     host = result.target.replace("https://", "").replace("http://", "").rstrip("/")
     ziel = result.meta.get("site_name") or host
-    top = sorted(result.issues, key=lambda f: -f.severity.weight)[:5]
+    top = sorted(result.befunde, key=lambda f: -f.severity.weight)[:5]
 
     zeilen = [
         f"WEBSITE-AUDIT · {ziel}",

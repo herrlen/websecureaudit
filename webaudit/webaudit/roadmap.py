@@ -120,7 +120,9 @@ def build(result: ScanResult, rates: RateCard) -> dict:
     phases = {p["key"]: Phase(p["key"], p["name"], p["window"], p["goal"])
               for p in PHASES}
 
-    for finding in result.issues:
+    # Nur belegte Mängel. Klärungen, bedingte Punkte und die Checkliste
+    # stehen im Bericht, aber nicht im Umsetzungsplan.
+    for finding in result.befunde:
         lo, hi = finding.effort_hours
         if hi <= 0:
             continue
@@ -144,7 +146,7 @@ def build(result: ScanResult, rates: RateCard) -> dict:
     total_min = base_min + pm_min + risk_min
     total_max = base_max + pm_max + risk_max
 
-    automatable = [f for f in result.issues if f.claude_fixable and f.effort_hours[1] > 0]
+    automatable = [f for f in result.befunde if f.claude_fixable and f.effort_hours[1] > 0]
     auto_hours_max = sum(f.effort_hours[1] for f in automatable)
     auto_cost_max = sum(f.effort_hours[1] * rates.rate_for(f.tags) for f in automatable)
     savings_max = auto_cost_max * rates.automation_discount
@@ -161,7 +163,7 @@ def build(result: ScanResult, rates: RateCard) -> dict:
         },
         "automation": {
             "count": len(automatable),
-            "share": round(len(automatable) / max(1, len(result.issues)) * 100),
+            "share": round(len(automatable) / max(1, len(result.befunde)) * 100),
             "hours_max": round(auto_hours_max, 1),
             "savings_max": round(savings_max),
             "discount": rates.automation_discount,

@@ -53,29 +53,50 @@ def _sichtbar(ctx) -> str:
 
 
 # --------------------------------------------------------------- Einzelregeln
-def _zielgruppe(ctx) -> Ableitung | None:
-    text = _sichtbar(ctx).lower()
-    b2b = len(re.findall(
-        r"\b(b2b|firmenkunden|geschäftskunden|gewerbliche kunden|"
-        r"nur für unternehmen|händleranfrage|wiederverkäufer|"
-        r"zzgl\.? mwst|zuzüglich mwst|nettopreise|preise netto)\b", text))
-    b2c = len(re.findall(
-        r"\b(inkl\.? mwst|inklusive mwst|widerrufsrecht|widerrufsbelehrung|"
-        r"verbraucher|privatkunden|endkunden|kostenloser rückversand|"
-        r"14 tage rückgabe)\b", text))
-    shop = bool(ctx.stack.ecommerce) or bool(re.search(
-        r"(warenkorb|in den warenkorb|zur kasse|checkout|jetzt kaufen)", text))
+_B2B = re.compile(
+    r"\b(b2b|firmenkunden|geschäftskunden|gewerbliche kunden|gewerbetreibende|"
+    r"nur für unternehmen|nur an gewerbe\w*|händleranfrage|wiederverkäufer|"
+    r"großhandel\w*|grosshandel\w*|zzgl\.? mwst|zuzüglich mwst|nettopreise|"
+    r"preise netto)\b")
+_B2C = re.compile(
+    r"\b(inkl\.? mwst|inklusive mwst|widerrufsrecht|widerrufsbelehrung|"
+    r"verbraucher|privatkunden|endkunden|kostenloser rückversand|"
+    r"14 tage rückgabe)\b")
 
-    if not shop and not b2b and not b2c:
-        return None
-    if b2c > b2b:
-        return Ableitung("zielgruppe", "b2c", 0.75 if shop else 0.6,
-                         [f"{b2c} Verbraucher-Signale (inkl. MwSt., Widerruf), "
-                          f"{b2b} B2B-Signale"])
-    if b2b > b2c:
+
+def _zielgruppe(ctx) -> Ableitung | None:
+    """Zählt Seiten mit Signalen, nicht Wörter – und ohne Navigation.
+
+    charcoal24 (09.10.2026): Der Menüpunkt „B2B“ stand auf jeder Seite und
+    ergab acht B2B-Treffer gegen vier „inkl. MwSt.“ auf den Produktseiten.
+    Ein Shop mit Verbraucherpreisen und eigener B2B-Seite bedient beides.
+    """
+    b2b_seiten, b2c_seiten = [], []
+    for page in ctx.pages:
+        text = ctx.nur_text(page, ohne=("script", "style", "noscript", "nav",
+                                        "header", "footer")).lower()
+        if _B2B.search(text):
+            b2b_seiten.append(page.final_url or page.url)
+        if _B2C.search(text):
+            b2c_seiten.append(page.final_url or page.url)
+    alles = _sichtbar(ctx).lower()
+    shop = bool(ctx.stack.ecommerce) or bool(re.search(
+        r"(warenkorb|in den warenkorb|zur kasse|checkout|jetzt kaufen)", alles))
+    pb, pc = len(b2b_seiten), len(b2c_seiten)
+
+    if pb and pc:
+        return Ableitung("zielgruppe", "beides", 0.6,
+                         [f"Verbraucher-Signale auf {pc} Seite(n) (inkl. MwSt., "
+                          f"Widerruf), Geschäftskunden-Signale auf {pb} "
+                          f"Seite(n), z. B. {b2b_seiten[0]}"])
+    if pb:
         return Ableitung("zielgruppe", "b2b", 0.7,
-                         [f"{b2b} B2B-Signale (Nettopreise, Firmenkunden), "
-                          f"{b2c} Verbraucher-Signale"])
+                         [f"Geschäftskunden-Signale (Großhandel, Nettopreise, "
+                          f"Gewerbe) auf {pb} Seite(n), keine Verbraucher-Signale"])
+    if pc:
+        return Ableitung("zielgruppe", "b2c", 0.75 if shop else 0.6,
+                         [f"Verbraucher-Signale auf {pc} Seite(n), keine "
+                          f"Geschäftskunden-Signale"])
     if shop:
         return Ableitung("zielgruppe", "b2c", 0.55,
                          ["Shop-Funktionen erkannt, keine eindeutigen "
@@ -127,23 +148,29 @@ def _admin_erreichbar(ctx) -> Ableitung | None:
 
 
 def _dsa_rolle(ctx) -> Ableitung | None:
-    from .checks.scope_gates import DSA_SIGNALS
-    html = ctx.html_all
-    signale = [name for name, muster in DSA_SIGNALS.items()
-               if re.search(muster, html, re.I)]
-    stark = [s for s in signale if s in
-             ("Nutzer-Uploads", "Marktplatz / Drittanbieter",
-              "Community / Forum", "Inserate")]
-    if stark:
-        return Ableitung("dsa_rolle", "yes", 0.65,
-                         [f"Plattform-Signal: {s}" for s in stark])
-    if not signale:
+    """Nur Plattformsoftware oder sichtbare Plattformfunktionen zählen.
+
+    Bis 1.19 genügte „Drittanbieter“ im Seitentext – das steht in jeder
+    Datenschutzerklärung. Ein Shop, der eigene Ware verkauft, ist kein
+    Vermittlungsdienst.
+    """
+    from .scope_resolver import PLATTFORM_SICHTBAR, PLATTFORM_SOFTWARE
+    software = sorted({m.group(1) for m in
+                       PLATTFORM_SOFTWARE.finditer(ctx.html_all)})
+    ui = PLATTFORM_SICHTBAR.search(_sichtbar(ctx))
+    if software:
+        return Ableitung("dsa_rolle", "yes", 0.7,
+                         [f"Plattformsoftware: {', '.join(software)}"])
+    if ui:
+        return Ableitung("dsa_rolle", "yes", 0.6,
+                         [f"Plattformfunktion im Seitentext: „{ui.group(0)}“"])
+    if ctx.stack.ecommerce:
         return Ableitung("dsa_rolle", "no", 0.7,
-                         ["Keine Hinweise auf Speicherung oder Verbreitung "
-                          "fremder Inhalte – reiner First-Party-Auftritt"])
-    return Ableitung("dsa_rolle", "no", 0.5,
-                     [f"Nur schwache Signale: {', '.join(signale)} – "
-                      f"typischerweise noch kein Hostingdienst"])
+                         [f"Shop ({ctx.stack.ecommerce}) ohne Marktplatz- oder "
+                          f"Community-Software – verkauft eigene Ware"])
+    return Ableitung("dsa_rolle", "no", 0.7,
+                     ["Weder Marktplatz-, Forum- noch Upload-Funktionen "
+                      "erkannt – reiner First-Party-Auftritt"])
 
 
 def _ki_einsatz(ctx) -> Ableitung | None:

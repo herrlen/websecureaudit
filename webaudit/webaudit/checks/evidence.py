@@ -30,7 +30,11 @@ REQUIRED_WHEN = {
     "backup_restore": lambda ctx: True,
     "dpa": lambda ctx: bool(ctx.extra.get("third_party")),
     "scc_tia": lambda ctx: not ctx.scope.is_no("drittlandtransfer"),
-    "consent_log": lambda ctx: bool(ctx.extra.get("cmp")),
+    # Auch ohne CMP: Einwilligungspflichtige Dienste brauchen einen Nachweis.
+    # Bis 1.19 hieß es dann „nicht erforderlich“ – neben „Kein Nachweis über
+    # erteilte Einwilligungen“ (HOCH) im selben Bericht.
+    "consent_log": lambda ctx: bool(ctx.extra.get("cmp")
+                                    or ctx.extra.get("einwilligung_noetig")),
     "lia": lambda ctx: True,
     "dpia": lambda ctx: (ctx.scope.is_yes("art9_daten")
                          or ctx.scope.is_yes("profiling")

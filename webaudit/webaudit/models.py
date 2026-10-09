@@ -137,9 +137,28 @@ class Finding:
     scope_dependent: bool = False  # gilt nur, wenn ein Scope-Merkmal zutrifft
     accepted: bool = False         # formal akzeptiertes Restrisiko
 
+    # --- Einordnung (seit 1.20) ----------------------------------------------
+    # befund       belegter Mangel: Note, Phasenplan, Umsetzungskosten
+    # klaerung     offene Scope-Frage, genau eine je Rechtsgebiet
+    # bedingt      Mangel nur, falls die Klärung „ja“ ergibt – sichtbar, aber
+    #              nicht in Note und Kosten
+    # manual_check von außen nicht prüfbar (Nachweise, Session-Handling):
+    #              Checkliste, kein Schweregrad, nicht in Note und Kosten
+    klasse: str = "befund"
+    haengt_ab: str = ""            # Rechtsgebiet bei klaerung/bedingt
+    # Ursache, nach der Befunde gebündelt werden (Block B), und die IDs der
+    # Befunde, die im Hauptbefund aufgegangen sind
+    root_cause: str = ""
+    related_ids: list[str] = field(default_factory=list)
+
     @property
     def is_issue(self) -> bool:
         return self.severity not in (Severity.OK, Severity.INFO)
+
+    @property
+    def ist_befund(self) -> bool:
+        """Zählt für Note, Phasenplan und Umsetzungskosten."""
+        return self.is_issue and self.klasse == "befund"
 
     @property
     def needs_manual_review(self) -> bool:
@@ -246,6 +265,15 @@ class ScanResult:
     @property
     def issues(self) -> list[Finding]:
         return [f for f in self.findings if f.is_issue]
+
+    @property
+    def befunde(self) -> list[Finding]:
+        """Belegte Mängel – Grundlage für Note und Umsetzungskosten."""
+        return [f for f in self.findings if f.ist_befund]
+
+    def nach_klasse(self, klasse: str) -> list[Finding]:
+        return [f for f in self.findings if f.klasse == klasse
+                and f.severity is not Severity.OK]
 
     @property
     def blockers(self) -> list[Finding]:
