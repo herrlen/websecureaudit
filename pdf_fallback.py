@@ -31,6 +31,7 @@ from reportlab.platypus import (Flowable, KeepTogether, PageBreak, Paragraph,
                                 SimpleDocTemplate, Spacer, Table, TableStyle)
 
 from webaudit.models import Category, ScanResult, Severity
+from webaudit.report import belege
 from webaudit.report.html import _verdict_text
 
 # --------------------------------------------------------------------------
@@ -636,7 +637,7 @@ def _befund(finding) -> list:
     ]
     if finding.summary:
         block.append(_p(finding.summary, "body"))
-    for beleg in finding.evidence[:3]:
+    for beleg in belege.sichtbar(finding):
         block.append(Paragraph(
             f'<font face="Courier" size="8">{escape(beleg)}</font>', STYLES["sub"]))
     if finding.recommendation:
@@ -742,6 +743,17 @@ def _anhang(result: ScanResult, story: list) -> None:
         story.append(_p("Analysierte Seiten", "h3"))
         for url in result.pages[:25]:
             story.append(_p(f"• {url}", "sub"))
+    lang = belege.anhang(result.findings)
+    if lang:
+        story.append(_p("Vollständige Belege", "h3"))
+        for finding in lang:
+            story.append(Paragraph(
+                f'<b>{escape(finding.title)}</b> <font color="#898781" '
+                f'size="7.5">{escape(finding.id)}</font>', STYLES["body"]))
+            for beleg in finding.evidence:
+                story.append(Paragraph(
+                    f'<font face="Courier" size="8">{escape(beleg)}</font>',
+                    STYLES["sub"]))
     if result.errors:
         story.append(_p("Hinweise aus dem Scan", "h3"))
         for fehler in result.errors[:10]:

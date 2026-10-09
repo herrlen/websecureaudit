@@ -194,7 +194,7 @@ def run(ctx: Context) -> list[Finding]:
                     "§ 25 TDDDG verlangt dafür grundsätzlich eine vorherige "
                     "Einwilligung; die Ausnahme greift nur bei unbedingt "
                     "erforderlichen Funktionen.",
-            evidence=evidence[:12], url=page.final_url,
+            evidence=evidence, url=page.final_url,
             recommendation="Alle nicht unbedingt erforderlichen Skripte und "
                            "Cookies bis zur Einwilligung blockieren – am "
                            "zuverlässigsten über ein CMP mit echtem Vorab-Blocking "
@@ -222,7 +222,7 @@ def run(ctx: Context) -> list[Finding]:
             summary="Diese Cookies werden vor jeder Einwilligung gesetzt und "
                     "lassen sich anhand des Namens weder eindeutig als technisch "
                     "notwendig noch als einwilligungspflichtig einordnen.",
-            evidence=sorted(set(unclear_cookies))[:15],
+            evidence=sorted(set(unclear_cookies)),
             recommendation="Je Cookie Zweck, Speicherdauer und Notwendigkeit "
                            "dokumentieren und im Cookie-Verzeichnis ausweisen.",
             effort_hours=(2.0, 6.0), tags=["pm"], confidence=0.6,
@@ -274,7 +274,7 @@ def run(ctx: Context) -> list[Finding]:
             summary="Es wurden einwilligungspflichtige Dienste erkannt, aber "
                     "kein Consent-Management. Damit kann keine wirksame "
                     "Einwilligung vorliegen.",
-            evidence=active_services[:10] or ["Tracking-Code im Quelltext gefunden"],
+            evidence=active_services or ["Tracking-Code im Quelltext gefunden"],
             recommendation="Consent-Management-Plattform mit Vorab-Blocking "
                            "einführen und Einwilligungen protokollieren.",
             effort_hours=(8.0, 24.0), tags=["frontend", "pm"], claude_fixable=True,
@@ -291,7 +291,7 @@ def run(ctx: Context) -> list[Finding]:
             summary="Ein Consent-Management ist eingebunden."
                     + (f" {len(blocked)} Dienste sind erkennbar korrekt "
                        f"vorab geblockt." if blocked else ""),
-            evidence=blocked[:10], effort_hours=(0, 0), confidence=0.9,
+            evidence=blocked, effort_hours=(0, 0), confidence=0.9,
             manual_check="Im Inkognito-Fenster mit offenem Netzwerk-Tab prüfen, "
                          "welche Requests vor, bei Ablehnung und nach Zustimmung "
                          "tatsächlich erfolgen."))

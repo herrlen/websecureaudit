@@ -17,7 +17,7 @@ def _agg(ctx: Context, fid: str, title: str, severity: Severity, summary: str,
          werte: dict | None = None) -> Finding:
     return Finding(id=fid, category=C, severity=severity, title=title,
                    werte=werte or {},
-                   summary=summary, evidence=evidence[:12],
+                   summary=summary, evidence=evidence,
                    recommendation=recommendation, effort_hours=effort,
                    tags=tags or ["seo"], claude_fixable=bool(fix_prompt),
                    fix_prompt=fix_prompt)
@@ -194,7 +194,7 @@ def _onpage(ctx: Context) -> list[Finding]:
         out.append(_agg(ctx, "seo.title.duplicate", "Doppelte Title-Tags",
                         Severity.MEDIUM,
                         "Identische Titles führen zu Keyword-Kannibalisierung.",
-                        [f"„{t[:60]}“ auf {len(u)} Seiten: {', '.join(u[:3])}"
+                        [f"„{t[:60]}“ auf {len(u)} Seiten: {', '.join(u)}"
                          for t, u in dupe_titles.items()],
                         "Titles pro Seite differenzieren.", (2.0, 6.0),
                         "Differenziere die doppelten Title-Tags der genannten Seiten."))

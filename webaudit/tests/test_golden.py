@@ -160,7 +160,6 @@ def test_a2_wordpress_zweig_getrennt():
 # =========================================================================
 # A3 – Listen nie kürzen
 # =========================================================================
-@offen("A3", "Germanized Pro mit manuellem Update-Hinweis")
 def test_a3_plugin_liste_vollstaendig():
     l = lauf(CHAR)
     f = next(f for f in l.issues if "Plugin" in f.title and "veraltet" in f.title)
@@ -170,14 +169,12 @@ def test_a3_plugin_liste_vollstaendig():
                for x in l.issues for e in x.evidence)
 
 
-@offen("A3", "das PDF zeigt nur drei Belegzeilen")
 def test_a3_pdf_listet_alle_plugins():
     text = lauf(CHAR).pdf_text
     for plugin in ("flexible-shipping", "woocommerce-germanized:", "wpforms-lite"):
         assert plugin in text, plugin
 
 
-@offen("A3", "„Fehlt“ zuerst – im PDF standen nur „Erfüllt“-Zeilen")
 def test_a3_citability_fehlt_im_pdf_sichtbar():
     text = lauf(CHAR).pdf_text
     abschnitt = text[text.find("schlecht zitierfähig"):][:900]
@@ -185,7 +182,6 @@ def test_a3_citability_fehlt_im_pdf_sichtbar():
 
 
 @pytest.mark.parametrize("domain", [CHAR])
-@offen("A3")
 def test_a3_zaehler_gleich_eintraegen(domain):
     """Titel mit Zahl n: Belege listen n Einträge oder sagen „und X weitere“."""
     for f in lauf(domain).issues:

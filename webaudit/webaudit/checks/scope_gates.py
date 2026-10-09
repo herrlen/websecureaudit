@@ -216,7 +216,7 @@ def _nis2(ctx: Context) -> list[Finding]:
                 "verhältnismäßige und wirksame Maßnahmen – und deren "
                 "Dokumentation. Ohne Nachweis ist die Pflicht nicht erfüllbar, "
                 "unabhängig davon, wie gut die Technik ist.",
-        evidence=missing[:12] + [f"Nur manuell prüfbar: {m}" for m in manual_only],
+        evidence=missing + [f"Nur manuell prüfbar: {m}" for m in manual_only],
         recommendation="Maßnahmenprogramm aufsetzen, Wirksamkeit regelmäßig "
                        "prüfen und die Umsetzung dokumentieren.",
         effort_hours=(40.0, 200.0) if missing else (8.0, 24.0), tags=["pm", "devops"],

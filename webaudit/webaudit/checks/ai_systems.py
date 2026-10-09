@@ -201,7 +201,7 @@ def run(ctx: Context) -> list[Finding]:
             summary="Ein im Browser sichtbarer Schlüssel kann von jedem Besucher "
                     "verwendet werden – auf Kosten des Betreibers und mit dessen "
                     "Kontingenten und Rechten.",
-            evidence=leaked[:8],
+            evidence=leaked,
             recommendation="Schlüssel sofort rotieren, Aufrufe über einen "
                            "serverseitigen Proxy mit Authentifizierung, Rate-Limit "
                            "und Kostenbegrenzung führen.",
@@ -255,7 +255,7 @@ def run(ctx: Context) -> list[Finding]:
             summary="Im Browser liegende Prompt-Logik ist beliebig manipulierbar. "
                     "Sicherheitsregeln, die nur dort stehen, sind wirkungslos.",
             evidence=[m.group(0)[:120] for m in
-                      list(SYSTEM_PROMPT_HINTS.finditer(html))[:5]],
+                      list(SYSTEM_PROMPT_HINTS.finditer(html))],
             recommendation="System-Prompt und Guardrails serverseitig halten; "
                            "der Client sendet ausschließlich Nutzereingaben.",
             effort_hours=(4.0, 16.0), tags=["backend"], confidence=0.7,

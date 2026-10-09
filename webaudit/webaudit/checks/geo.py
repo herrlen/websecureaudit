@@ -182,7 +182,7 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
             id="geo.ai.schema.invalid", category=AI, severity=Severity.MEDIUM,
             title="Fehlerhaftes JSON-LD", summary="Nicht parsebares JSON-LD wird "
                                                   "vollständig ignoriert.",
-            evidence=errors[:6],
+            evidence=errors,
             recommendation="JSON-LD reparieren und validieren.",
             effort_hours=(1.0, 4.0), tags=["frontend"], claude_fixable=True,
             fix_prompt="Repariere die fehlerhaften JSON-LD-Blöcke der genannten Seiten."))
@@ -247,8 +247,10 @@ def _ai_visibility(ctx: Context) -> list[Finding]:
             title="Inhalte sind schlecht zitierfähig aufbereitet",
             summary="KI-Systeme extrahieren bevorzugt klar abgegrenzte, datierte "
                     "und belegte Aussagen – Fließtext ohne Struktur wird selten zitiert.",
-            evidence=[f"Erfüllt: {s}" for s in signals] +
-                     [f"Fehlt: {s}" for s in missing_signals],
+            # Was fehlt, steht zuerst: Das ist der Befund. Im gekürzten
+            # PDF standen bis 1.19 nur die drei „Erfüllt“-Zeilen.
+            evidence=[f"Fehlt: {s}" for s in missing_signals] +
+                     [f"Erfüllt: {s}" for s in signals],
             recommendation="Frage-basierte Zwischenüberschriften, kurze "
                            "Antwortabsätze direkt darunter, Vergleichstabellen, "
                            "Aktualisierungsdatum und Autorenkennzeichnung ergänzen.",

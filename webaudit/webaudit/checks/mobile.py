@@ -134,7 +134,7 @@ def _feste_breiten(ctx: Context) -> list[Finding]:
         summary="Feste Pixelbreiten passen sich schmalen Geräten nicht an. "
                 "Die Folge ist waagerechtes Scrollen – der Besucher schiebt "
                 "die Seite hin und her, um einen Satz zu Ende zu lesen.",
-        evidence=treffer[:10],
+        evidence=treffer,
         recommendation="max-width statt width, Prozent- oder rem-Angaben, und "
                        "Tabellen in einen Container mit overflow-x:auto legen.",
         effort_hours=(2.0, 12.0), tags=["frontend"], claude_fixable=True,
@@ -175,7 +175,7 @@ def _tastaturen(ctx: Context) -> list[Finding]:
                 "Telefonnummer auf der Buchstabentastatur einzutippen, kostet "
                 "Zeit und erzeugt Fehleingaben – im Checkout kostet es "
                 "Bestellungen.",
-        evidence=falsch[:10],
+        evidence=falsch,
         recommendation="type=\"email\", type=\"tel\", type=\"url\" bzw. "
                        "inputmode=\"numeric\" setzen und autocomplete ergänzen.",
         effort_hours=(0.5, 3.0), tags=["frontend"], claude_fixable=True,
@@ -205,7 +205,7 @@ def _schriftgroesse(ctx: Context) -> list[Finding]:
                 "automatisch hinein und kehrt nicht zurück – der Besucher "
                 "steht danach in einer verschobenen Seite. Fließtext unter "
                 "16 px ist zudem auf kleinen Geräten schlecht lesbar.",
-        evidence=sorted(set(treffer))[:8],
+        evidence=sorted(set(treffer)),
         recommendation="Grundschrift auf 16 px (1 rem) setzen, kleinere Größen "
                        "nur für Nebenangaben.",
         effort_hours=(0.5, 4.0), tags=["frontend"], claude_fixable=True,

@@ -107,7 +107,7 @@ def _spf(domain: str) -> list[Finding]:
             summary="Mehr als ein v=spf1-Eintrag ist nach RFC 7208 ein "
                     "permerror. Auswertende Server verwerfen dann die gesamte "
                     "SPF-Prüfung, der Schutz fällt aus.",
-            evidence=eintraege[:4],
+            evidence=eintraege,
             recommendation="Die Einträge zu einem einzigen zusammenführen; "
                            "mehrere Versanddienste über include: aufnehmen.",
             effort_hours=(0.5, 2.0), tags=["dns", "email"], frameworks=["NIS2"],
@@ -255,7 +255,7 @@ def _dkim(domain: str) -> list[Finding]:
         summary="Unter den verbreiteten Selektoren war kein Schlüssel zu "
                 "finden. Das ist kein Beweis für fehlendes DKIM: Selektoren "
                 "sind frei wählbar und lassen sich im DNS nicht auflisten.",
-        evidence=[f"geprüft: {', '.join(SELEKTOREN[:8])} … "
+        evidence=[f"geprüft: {', '.join(SELEKTOREN)} "
                   f"(je ._domainkey.{domain})"],
         recommendation="Im Mailhoster nachsehen, ob DKIM aktiv ist, und den "
                        "Selektor notieren.",

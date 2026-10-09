@@ -299,7 +299,7 @@ def _oauth(ctx: Context) -> list[Finding]:
             summary="RFC 9700 (OAuth 2.0 Security Best Current Practice) verlangt "
                     "Authorization Code mit PKCE, state, exakte Redirect-URIs und "
                     "verzichtet auf Implicit- und Password-Grant.",
-            evidence=problems[:10],
+            evidence=problems,
             recommendation="Authorization Code Flow mit PKCE, state und – bei "
                            "OIDC – nonce; Tokens niemals in der URL; kurze "
                            "Token-Laufzeiten; Redirect-URIs exakt matchen.",
@@ -319,7 +319,7 @@ def _oauth(ctx: Context) -> list[Finding]:
             summary="Die sichtbaren Parameter sind unauffällig. OAuth ist ein "
                     "Autorisierungs-, kein Authentifizierungsverfahren – eine "
                     "OIDC-Anbindung ersetzt keine MFA.",
-            evidence=[u[:120] for u in list(urls)[:5]], effort_hours=(0, 0),
+            evidence=[u[:120] for u in urls], effort_hours=(0, 0),
             confidence=0.6,
             manual_check="Client-Konfiguration im IdP prüfen (Grant-Typen, "
                          "Redirect-URIs, Token-Laufzeiten, Revocation)."))
@@ -361,7 +361,7 @@ def _admin_exposure(ctx: Context) -> list[Finding]:
                 "automatisiertem Passwort-Raten ausgesetzt. Ohne zusätzliche "
                 "Schutzschicht ist ein einziges schwaches Passwort ausreichend "
                 "für die vollständige Übernahme.",
-        evidence=reachable[:10],
+        evidence=reachable,
         recommendation="Zugriff auf bekannte Netze oder VPN beschränken, "
                        "zusätzlich MFA, Rate-Limiting und Alerting auf "
                        "Fehlversuche einrichten.",

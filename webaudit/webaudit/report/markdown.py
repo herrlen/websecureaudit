@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .. import befundtexte
+from . import belege
 from ..models import Category, ScanResult, Severity
 
 ICON = {Severity.BLOCKER: "⛔", Severity.CRITICAL: "🔴", Severity.HIGH: "🟠",
@@ -111,7 +112,7 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
                 if f.summary:
                     L += [f.summary, ""]
                 if f.evidence:
-                    L += ["```"] + f.evidence[:8] + ["```", ""]
+                    L += ["```"] + belege.sichtbar(f) + ["```", ""]
                 if f.recommendation:
                     L += [f"**Empfehlung:** {f.recommendation}", ""]
                 if f.manual_check:
@@ -161,4 +162,10 @@ def render_markdown(result: ScanResult, summary: dict, plan: dict,
         else:
             L += [f"- {m}" for m in claude["manual"]]
         L.append("")
+    lang = belege.anhang(result.findings)
+    if lang:
+        L += ["## Anhang: Vollständige Belege", ""]
+        for f in lang:
+            L += [f"**{befundtexte.text(f, 'title', sprache)}** (`{f.id}`)", "",
+                  "```"] + list(f.evidence) + ["```", ""]
     return "\n".join(L)

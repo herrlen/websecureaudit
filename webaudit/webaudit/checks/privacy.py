@@ -158,7 +158,7 @@ def _transfers(ctx: Context) -> list[Finding]:
                 "stattfindet und ob sie durch Angemessenheitsbeschluss, "
                 "Standardvertragsklauseln plus Transfer Impact Assessment "
                 "getragen wird, lässt sich aus einem Request nicht ableiten.",
-        evidence=[f"{d} → {v}" for d, v in list(hits.items())[:15]],
+        evidence=[f"{d} → {v}" for d, v in hits.items()],
         recommendation="Je Anbieter Transfergrundlage klären, SCC abschließen, "
                        "TIA durchführen und in der Datenschutzerklärung ausweisen. "
                        "Alternativ auf EU-Hosting oder lokale Einbindung umstellen.",

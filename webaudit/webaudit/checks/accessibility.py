@@ -41,7 +41,7 @@ def run(ctx: Context) -> list[Finding]:
             summary="Screenreader-Nutzer erfahren nicht, was einzugeben ist. "
                     "Bei Checkout-Formularen ist das ein Conversion- und "
                     "Compliance-Problem (BFSG).",
-            evidence=unlabeled[:10],
+            evidence=unlabeled,
             recommendation="`<label for>` oder `aria-label` für jedes Eingabefeld.",
             effort_hours=(2.0, 8.0), tags=["frontend"], claude_fixable=True,
             fix_prompt="Ergänze für alle Formularfelder korrekte Labels "
@@ -81,7 +81,7 @@ def run(ctx: Context) -> list[Finding]:
             title="Überschriftenhierarchie mit Sprüngen",
             summary="Übersprungene Ebenen erschweren die Orientierung per "
                     "Screenreader und verwirren auch KI-Parser.",
-            evidence=jumps[:10],
+            evidence=jumps,
             recommendation="Ebenen lückenlos verwenden; Optik über CSS lösen.",
             effort_hours=(1.0, 4.0), tags=["frontend"], claude_fixable=True,
             fix_prompt="Korrigiere die Überschriftenhierarchie ohne "

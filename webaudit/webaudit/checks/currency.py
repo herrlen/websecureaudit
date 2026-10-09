@@ -200,14 +200,14 @@ def _libraries(ctx: Context) -> list[Finding]:
                 title=f"{lib} {version} hat bekannte Schwachstellen ({len(vulns)})",
                 summary="Für die eingesetzte Version sind öffentlich dokumentierte "
                         "Sicherheitslücken registriert.",
-                evidence=[f"{v.id}: {v.summary}" for v in vulns[:5]],
+                evidence=[f"{v.id}: {v.summary}" for v in vulns],
                 recommendation=f"Auf {fixed or 'die aktuelle Version'} aktualisieren.",
                 effort_hours=(1.0, 6.0), tags=["frontend"], claude_fixable=True,
                 fix_prompt=f"Aktualisiere die Frontend-Bibliothek {lib} von {version} "
                            f"auf {fixed or 'die aktuelle Version'}. Prüfe die "
                            f"Breaking Changes, passe die Aufrufe im Theme/Template an "
                            f"und teste die betroffenen Komponenten.",
-                references=[v.url for v in vulns[:5]]))
+                references=[v.url for v in vulns]))
         elif version and recommended and is_older(version, recommended):
             out.append(Finding(
                 id=f"cur.lib.old.{lib}", category=C,
@@ -248,7 +248,10 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
             continue
         info = ctx.intel.latest_wp_plugin(slug)
         if not info:
-            unknown.append(f"{slug} {version or ''}".strip())
+            # Premium-Plugins kommen nicht über die automatischen Updates aus
+            # dem Verzeichnis – das Update läuft über das Herstellerkonto.
+            unknown.append(f"{slug} {version or ''}".strip()
+                           + " – Update manuell über Lizenz/Herstellerkonto prüfen")
             continue
         if info.get("closed"):
             abandoned.append(f"{slug} (aus dem Plugin-Verzeichnis entfernt!)")
@@ -272,7 +275,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
             werte={"anzahl": len(outdated)},
             summary="Plugin-Schwachstellen sind der mit Abstand häufigste "
                     "Kompromittierungsweg bei WordPress-Installationen.",
-            evidence=outdated[:15],
+            evidence=outdated,
             recommendation="Updates gebündelt auf Staging einspielen, testen, "
                            "dann produktiv. Danach automatische Updates für "
                            "unkritische Plugins aktivieren.",
@@ -290,7 +293,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
             summary="Nicht mehr gepflegte Plugins erhalten keine Sicherheitsfixes. "
                     "Aus dem Verzeichnis entfernte Plugins wurden häufig wegen einer "
                     "ungepatchten Lücke gesperrt.",
-            evidence=abandoned[:15],
+            evidence=abandoned,
             recommendation="Ersetzen oder entfernen – Priorität nach Funktion.",
             effort_hours=(4.0, 20.0), tags=["backend"], platform="wordpress",
             claude_fixable=True,
@@ -305,7 +308,7 @@ def _wp_plugins(ctx: Context) -> list[Finding]:
             werte={"anzahl": len(unknown)},
             summary="Premium-/Custom-Plugins lassen sich nicht automatisch gegen "
                     "einen Release-Feed prüfen. Genau hier fehlen Updates oft am längsten.",
-            evidence=unknown[:15],
+            evidence=unknown,
             recommendation="Lizenzstatus und Update-Kanal je Plugin dokumentieren; "
                            "für Custom-Code ein Repository mit Review-Prozess einführen.",
             effort_hours=(1.0, 4.0), tags=["pm"], platform="wordpress"))

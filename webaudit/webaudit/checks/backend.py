@@ -115,7 +115,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
             werte={"anzahl": len(needs_update)},
             summary="Exakte Liste aus dem Backend (zuverlässiger als die "
                     "Erkennung von außen).",
-            evidence=needs_update[:20],
+            evidence=needs_update,
             recommendation="Nach Backup auf Staging aktualisieren und testen.",
             effort_hours=(0.4 * len(needs_update), 1.2 * len(needs_update)),
             tags=["backend"], platform="wordpress", claude_fixable=True,
@@ -129,7 +129,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
             summary="Deaktivierte Plugins bleiben im Dateisystem und sind bei "
                     "einer Schwachstelle in bestimmten Fällen trotzdem "
                     "direkt aufrufbar. Sie werden zudem selten aktualisiert.",
-            evidence=inactive[:20],
+            evidence=inactive,
             recommendation="Nicht benötigte Plugins vollständig deinstallieren.",
             effort_hours=(0.5, 3.0), tags=["backend"], platform="wordpress",
             claude_fixable=True,
@@ -143,7 +143,7 @@ def _wp_plugins_detail(ctx: Context) -> list[Finding]:
         werte={"gesamt": len(plugins), "aktiv": len(plugins) - len(inactive)},
         summary="Vollständige Liste aus dem Backend.",
         evidence=[f"{n} {p['version']}{' (inaktiv)' if not p['active'] else ''}"
-                  for n, p in sorted(plugins.items())][:40],
+                  for n, p in sorted(plugins.items())],
         effort_hours=(0, 0), platform="wordpress"))
     if len(plugins) > 30:
         out.append(Finding(
@@ -226,7 +226,7 @@ def _wp_users(ctx: Context) -> list[Finding]:
             werte={"anzahl": len(admins)},
             summary="Jedes Admin-Konto ist ein vollwertiger Angriffsvektor. "
                     "Viele Admin-Konten sind fast immer historisch gewachsen.",
-            evidence=admins[:20],
+            evidence=admins,
             recommendation="Rechte nach dem Least-Privilege-Prinzip reduzieren, "
                            "ausgeschiedene Konten löschen, 2FA für alle "
                            "verbleibenden Admins verpflichtend machen.",
@@ -297,7 +297,7 @@ def _shopify(ctx: Context) -> list[Finding]:
             werte={"anzahl": len(tags)},
             summary="Von Apps eingefügte Skripte bleiben oft nach der "
                     "Deinstallation zurück und belasten jede Seite.",
-            evidence=[t.get("src", "")[:110] for t in tags[:15]],
+            evidence=[t.get("src", "")[:110] for t in tags],
             recommendation="ScriptTags inventarisieren und verwaiste entfernen "
                            "(Admin-API DELETE /script_tags/{id}).",
             effort_hours=(2.0, 6.0), tags=["frontend"], platform="shopify",
@@ -391,7 +391,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
             summary="Die Versionen stammen aus dem Backend und sind damit "
                     "exakt – nicht geraten. Veraltete Plugins sind der mit "
                     "Abstand häufigste Einbruchsweg in WordPress.",
-            evidence=veraltet[:20],
+            evidence=veraltet,
             recommendation="Updates auf einer Kopie einspielen, testen, dann "
                            "produktiv setzen. Automatische Updates für "
                            "Sicherheitsfreigaben einschalten.",
@@ -408,7 +408,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
                     "Dateien liegen im Webverzeichnis und werden oft auch "
                     "nicht aktualisiert. Eine Lücke darin ist trotzdem "
                     "erreichbar.",
-            evidence=inaktiv[:20],
+            evidence=inaktiv,
             recommendation="Nicht benötigte Plugins löschen, nicht nur "
                            "deaktivieren.",
             effort_hours=(0.5, 2.0), tags=["backend"], platform="wordpress"))
@@ -418,7 +418,7 @@ def _wp_rest_plugins(ctx: Context) -> list[Finding]:
         title=f"{len(plugins)} Plugins installiert",
             werte={"anzahl": len(plugins)},
         summary="Vollständiger Bestand aus dem Backend.",
-        evidence=sorted(bestand)[:40], effort_hours=(0, 0),
+        evidence=sorted(bestand), effort_hours=(0, 0),
         platform="wordpress"))
     return out
 
@@ -448,7 +448,7 @@ def _wp_rest_themes(ctx: Context) -> list[Finding]:
             werte={"anzahl": len(veraltet)},
         summary="Auch ein nicht aktives Theme wird mit ausgeliefert und kann "
                 "eine Lücke enthalten.",
-        evidence=veraltet[:10],
+        evidence=veraltet,
         recommendation="Themes aktualisieren, nicht genutzte löschen – bis auf "
                        "ein aktuelles Standard-Theme als Rückfallweg.",
         effort_hours=(1.0, 4.0), tags=["backend"], platform="wordpress")]
@@ -472,7 +472,7 @@ def _wp_rest_users(ctx: Context) -> list[Finding]:
                     "– und desto wahrscheinlicher, dass eines davon niemandem "
                     "mehr gehört.",
             evidence=[f"{u.get('name', '?')} ({u.get('slug', '?')})"
-                      for u in admins[:20]],
+                      for u in admins],
             recommendation="Rollen auf das Nötige zurückschneiden: Redaktion "
                            "braucht Redakteur, nicht Administrator. Konten "
                            "ausgeschiedener Mitarbeiter löschen.",
@@ -507,7 +507,7 @@ def _wp_rest_site_health(ctx: Context) -> list[Finding]:
         title="Speicherbelegung der Installation",
         summary="Aus der Site-Health-Schnittstelle.",
         evidence=[f"{k}: {(v or {}).get('size', '?')}"
-                  for k, v in daten.items() if isinstance(v, dict)][:10],
+                  for k, v in daten.items() if isinstance(v, dict)],
         effort_hours=(0, 0), platform="wordpress")]
 
 

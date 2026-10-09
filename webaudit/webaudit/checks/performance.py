@@ -106,7 +106,7 @@ def _basics(ctx: Context) -> list[Finding]:
             werte={"anzahl": len(blocking_js)},
                 summary="Blockierende Skripte verzögern das erste Rendering "
                         "und verschlechtern LCP direkt.",
-                evidence=[s.get("src", "")[:120] for s in blocking_js[:8]],
+                evidence=[s.get("src", "")[:120] for s in blocking_js],
                 recommendation="`defer` bzw. `async` setzen oder Skripte ans "
                                "Seitenende verschieben; kritisches CSS inlinen.",
                 effort_hours=(2.0, 8.0), tags=["frontend"], claude_fixable=True,
@@ -177,7 +177,7 @@ def _third_party(ctx: Context) -> list[Finding]:
             summary="Jede zusätzliche Domain kostet DNS-Lookup, Verbindungsaufbau "
                     "und Ausführungszeit – und ist zugleich ein Sicherheits- und "
                     "Datenschutzrisiko.",
-            evidence=[f"{d} ({n}×)" for d, n in list(domains.items())[:15]],
+            evidence=[f"{d} ({n}×)" for d, n in domains.items()],
             recommendation="Skripte inventarisieren, nicht mehr benötigte entfernen, "
                            "Rest über Consent-Management verzögert laden.",
             effort_hours=(4.0, 16.0), tags=["frontend"], claude_fixable=True,
@@ -468,7 +468,7 @@ def _massnahmen(data: dict) -> list[Finding]:
     chancen.sort(reverse=True, key=lambda c: c[0])
 
     zeilen = []
-    for gewinn, kennung, audit in chancen[:8]:
+    for gewinn, kennung, audit in chancen:
         bytes_ = (audit.get("details") or {}).get("overallSavingsBytes") or 0
         zusatz = f", {bytes_ / 1024:.0f} KB" if bytes_ else ""
         zeilen.append(f"{audit.get('title', kennung)}: "

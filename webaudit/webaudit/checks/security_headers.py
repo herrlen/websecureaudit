@@ -234,7 +234,7 @@ def check_cookies(ctx: Context) -> list[Finding]:
             severity=Severity.MEDIUM,
             summary="Cookies ohne `Secure` können über unverschlüsselte "
                     "Verbindungen abfließen.",
-            evidence=[f"Betroffen: {', '.join(insecure[:12])}"],
+            evidence=[f"Betroffen: {', '.join(insecure)}"],
             recommendation="Alle Cookies mit `Secure` ausliefern.",
             effort_hours=(0.5, 2.0), tags=["backend"], claude_fixable=True,
             fix_prompt="Setze das Secure-Flag für alle Cookies "
@@ -246,7 +246,7 @@ def check_cookies(ctx: Context) -> list[Finding]:
             severity=Severity.HIGH,
             summary="Session-Cookies sind per JavaScript auslesbar – "
                     "bei einem XSS ist die Sitzungsübernahme trivial.",
-            evidence=[f"Betroffen: {', '.join(no_httponly[:12])}"],
+            evidence=[f"Betroffen: {', '.join(no_httponly)}"],
             recommendation="`HttpOnly` für alle Session-/Auth-Cookies setzen.",
             effort_hours=(0.5, 2.0), tags=["backend"], claude_fixable=True,
             fix_prompt="Setze HttpOnly für alle Session- und Auth-Cookies.",
@@ -256,7 +256,7 @@ def check_cookies(ctx: Context) -> list[Finding]:
             id="sec.cookie.samesite", title="Cookies ohne SameSite-Attribut",
             severity=Severity.LOW,
             summary="Ohne SameSite sind CSRF-Angriffe leichter möglich.",
-            evidence=[f"Betroffen: {', '.join(no_samesite[:12])}"],
+            evidence=[f"Betroffen: {', '.join(no_samesite)}"],
             recommendation="`SameSite=Lax` (bzw. `None; Secure` für Cross-Site-"
                            "Zahlungsflows) setzen.",
             effort_hours=(0.5, 2.0), tags=["backend"], claude_fixable=True,
@@ -309,7 +309,7 @@ def check_mixed_content(ctx: Context) -> list[Finding]:
             severity=Severity.MEDIUM,
             summary="Unverschlüsselt geladene Ressourcen werden von Browsern "
                     "blockiert oder als unsicher markiert.",
-            evidence=hits[:10] + ([f"… und {len(hits) - 10} weitere"] if len(hits) > 10 else []),
+            evidence=hits,
             recommendation="Alle Ressourcen auf https:// umstellen; "
                            "`upgrade-insecure-requests` in der CSP ergänzen.",
             effort_hours=(1.0, 4.0), tags=["frontend"], claude_fixable=True,
@@ -377,7 +377,7 @@ def check_forms(ctx: Context) -> list[Finding]:
             id="sec.form.password_http", title="Passwortübertragung über HTTP",
             severity=Severity.CRITICAL,
             summary="Zugangsdaten werden unverschlüsselt übertragen.",
-            evidence=pw_over_http[:5],
+            evidence=pw_over_http,
             recommendation="Form-Action sofort auf HTTPS umstellen.",
             effort_hours=(0.5, 2.0), tags=["backend"], claude_fixable=True,
             fix_prompt="Stelle alle Formular-Actions mit Passwortfeldern auf HTTPS um.",
@@ -387,7 +387,7 @@ def check_forms(ctx: Context) -> list[Finding]:
             id="sec.form.http_action", title="Formulare senden an HTTP-Endpunkte",
             severity=Severity.HIGH,
             summary="Formulardaten verlassen den verschlüsselten Kanal.",
-            evidence=insecure_action[:8],
+            evidence=insecure_action,
             recommendation="Alle Form-Actions auf HTTPS umstellen.",
             effort_hours=(0.5, 2.0), tags=["frontend"], claude_fixable=True,
             fix_prompt="Stelle alle Formular-Actions auf https:// um.",
@@ -399,7 +399,7 @@ def check_forms(ctx: Context) -> list[Finding]:
             summary="Ohne CSRF-Token können Aktionen im Namen eingeloggter "
                     "Nutzer ausgelöst werden. Hinweis: manche Frameworks setzen "
                     "den Token per JavaScript – bitte manuell gegenprüfen.",
-            evidence=no_csrf[:8],
+            evidence=no_csrf,
             recommendation="CSRF-Token serverseitig erzeugen und validieren "
                            "(WordPress: `wp_nonce_field()` / `check_admin_referer()`).",
             effort_hours=(2.0, 8.0), tags=["backend"], claude_fixable=True,

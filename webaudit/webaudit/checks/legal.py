@@ -231,7 +231,7 @@ def _privacy_policy(ctx: Context) -> list[Finding]:
                     "Text der Datenschutzerklärung aber nicht auf. Jeder Empfänger "
                     "personenbezogener Daten muss dort abgebildet sein.",
             evidence=[f"{d} ({n}× eingebunden)" for d, n in
-                      list(observed.items()) if d in undisclosed][:15],
+                      list(observed.items()) if d in undisclosed],
             url=url,
             recommendation="Datenschutzerklärung und Verarbeitungsverzeichnis um "
                            "die tatsächlich eingesetzten Dienste ergänzen – oder "
