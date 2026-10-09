@@ -164,6 +164,53 @@ Notes:
   forward) show nothing but legitimate mail, tighten it to `p=quarantine` and
   later `p=reject`.
 
+### Zustellbarkeit der Audit-Mail (seit webaudit 1.20)
+
+Am 09.10.2026 landeten Audit-Mails im Spam. Der DNS war dabei in Ordnung
+(live geprüft): MX, SPF mit `include:agenturserver.de`, DKIM unter beiden
+Selektoren, DMARC mit `rua`. Naheliegende Ursachen lagen deshalb in der Mail
+selbst. Seit 1.20 sind sie behoben (`post.kopf_setzen`); ob das allein
+reicht, zeigt erst der Testweg unten:
+
+- **From mit Anzeigename** (`MAIL_SENDER_NAME`), vorher nackte Adresse.
+- **Message-ID und Date** selbst gesetzt, mit `@websecureaudit.de`. Vorher
+  ergänzte sie der Server, mit seinem eigenen Hostnamen.
+- **Envelope-From/Return-Path = `MAIL_FROM`**: SPF und DKIM gelten
+  für dieselbe Domain wie From, das DMARC-Alignment passt.
+- **Text + HTML + PDF**: Die Mail besteht nie nur aus dem Anhang.
+- **`List-Unsubscribe`** nur bei wiederkehrenden Prüfungen (Link aufs
+  Portal plus mailto). Ein angeforderter Einzelbericht ist eine
+  Transaktionsmail und bekommt den Kopf nicht.
+
+**DNS-Checkliste** – Haken = am 09.10.2026 live vorhanden:
+
+| Eintrag | Wert | Stand |
+|---|---|---|
+| MX | `mx1–4.agenturserver.de` | ✓ |
+| SPF (TXT `@`) | `v=spf1 include:agenturserver.de ~all` | ✓ – auf `-all` stellen, sobald sicher ist, dass nur Mittwald für die Domain sendet (PayPal, Newsletter-Tools usw. prüfen) |
+| DKIM | TXT `agenturserver._domainkey`, `agenturserver2048._domainkey` | ✓ – prüfen, dass ausgehende Mails tatsächlich mit `d=websecureaudit.de` signiert sind (siehe Testweg) |
+| DMARC (TXT `_dmarc`) | `v=DMARC1; p=none; rua=mailto:info@websecureaudit.de; fo=1; adkim=r; aspf=r` | ✓ – nach 2–4 Wochen sauberer Berichte `p=quarantine`, später `p=reject` |
+| Reverse DNS (PTR) | – | entfällt: Versand über Mittwalds Mailserver, deren PTR passt. Nur bei eigenem Mailserver: PTR auf den Hostnamen, A-Record zurück (FCrDNS) |
+| Optional | MTA-STS, TLS-RPT | nicht nötig für die Zustellung |
+
+**Testweg**
+
+1. Auf [mail-tester.com](https://www.mail-tester.com) die angezeigte
+   Testadresse kopieren.
+2. Im App-Container denselben Versand auslösen wie bei einem echten Bericht
+   (Text, HTML, Beispiel-PDF):
+
+   ```bash
+   cd /home/p-apz27n/html/websecureaudit-y4irc && python auftraege.py testmail <testadresse>
+   ```
+
+3. Auf mail-tester „Then check your score“: Ziel 9/10 oder besser. SPF, DKIM
+   und DMARC müssen „pass“ zeigen, `DKIM-Signature` mit `d=websecureaudit.de`.
+4. Gegenprobe mit einem Gmail-Postfach: Testmail an die eigene Adresse, dann
+   „Original anzeigen“ → SPF, DKIM und DMARC jeweils `PASS`.
+5. Optional die Domain in den Google Postmaster Tools anmelden, um die
+   Reputation über die Zeit zu sehen.
+
 ## 6) Portal-Datenbank
 
 | | |

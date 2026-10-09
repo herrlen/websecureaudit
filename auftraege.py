@@ -24,6 +24,7 @@ import secrets
 import socket
 import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import umgebung
 
@@ -380,8 +381,9 @@ def abarbeiten(hoechstens: int = 3) -> int:
                 versenden = _hat_sich_geaendert(auftrag["domain"],
                                                 summary.get("overall"))
             if versenden and auftrag["empfaenger"]:
+                extra = {"wiederkehrend": True} if auftrag["art"] == "plan" else {}
                 app._send_report_mail(auftrag["empfaenger"], auftrag["domain"],
-                                      pdf, summary, mail)
+                                      pdf, summary, mail, **extra)
             else:
                 _LOG.info("Auftrag %s: unveraendert, keine Mail", auftrag["id"])
             _abschliessen(auftrag["id"])
@@ -428,6 +430,24 @@ def _main(argv: list[str]) -> int:
     befehl = argv[1] if len(argv) > 1 else "abarbeiten"
     if befehl == "planen":
         print(f"{planen()} Wiederholung(en) eingereiht")
+    elif befehl == "testmail":
+        # Zustellbarkeit prüfen (z. B. mit mail-tester.com): derselbe Weg wie
+        # ein echter Bericht – Text, HTML, PDF-Anhang, gleiche Kopfzeilen.
+        if len(argv) < 3:
+            print("Aufruf: python auftraege.py testmail <adresse>")
+            return 2
+        import app
+        pdf = (Path(__file__).resolve().parent / "beispielreport.pdf").read_bytes()
+        app._send_report_mail(argv[2], "beispiel.de", pdf,
+                              {"overall": 72, "counts": {"blocker": 0, "high": 2}},
+                              {"text": "Testmail: So sieht der Versand eines "
+                                       "Prüfberichts aus. Der Bericht hängt als "
+                                       "PDF an.",
+                               "html": "<p>Testmail: So sieht der Versand eines "
+                                       "Prüfberichts aus. Der Bericht hängt als "
+                                       "PDF an.</p>",
+                               "verdict": "REVIEW_REQUIRED"})
+        print(f"Testmail an {argv[2]} verschickt")
     elif befehl == "bereinigen":
         geloescht = speicher.bereinigen()
         print(f"{len(geloescht)} abgelaufene Lauf/Laeufe geloescht")

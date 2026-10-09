@@ -12,7 +12,6 @@ import logging
 import os
 import queue
 import re
-import smtplib
 import socket
 import tempfile
 import threading
@@ -908,38 +907,24 @@ def _smtp_configured() -> bool:
 
 def _send_mail(recipient: str, subject: str, text: str, html_body: str,
                attachment: tuple[str, bytes] | None = None,
-               reply_to: str = "") -> None:
-    """Verschickt eine Mail; wirft bei Fehlern, damit der Worker es protokolliert."""
-    smtp_host = os.getenv("MAIL_HOST")
-    smtp_user = os.getenv("MAIL_USER")
-    smtp_password = os.getenv("MAIL_PASSWORD")
-    smtp_port = int(os.getenv("MAIL_PORT", "587"))
-    mail_from = os.getenv("MAIL_FROM", smtp_user or "noreply@websecureaudit.de")
+               reply_to: str = "", abmelden: str = "") -> None:
+    """Verschickt eine Mail; wirft bei Fehlern, damit der Worker es protokolliert.
+
+    Kopfzeilen und Versand kommen aus post.py: Absendername, Message-ID und
+    Date auf der eigenen Domain, Envelope-From = MAIL_FROM. Steuerzeichen in
+    Kopfzeilen werden dort entfernt (Header-Injection).
+    """
+    import post
 
     message = EmailMessage()
-    # Zeilenumbrueche aus Formulardaten wuerden sonst eigene Kopfzeilen
-    # erzeugen (Header-Injection).
-    subject = _kopfzeile(subject)
-    recipient = _kopfzeile(recipient)
-    reply_to = _kopfzeile(reply_to)
-    message["Subject"] = subject
-    message["From"] = mail_from
-    message["To"] = recipient
-    if reply_to:
-        message["Reply-To"] = reply_to
+    post.kopf_setzen(message, subject, recipient, reply_to, abmelden)
     message.set_content(text)
     message.add_alternative(html_body, subtype="html")
     if attachment:
         filename, content = attachment
         message.add_attachment(content, maintype="application", subtype="pdf",
                                filename=filename)
-
-    with smtplib.SMTP(smtp_host, smtp_port, timeout=60) as server:
-        if os.getenv("MAIL_USE_TLS", "true").lower() == "true":
-            server.starttls()
-        if smtp_user and smtp_password:
-            server.login(smtp_user, smtp_password)
-        server.send_message(message)
+    post.versenden(message)
 
 
 def _mail_frame(inner: str) -> str:
@@ -980,10 +965,14 @@ def _subject(domain: str, summary: dict, verdict: str) -> str:
 
 
 def _send_report_mail(recipient: str, domain: str, report_pdf: bytes,
-                      summary: dict, mail: dict) -> None:
+                      summary: dict, mail: dict, wiederkehrend: bool = False) -> None:
+    # Wiederkehrende Prüfungen sind abbestellbar – dafür List-Unsubscribe.
+    # Ein einzeln angeforderter Bericht ist eine Transaktionsmail und bekommt
+    # den Kopf nicht.
     _send_mail(recipient, _subject(domain, summary, mail["verdict"]),
                mail["text"], mail["html"],
-               attachment=(f"go-live-audit-{domain}.pdf", report_pdf))
+               attachment=(f"go-live-audit-{domain}.pdf", report_pdf),
+               abmelden=f"{PORTAL_URL}/domains" if wiederkehrend else "")
 
 
 def _send_failure_mail(recipient: str, domain: str, reason: str,
