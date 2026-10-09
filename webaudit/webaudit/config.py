@@ -155,4 +155,6 @@ class Config:
         d = asdict(self)
         # Keine Secrets in den Report schreiben
         d["auth"] = {"mode": self.auth.mode, "shopify_shop": self.auth.shopify_shop}
+        # Der PSI-Schluessel stand bis 1.19 in jeder abgelegten Ergebnisdatei
+        d["psi_api_key"] = bool(self.psi_api_key)
         return d

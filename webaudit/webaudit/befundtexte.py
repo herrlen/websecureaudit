@@ -1790,25 +1790,27 @@ TEXTE.update({
                                  "first two or three items account for most "
                                  "of it."},
     },
-    "perf.psi.kein_schluessel": {
-        "title": {"en": "Lighthouse and Core Web Vitals not retrieved"},
-        "summary": {"en": "Measuring with Google Lighthouse and the field "
-                          "data from real users needs a PageSpeed Insights "
-                          "key. Without it the performance statements rest "
-                          "only on what can be read from the server and the "
-                          "markup."},
-        "manual_check": {"en": "Store PSI_API_KEY in the environment (Google "
-                               "Cloud Console, PageSpeed Insights API)."},
+    "perf.psi.nachgereicht": {
+        "title": {"en": "Load time measurement to follow"},
+        "summary": {"en": "The load time measurement with Google PageSpeed "
+                          "Insights was not available for this run and will "
+                          "follow. The other performance findings are "
+                          "unaffected."},
     },
     "perf.psi.fehler": {
-        "title": {"en": "PageSpeed Insights not reachable"},
-        "summary": {"en": "The query to Google returned no usable result. "
-                          "{grund} The other performance findings are "
-                          "unaffected."},
-        "manual_check": {"en": "Check the key in the Google Cloud Console: "
-                               "API restriction to the PageSpeed Insights API "
-                               "and IP restriction to the server's outgoing "
-                               "address, IPv4 and IPv6."},
+        "title": {"en": "PageSpeed Insights could not measure the page"},
+        "summary": {"en": "Google could not load the home page. {grund} The "
+                          "other performance findings are unaffected."},
+        "manual_check": {"en": "Check that the home page is reachable without "
+                               "login, geo-blocking or bot protection."},
+    },
+    "perf.lcp": {
+        "title": {"en": "Largest element loads too slowly on mobile ({lcp})"},
+        "summary": {"en": "Largest Contentful Paint is the moment a visitor "
+                          "perceives the page as “there”. On mobile it is "
+                          "{lcp}; Google calls up to 2.5 s good. The largest "
+                          "element is {element}."},
+        "recommendation": {"en": "{massnahmen_en}"},
     },
 })
 

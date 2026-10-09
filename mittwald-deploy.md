@@ -252,7 +252,19 @@ lässt sich der gespeicherte Zugang nicht mehr lesen. Erzeugen mit
 
 **`PSI_API_KEY` gehört in die `.env` der Verkaufsseite** – dort laufen die
 Scans, und dort laufen auch alle drei Cronjobs. Ohne ihn fehlen Lighthouse-Wert
-und Core Web Vitals; der Bericht weist darauf hin, statt zu schweigen.
+und Core Web Vitals.
+
+**Fehlt der Schlüssel oder ist er abgelaufen, gesperrt oder erschöpft, geht
+ein Admin-Alarm an `ADMIN_MAIL`** (Standard: `MAIL_FROM`), optional zusätzlich
+an `ADMIN_WEBHOOK`. Der Kunde liest nur „Ladezeitmessung wird nachgereicht“ –
+die technische Ursache steht nie im Bericht. Gleiche Alarme kommen höchstens
+alle `ALARM_PAUSE_H` Stunden (Standard 6); jeder betroffene Auftrag steht im
+Log (`ADMIN-ALARM`). Geprüft wird der Schlüssel beim Start der App und vor
+jedem Stapel von Aufträgen (höchstens stündlich, ohne Lighthouse-Lauf).
+
+`PSI_BEI_KONFIGFEHLER=zurueckhalten` hält betroffene Berichte an, statt sie
+mit dem Nachreichen-Hinweis zu verschicken. Der Auftrag steht dann auf
+`zurueckgehalten`; nach der Reparatur die Prüfung neu einreihen.
 
 **Die IP-Beschränkung des Schlüssels muss die IPv6-Adresse enthalten.** Am
 2026-08-21 aufgelaufen: Der Container erreicht `www.googleapis.com` über IPv6,

@@ -301,6 +301,22 @@ def _abschliessen(auftrag_id: int, fehler: str = "") -> None:
         _LOG.info("Bezahlte Pruefung fuer %s zurueckgegeben", erstatten)
 
 
+def _zurueckhalten(auftrag_id: int) -> None:
+    """Haelt einen fertigen Bericht an, ohne zu erstatten.
+
+    'zurueckgehalten' nimmt `_beanspruchen` nicht wieder auf. Der Lauf ist
+    abgelegt; der Betreiber reiht die Pruefung nach der Reparatur neu ein.
+    """
+    with datenbank.sitzung() as sitzung:
+        auftrag = sitzung.get(datenbank.Auftrag, auftrag_id)
+        if auftrag is None:
+            return
+        auftrag.status = "zurueckgehalten"
+        auftrag.fehler = "Ladezeitmessung: Konfigurationsfehler (Admin-Alarm)"
+        auftrag.beendet_am = _jetzt()
+        sitzung.commit()
+
+
 def _hat_sich_geaendert(domain: str, punkte: int | None) -> bool:
     """Vergleicht mit dem vorletzten Lauf – für geplante Prüfungen.
 
@@ -329,14 +345,29 @@ def abarbeiten(hoechstens: int = 3) -> int:
 
     kennung = _kennung()
     erledigt = 0
+    geprueft = False
     for _ in range(hoechstens):
         auftrag = _beanspruchen(kennung)
         if auftrag is None:
             break
+        if not geprueft:
+            # Vor dem Stapel, aber nur wenn es etwas zu tun gibt: Der Cron
+            # laeuft jede Minute, die Pruefung haelt eine Stunde vor.
+            geprueft = True
+            try:
+                app._psi_gesundheit()
+            except Exception:  # noqa: BLE001 - die Pruefung darf nichts aufhalten
+                _LOG.exception("PSI-Gesundheitspruefung fehlgeschlagen")
         _LOG.info("Auftrag %s: %s wird geprueft", auftrag["id"], auftrag["domain"])
         try:
             pdf, summary, mail = app._run_audit(auftrag["domain"],
                                                 auftrag["empfaenger"])
+            if app._alarme_behandeln(auftrag["domain"], auftrag["empfaenger"],
+                                     mail):
+                _LOG.warning("Auftrag %s: Bericht zurueckgehalten", auftrag["id"])
+                _zurueckhalten(auftrag["id"])
+                erledigt += 1
+                continue
             versenden = True
             if auftrag["art"] == "plan":
                 versenden = _hat_sich_geaendert(auftrag["domain"],

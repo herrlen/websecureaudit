@@ -75,11 +75,33 @@ def messwerte(lcp=2000, inp=150, cls=5, ttfb=600, gesamt="FAST"):
 
 
 # ------------------------------------------------------------------ Schlüssel
-def test_ohne_schluessel_wird_das_gesagt():
-    """Schweigen sähe aus wie „gemessen und nichts gefunden“."""
-    befunde = perf._psi(_Ctx(key=None))
-    assert ids(befunde) == {"perf.psi.kein_schluessel"}
-    assert befunde[0].automated is False
+ADMIN = ("Cloud Console", "IP-Beschränkung", "PSI_API_KEY", "Kontingent",
+         "Schlüssel", "HTTP")
+
+
+def _nur_nachreichen(ctx):
+    """Fehler auf unserer Seite: Der Kunde liest nur den neutralen Hinweis."""
+    befunde = perf._psi(ctx)
+    assert ids(befunde) == {"perf.psi.nachgereicht"}
+    befund = befunde[0]
+    for wort in ADMIN:
+        assert wort not in befund.title + befund.summary + befund.manual_check
+    assert ctx.extra["psi"]["grund"] == perf.NACHREICHEN
+    return befund
+
+
+def _alarm(ctx):
+    alarme = ctx.extra.get("admin_alarme") or []
+    assert [a["art"] for a in alarme] == ["psi_config_error"]
+    return alarme[0]["grund"]
+
+
+def test_ohne_schluessel_kein_admintext_aber_alarm():
+    """Bis 1.19 stand „PSI_API_KEY hinterlegen" im Kundenbericht."""
+    ctx = _Ctx(key=None)
+    befund = _nur_nachreichen(ctx)
+    assert befund.automated is False
+    assert "PSI_API_KEY" in _alarm(ctx)
 
 
 def test_deutsche_schreibweise_und_locale():
@@ -100,48 +122,169 @@ def test_mobil_wird_abgefragt():
     assert "strategy=mobile" in ctx.gefragt[0]
 
 
-def test_keine_antwort():
-    assert ids(perf._psi(_Ctx(None))) == {"perf.psi.fehler"}
+def test_leere_antwort_ist_voruebergehend():
+    ctx = _Ctx(None)
+    _nur_nachreichen(ctx)
+    assert not ctx.extra.get("admin_alarme")
 
 
-def _fehlerrumpf(meldung):
-    return json.dumps({"error": {"code": 403, "message": meldung}})
+def _fehlerrumpf(meldung, code=403, grund=""):
+    fehler = {"code": code, "message": meldung}
+    if grund:
+        fehler["details"] = [{"reason": grund}]
+    return json.dumps({"error": fehler})
 
 
-def test_abgelehnter_schluessel_nennt_die_ip_beschraenkung():
-    """Ein 403 ist fast immer die IP-Beschraenkung – das gehoert in den Text.
+def test_abgelaufener_schluessel_ist_kein_erreichbarkeitsproblem():
+    """Der Fall vom 09.10.2026: HTTP 400 „API key expired" stand als
+    „Adresse muss öffentlich erreichbar sein" in jedem Kundenbericht."""
+    ctx = _Ctx(status=400, rumpf=_fehlerrumpf(
+        "API key expired. Please renew the API key.", 400, "API_KEY_INVALID"))
+    _nur_nachreichen(ctx)
+    grund = _alarm(ctx)
+    assert "expired" in grund
+    assert "öffentlich erreichbar" not in grund
 
-    Vorher stand dort nur „nicht erreichbar“, und der Betreiber suchte den
-    Fehler im Netz statt in der Cloud Console.
-    """
+
+def test_abgelehnter_schluessel_nennt_dem_betreiber_die_ip_beschraenkung():
+    """Ein 403 ist fast immer die IP-Beschraenkung – das gehoert in den
+    Alarm, nicht in den Bericht."""
     ctx = _Ctx(status=403, rumpf=_fehlerrumpf(
         "The provided API key has an IP address restriction."))
-    befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
-    assert "403" in befund.summary
-    assert "IP-Beschränkung" in befund.summary
-    assert "IPv6" in befund.summary
-    assert befund.manual_check
+    _nur_nachreichen(ctx)
+    grund = _alarm(ctx)
+    assert "403" in grund and "IP-Beschränkung" in grund and "IPv6" in grund
 
 
-def test_der_schluessel_steht_nicht_im_bericht():
+def test_der_schluessel_steht_nicht_im_alarm():
     """Googles Meldung wiederholt gern die Anfrage – samt Schluessel."""
     ctx = _Ctx(status=403, key="geheim123",
                rumpf=_fehlerrumpf("Key geheim123 is not authorized."))
-    befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
-    assert "geheim123" not in befund.summary
-    assert "<Schlüssel>" in befund.summary
+    _nur_nachreichen(ctx)
+    grund = _alarm(ctx)
+    assert "geheim123" not in grund
+    assert "<Schlüssel>" in grund
 
 
 def test_erschoepftes_kontingent():
-    ctx = _Ctx(status=429, rumpf=_fehlerrumpf("Quota exceeded."))
-    befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
-    assert "Kontingent" in befund.summary
+    ctx = _Ctx(status=429, rumpf=_fehlerrumpf("Quota exceeded.", 429))
+    _nur_nachreichen(ctx)
+    assert "Kontingent" in _alarm(ctx)
 
 
-def test_netzfehler_wird_durchgereicht():
-    ctx = _Ctx(status=0, fehler="Zeitüberschreitung")
+def test_zeitueberschreitung_ohne_alarm():
+    ctx = _Ctx(status=0, fehler="Read timed out. (read timeout=30)")
+    _nur_nachreichen(ctx)
+    assert not ctx.extra.get("admin_alarme")
+
+
+def test_unerreichbare_zielseite_steht_im_bericht():
+    """Das betrifft die Seite des Kunden – das soll er lesen."""
+    ctx = _Ctx(status=400, rumpf=_fehlerrumpf(
+        "Lighthouse returned error: FAILED_DOCUMENT_REQUEST.", 400))
     befund = nach_id(perf._psi(ctx), "perf.psi.fehler")
-    assert "Zeitüberschreitung" in befund.summary
+    assert "öffentlich erreichbar" in befund.summary
+    assert "Cloud Console" not in befund.manual_check
+    assert not ctx.extra.get("admin_alarme")
+
+
+@pytest.mark.parametrize("status,meldung,fehler,art", [
+    (400, "API key expired. Please renew the API key.", None, perf.KONFIG),
+    (400, "API key not valid. Please pass a valid API key.", None, perf.KONFIG),
+    (403, "Requests from this IP are blocked.", None, perf.KONFIG),
+    (429, "Quota exceeded", None, perf.KONFIG),
+    (400, "Lighthouse returned error: NO_FCP", None, perf.ZIEL),
+    (500, "Lighthouse returned error: FAILED_DOCUMENT_REQUEST", None, perf.ZIEL),
+    (500, "Internal error", None, perf.ZEIT),
+    (0, "", "Read timed out", perf.ZEIT),
+    (0, "", "Name or service not known", perf.KONFIG),
+])
+def test_fehlerart(status, meldung, fehler, art):
+    assert perf.psi_fehlerart(status, meldung, fehler) == art
+
+
+class _Client:
+    def __init__(self, status, rumpf="", fehler=None):
+        self.antwort = Page(url="x", status=status, headers={}, html=rumpf,
+                            elapsed_ms=1.0, bytes=len(rumpf), error=fehler)
+        self.gefragt = []
+
+    def get(self, url, **kw):
+        self.gefragt.append(url)
+        return self.antwort
+
+
+def test_gesundheit_gueltiger_schluessel():
+    """Ein gueltiger Schluessel scheitert erst an der absichtlich falschen
+    Adresse – ohne Lighthouse-Lauf."""
+    client = _Client(400, _fehlerrumpf("Invalid value at 'url'", 400))
+    assert perf.psi_schluessel_pruefen("k", client) == (True, "")
+    assert "url=gesundheitspruefung" in client.gefragt[0]
+
+
+def test_gesundheit_abgelaufener_schluessel():
+    client = _Client(400, _fehlerrumpf("API key expired.", 400, "API_KEY_INVALID"))
+    ok, grund = perf.psi_schluessel_pruefen("geheim", client)
+    assert not ok and "expired" in grund and "geheim" not in grund
+
+
+def test_gesundheit_ohne_schluessel():
+    assert perf.psi_schluessel_pruefen(None, _Client(200))[0] is False
+
+
+# ------------------------------------------------------------------ LCP
+def _lcp_antwort(ms, snippet, label="Titelbild", lazy_score=1, extra=None):
+    audits = {
+        "largest-contentful-paint": {"numericValue": ms, "displayValue": "5,9 s"},
+        "largest-contentful-paint-element": {"details": {"type": "list", "items": [
+            {"type": "table", "items": [{"node": {
+                "snippet": snippet, "nodeLabel": label}}]}]}},
+        "lcp-lazy-loaded": {"score": lazy_score},
+    }
+    audits.update(extra or {})
+    return antwort(audits=audits)
+
+
+def test_lcp_gut_kein_befund():
+    assert perf._lcp(_lcp_antwort(2100, '<img src="/a.webp">')) == []
+
+
+def test_lcp_nennt_element_und_nur_fehlende_massnahmen():
+    befund = perf._lcp(_lcp_antwort(
+        5900, '<img src="https://x.de/hero.jpg" width="2400" loading="lazy">',
+        lazy_score=0))[0]
+    assert befund.severity is Severity.HIGH
+    assert "Titelbild" in befund.summary
+    assert "https://x.de/hero.jpg" in " ".join(befund.evidence)
+    r = befund.recommendation
+    assert 'loading="lazy"' in r and 'fetchpriority="high"' in r
+    assert "srcset" in r and "2400 px" in r and "WebP" in r
+
+
+def test_lcp_umgesetztes_wird_nicht_empfohlen():
+    befund = perf._lcp(_lcp_antwort(
+        3100, '<img fetchpriority="high" src="/hero.avif" width="800">'))[0]
+    assert befund.severity is Severity.MEDIUM
+    assert "fetchpriority" not in befund.recommendation
+    assert "WebP" not in befund.recommendation
+    assert "srcset" not in befund.recommendation
+
+
+def test_lcp_hintergrundbild():
+    befund = perf._lcp(_lcp_antwort(
+        5000, '<div class="stage" style="background-image: url(/s/stage.jpg)">'))[0]
+    assert "/s/stage.jpg" in " ".join(befund.evidence)
+    assert "CSS-Hintergrund" in befund.recommendation
+    assert "preload" in befund.recommendation
+
+
+def test_lcp_altes_elementformat():
+    """Vor Lighthouse 10 war das Element eine einfache Tabelle."""
+    data = antwort(audits={
+        "largest-contentful-paint": {"numericValue": 4200},
+        "largest-contentful-paint-element": {"details": {"type": "table", "items": [
+            {"node": {"snippet": '<img src="/a.png">', "nodeLabel": "Hero"}}]}}})
+    assert "Hero" in perf._lcp(data)[0].summary
 
 
 # ------------------------------------------------------------------ Felddaten

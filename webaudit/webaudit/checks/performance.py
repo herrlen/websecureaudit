@@ -209,16 +209,58 @@ def _zahl(wert: float, nachkomma: int) -> str:
     return f"{wert:.{nachkomma}f}".replace(".", ",")
 
 
-def _psi_abrufen(ctx: Context) -> tuple[dict | None, str]:
-    """Ergebnis, sonst der Grund im Klartext.
+# Was der Kunde liest, wenn die Messung an unserer Seite scheitert. Die
+# Ursache (Schluessel, Kontingent, IP-Beschraenkung) geht ihn nichts an –
+# sie geht als Admin-Alarm an den Betreiber.
+NACHREICHEN = ("Die Ladezeitmessung mit Google PageSpeed Insights war bei "
+               "diesem Lauf nicht verfügbar und wird nachgereicht. Die "
+               "übrigen Performance-Befunde sind davon unberührt.")
 
-    Der Grund steht im Bericht. Ein abgelehnter Schluessel sah bisher aus wie
-    ein Netzwerkproblem, und die haeufigste Ursache – eine IP-Beschraenkung,
-    die den ausgehenden Weg des Servers nicht kennt – blieb unsichtbar.
+# Fehlerarten
+KONFIG = "config_error"    # Schluessel fehlt, abgelaufen, gesperrt, Kontingent
+ZIEL = "target_error"      # Google erreicht die Seite nicht
+ZEIT = "timeout"           # voruebergehend: Zeitueberschreitung, 5xx
+
+_SCHLUESSEL_MELDUNG = re.compile(
+    r"api[ _-]?key|API_KEY|PERMISSION_DENIED|billing|quota|referer|"
+    r"ip address restriction|not authorized", re.I)
+_ZIEL_MELDUNG = re.compile(
+    r"FAILED_DOCUMENT_REQUEST|ERRORED_DOCUMENT_REQUEST|DNS_FAILURE|"
+    r"NO_FCP|NOT_HTML|INVALID_URL|Unable to process request|"
+    r"Lighthouse returned error", re.I)
+
+
+def psi_fehlerart(status: int, meldung: str, fehler: str | None,
+                  koerper: str = "") -> str:
+    """Ordnet einen PSI-Fehlschlag ein: an uns, an der Zielseite oder Zufall.
+
+    Bis 1.19 hiess jeder HTTP 400 „Adresse muss öffentlich erreichbar sein“.
+    Ein abgelaufener Schluessel liefert aber ebenfalls 400 – und landete so
+    als Erreichbarkeitsproblem im Kundenbericht.
     """
+    text = f"{meldung} {koerper}"
+    if status in (401, 403, 429):
+        return KONFIG
+    if status == 400:
+        if _SCHLUESSEL_MELDUNG.search(text):
+            return KONFIG
+        return ZIEL
+    if status == 0:
+        if fehler and re.search(r"timed? ?out|zeitüberschreitung|timeout",
+                                fehler, re.I):
+            return ZEIT
+        # Der Server erreicht Google nicht: ein Problem auf unserer Seite
+        return KONFIG
+    if status >= 500:
+        return ZIEL if _ZIEL_MELDUNG.search(text) else ZEIT
+    return ZIEL
+
+
+def _psi_abrufen(ctx: Context) -> tuple[dict | None, str, str]:
+    """Ergebnis, sonst (None, Grund für den Betreiber, Fehlerart)."""
     key = ctx.config.psi_api_key
     if not key:
-        return None, ""
+        return None, "Kein PSI_API_KEY hinterlegt.", KONFIG
     # Nur mobil: Google bewertet seit dem Mobile-First-Index nach der
     # mobilen Fassung, und ein zweiter Abruf verdoppelt die Wartezeit.
     # locale=de: Google liefert Anzeigewerte und Beschreibungen sonst auf
@@ -232,13 +274,13 @@ def _psi_abrufen(ctx: Context) -> tuple[dict | None, str]:
             import json as _json
             daten = _json.loads(seite.html)
         except Exception:  # noqa: BLE001
-            return None, "Die Antwort war kein verwertbares JSON."
-        return (daten, "") if daten else (None, "Die Antwort war leer.")
+            return None, "Die Antwort war kein verwertbares JSON.", ZEIT
+        return (daten, "", "") if daten else (None, "Die Antwort war leer.", ZEIT)
 
     # Googles Fehlertext nennt bei 403 die aufrufende Adresse – genau das,
     # was in die Beschraenkung eingetragen werden muss. Der Schluessel selbst
-    # darf dabei nicht in den Bericht geraten; er steht in der angefragten
-    # URL, nicht in der Antwort, deshalb wird nur die Antwort ausgewertet.
+    # steht in der angefragten URL; vorsichtshalber wird er auch aus der
+    # Antwort entfernt.
     meldung = ""
     try:
         import json as _json
@@ -246,14 +288,19 @@ def _psi_abrufen(ctx: Context) -> tuple[dict | None, str]:
             "message", "")
     except Exception:  # noqa: BLE001
         meldung = ""
-    if key and meldung:
+    koerper = (seite.html or "")[:2000]
+    if key:
         meldung = meldung.replace(key, "<Schlüssel>")
+        koerper = koerper.replace(key, "<Schlüssel>")
+    art = psi_fehlerart(seite.status, meldung, seite.error, koerper)
     if seite.status == 403:
         grund = ("Google hat den Schlüssel abgelehnt (HTTP 403). Meist ist die "
                  "IP-Beschränkung des Schlüssels enger als der Weg, den der "
                  "Server tatsächlich nimmt – oft IPv6 statt IPv4.")
     elif seite.status == 429:
         grund = "Das Kontingent des Schlüssels ist erschöpft (HTTP 429)."
+    elif seite.status == 400 and art == KONFIG:
+        grund = "Google hat den Schlüssel abgelehnt (HTTP 400)."
     elif seite.status == 400:
         grund = ("Google konnte die Adresse nicht prüfen (HTTP 400) – sie muss "
                  "öffentlich erreichbar sein.")
@@ -263,7 +310,29 @@ def _psi_abrufen(ctx: Context) -> tuple[dict | None, str]:
         grund = f"Die Abfrage antwortete mit HTTP {seite.status}."
     if meldung:
         grund += f" Googles Meldung: {meldung}"
-    return None, grund
+    return None, grund, art
+
+
+def psi_schluessel_pruefen(key: str | None, client) -> tuple[bool, str]:
+    """Gesundheitsprüfung des Schlüssels ohne Lighthouse-Lauf.
+
+    Eine Anfrage mit absichtlich ungültiger Adresse: Google prüft den
+    Schlüssel vor der Adresse. Ein gültiger Schlüssel antwortet deshalb
+    sofort mit einem Adressfehler, ein abgelaufener oder gesperrter mit
+    dem Schlüsselfehler – ohne dass eine Messung läuft.
+    """
+    if not key:
+        return False, "Kein PSI_API_KEY hinterlegt."
+    url = ("https://www.googleapis.com/pagespeedonline/v5/runPagespeed"
+           f"?url=gesundheitspruefung&key={key}")
+    seite = client.get(url, use_cache=False)
+    if seite.ok:
+        return True, ""
+    meldung = (seite.html or "")[:2000].replace(key, "<Schlüssel>")
+    if psi_fehlerart(seite.status, "", seite.error, meldung) == KONFIG:
+        return False, (f"HTTP {seite.status}: {meldung[:300]}" if seite.status
+                       else f"Google nicht erreichbar: {seite.error}")
+    return True, ""
 
 
 def _lab(data: dict) -> list[Finding]:
@@ -599,12 +668,18 @@ def _ohne_markdown(text: str) -> str:
     return _LINK.sub(r"\1", text or "").strip()
 
 
-def psi_daten(data: dict | None, grund: str, schluessel_da: bool) -> dict:
-    """Alles, was der Bericht ueber PageSpeed Insights zeigen kann."""
+def psi_daten(data: dict | None, grund: str, schluessel_da: bool,
+              art: str = "") -> dict:
+    """Alles, was der Bericht ueber PageSpeed Insights zeigen kann.
+
+    `grund` steht so im Kundenbericht. Bei Fehlern auf unserer Seite ist
+    das der neutrale Nachreichen-Text, nie die technische Ursache.
+    """
     if data is None:
         return {"abgerufen": False,
                 "schluessel_da": schluessel_da,
                 "grund": grund,
+                "art": art,
                 "strategie": "mobile"}
     try:
         lh = data["lighthouseResult"]
@@ -630,43 +705,159 @@ def psi_daten(data: dict | None, grund: str, schluessel_da: bool) -> dict:
     }
 
 
+def _lcp_element(audits: dict) -> dict:
+    """Das LCP-Element aus Lighthouse (Format ab Lighthouse 10 und davor)."""
+    details = (audits.get("largest-contentful-paint-element") or {}).get(
+        "details") or {}
+    tabellen = details.get("items") or []
+    if details.get("type") == "table":
+        tabellen = [details]
+    for tabelle in tabellen:
+        for zeile in (tabelle.get("items") or []):
+            knoten = zeile.get("node") if isinstance(zeile, dict) else None
+            if knoten:
+                return knoten
+    return {}
+
+
+def _bild_url(snippet: str) -> str:
+    m = (re.search(r'\bsrc="([^"]+)"', snippet)
+         or re.search(r"url\((['\"]?)([^)'\"]+)\1\)", snippet))
+    if not m:
+        return ""
+    return m.group(m.lastindex)
+
+
+def _in_audit(audits: dict, kennung: str, url: str) -> bool:
+    posten = ((audits.get(kennung) or {}).get("details") or {}).get("items") or []
+    return bool(url) and any(url in str(p.get("url", "")) for p in posten)
+
+
+def _lcp(data: dict) -> list[Finding]:
+    """Das größte sichtbare Element mobil – benannt, mit passenden Maßnahmen.
+
+    Der Laborwert allein sagt nur „zu langsam“. Was der Betreiber braucht,
+    ist das Element (fast immer das Titelbild) und was genau daran fehlt.
+    Maßnahmen, die schon umgesetzt sind, werden nicht noch einmal empfohlen.
+    """
+    try:
+        audits = data["lighthouseResult"]["audits"]
+    except (KeyError, TypeError):
+        return []
+    lcp = audits.get("largest-contentful-paint") or {}
+    ms = lcp.get("numericValue")
+    if not isinstance(ms, (int, float)) or ms <= 2500:
+        return []
+    anzeige = lcp.get("displayValue") or f"{ms / 1000:.1f} s".replace(".", ",")
+    knoten = _lcp_element(audits)
+    snippet = knoten.get("snippet", "")
+    label = knoten.get("nodeLabel") or knoten.get("selector") or "unbekannt"
+    bild = _bild_url(snippet)
+    ist_img = snippet.lstrip().lower().startswith("<img")
+    hintergrund = bool(bild) and not ist_img
+    lazy = ('loading="lazy"' in snippet or
+            (audits.get("lcp-lazy-loaded") or {}).get("score") == 0)
+    priorisiert = 'fetchpriority="high"' in snippet
+    breite = re.search(r'\bwidth="(\d+)"', snippet)
+    zu_gross = (_in_audit(audits, "uses-responsive-images", bild)
+                or (breite is not None and int(breite.group(1)) >= 1600))
+    altes_format = bool(re.search(r"\.(jpe?g|png)(\?|$)", bild, re.I)) or \
+        _in_audit(audits, "modern-image-formats", bild)
+
+    schritte: list[str] = []
+    en: list[str] = []
+    if hintergrund:
+        schritte.append(
+            "Das Bild als <img> statt als CSS-Hintergrund einbinden oder per "
+            '<link rel="preload" as="image" fetchpriority="high"> vorladen – '
+            "ein Hintergrundbild entdeckt der Browser erst, wenn das CSS "
+            "geladen ist.")
+        en.append("Embed the image as <img> instead of a CSS background, or "
+                  'preload it with <link rel="preload" as="image" '
+                  'fetchpriority="high"> – the browser only discovers a '
+                  "background image once the CSS has loaded.")
+    if lazy:
+        schritte.append('loading="lazy" vom LCP-Bild entfernen – es liegt im '
+                        "sichtbaren Bereich und muss sofort laden.")
+        en.append('Remove loading="lazy" from the LCP image – it is above '
+                  "the fold and must load immediately.")
+    if ist_img and not priorisiert:
+        schritte.append('fetchpriority="high" am LCP-Bild setzen.')
+        en.append('Set fetchpriority="high" on the LCP image.')
+    if zu_gross:
+        schritte.append(
+            "Größe für Mobilgeräte reduzieren: per srcset/sizes Varianten um "
+            "800–1200 px Breite ausliefern"
+            + (f" (ausgeliefert werden {breite.group(1)} px)" if breite else "")
+            + ".")
+        en.append("Reduce the size for mobile: serve variants around "
+                  "800–1200 px wide via srcset/sizes"
+                  + (f" ({breite.group(1)} px are served)" if breite else "")
+                  + ".")
+    if altes_format:
+        schritte.append("Das Bild als WebP oder AVIF ausliefern.")
+        en.append("Serve the image as WebP or AVIF.")
+    if not schritte:
+        schritte.append("Serverantwortzeit und render-blockierende Ressourcen "
+                        "vor dem LCP-Element prüfen (siehe Einzelmaßnahmen).")
+        en.append("Check server response time and render-blocking "
+                  "resources ahead of the LCP element (see individual "
+                  "actions).")
+
+    sev = Severity.HIGH if ms > 4000 else Severity.MEDIUM
+    belege = [f"LCP mobil: {anzeige} (gut bis 2,5 s)", f"Element: {label}"]
+    if bild:
+        belege.append(f"Bild: {bild}")
+    if snippet:
+        belege.append(f"Markup: {snippet[:300]}")
+    return [Finding(
+        id="perf.lcp", category=C, severity=sev,
+        title=f"Größtes Element lädt mobil zu langsam ({anzeige})",
+        werte={"lcp": anzeige, "element": label,
+               "massnahmen_en": " ".join(en)},
+        summary=f"Der Largest Contentful Paint ist der Moment, in dem ein "
+                f"Besucher die Seite als „da“ empfindet. Mobil liegt er bei "
+                f"{anzeige}; Google nennt bis 2,5 s gut. Das größte Element ist "
+                f"{label}.",
+        evidence=belege,
+        recommendation=" ".join(schritte),
+        effort_hours=(0.5, 2.0), tags=["frontend"], claude_fixable=True,
+        fix_prompt="Optimiere das LCP-Element der Startseite: " + " ".join(schritte),
+        references=["https://web.dev/articles/optimize-lcp"])]
+
+
 def _psi(ctx: Context) -> list[Finding]:
     # Der Bericht zeigt die Zahlen selbst, nicht nur die Befundtexte. Die
     # Ablage passiert in jedem Fall – auch beim Fehlschlag, damit der
-    # Bericht den Grund nennen kann, statt den Abschnitt wegzulassen.
-    if not ctx.config.psi_api_key:
-        ctx.extra["psi"] = psi_daten(None, "", schluessel_da=False)
-        # Kein Schluessel heisst: Es gibt keine Lighthouse- und keine
-        # Felddaten. Das gehoert in den Bericht, sonst sieht es aus, als
-        # waere gemessen und nichts gefunden worden.
-        return [Finding(
-            id="perf.psi.kein_schluessel", category=C, severity=Severity.INFO,
-            title="Lighthouse und Core Web Vitals nicht abgerufen",
-            summary="Für die Messung mit Google Lighthouse und die Felddaten "
-                    "echter Nutzer wird ein PageSpeed-Insights-Schlüssel "
-                    "benötigt. Ohne ihn beruhen die Performance-Angaben nur "
-                    "auf dem, was sich am Server und am Markup ablesen lässt.",
-            effort_hours=(0, 0), tags=["devops"], automated=False,
-            manual_check="PSI_API_KEY in der Umgebung hinterlegen "
-                         "(Google Cloud Console, PageSpeed Insights API).")]
-
-    data, grund = _psi_abrufen(ctx)
-    ctx.extra["psi"] = psi_daten(data, grund, schluessel_da=True)
+    # Bericht etwas sagen kann, statt den Abschnitt wegzulassen.
+    data, grund, art = _psi_abrufen(ctx)
     if not data:
+        if art == ZIEL:
+            # Das betrifft die Seite des Kunden: Er soll es lesen.
+            ctx.extra["psi"] = psi_daten(None, grund, schluessel_da=True, art=art)
+            return [Finding(
+                id="perf.psi.fehler", category=C, severity=Severity.INFO,
+                title="PageSpeed Insights konnte die Seite nicht messen",
+                werte={"grund": grund},
+                summary=f"Google konnte die Startseite nicht laden. {grund} "
+                        "Die übrigen Performance-Befunde sind davon unberührt.",
+                effort_hours=(0, 0), tags=["devops"], automated=False,
+                manual_check="Prüfen, ob die Startseite ohne Anmeldung, "
+                             "Geo-Sperre oder Bot-Schutz erreichbar ist.")]
+        # Schluessel, Kontingent, Netz: unser Problem. Der Kunde liest nur,
+        # dass die Messung nachgereicht wird; der Betreiber bekommt den Grund.
+        ctx.extra["psi"] = psi_daten(None, NACHREICHEN, schluessel_da=True, art=art)
+        if art == KONFIG:
+            ctx.extra.setdefault("admin_alarme", []).append(
+                {"art": "psi_config_error", "grund": grund})
         return [Finding(
-            id="perf.psi.fehler", category=C, severity=Severity.INFO,
-            title="PageSpeed Insights nicht erreichbar",
-            werte={"grund": grund},
-            summary="Die Abfrage bei Google lieferte kein verwertbares "
-                    f"Ergebnis. {grund} Die übrigen Performance-Befunde sind "
-                    "davon unberührt.",
-            effort_hours=(0, 0), tags=["devops"], automated=False,
-            manual_check="Schlüssel in der Google Cloud Console prüfen: "
-                         "API-Beschränkung auf die PageSpeed Insights API und "
-                         "IP-Beschränkung auf die ausgehende Adresse des "
-                         "Servers, IPv4 und IPv6.")]
+            id="perf.psi.nachgereicht", category=C, severity=Severity.INFO,
+            title="Ladezeitmessung wird nachgereicht",
+            summary=NACHREICHEN, effort_hours=(0, 0), tags=["frontend"],
+            automated=False)]
 
-    return _feld(data) + _lab(data) + _massnahmen(data)
+    ctx.extra["psi"] = psi_daten(data, "", schluessel_da=True)
+    return _feld(data) + _lab(data) + _lcp(data) + _massnahmen(data)
 
 
 def run(ctx: Context) -> list[Finding]:

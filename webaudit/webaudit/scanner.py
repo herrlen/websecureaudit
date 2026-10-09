@@ -171,6 +171,9 @@ def scan(target: str, config: Config | None = None,
         "psi": ctx.extra.get("psi") or {"abgerufen": False,
                                         "schluessel_da": False, "grund": ""},
         "counts": golive.summary_counts(result),
+        # Fehler auf unserer Seite (PSI-Schluessel, Kontingent): gehen an den
+        # Betreiber, nie in den Kundenbericht.
+        "admin_alarme": ctx.extra.get("admin_alarme", []),
     })
     result.finished_at = dt.datetime.now().isoformat(timespec="seconds")
     result.duration_s = time.monotonic() - started

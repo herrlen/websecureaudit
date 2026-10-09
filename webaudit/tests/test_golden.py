@@ -91,12 +91,12 @@ def test_char_titel_home():
 # =========================================================================
 # A1 – PageSpeed Insights
 # =========================================================================
-ADMIN_TEXTE = ("Cloud Console", "IP-Beschränkung", "öffentlich erreichbar",
-               "API key", "Schlüssel", "HTTP 400")
+ADMIN_TEXTE = ("Cloud Console", "IP-Beschränkung", "muss öffentlich erreichbar",
+               "API key", "PSI_API_KEY", "PageSpeed-Schnittstelle",
+               "Schlüssel abgelehnt", "Kontingent", "HTTP 400")
 
 
 @BEIDE
-@offen("A1")
 def test_a1_kein_admintext_im_kundenbericht(domain):
     l = lauf(domain, "abgelaufen")
     for text in ADMIN_TEXTE:
@@ -104,21 +104,18 @@ def test_a1_kein_admintext_im_kundenbericht(domain):
 
 
 @BEIDE
-@offen("A1")
 def test_a1_admin_alarm_bei_abgelaufenem_schluessel(domain):
     alarme = lauf(domain, "abgelaufen").result.meta.get("admin_alarme") or []
     assert any(a["art"] == "psi_config_error" for a in alarme)
 
 
 @BEIDE
-@offen("A1")
 def test_a1_kunde_liest_nachreichung(domain):
     assert "wird nachgereicht" in lauf(domain, "abgelaufen").pdf_text
 
 
 @pytest.mark.parametrize("domain,bild", [
     (PROX, "stage.jpg"), (CHAR, "Charcoal24-BBQ-Tisch-scaled.webp")])
-@offen("A1", "LCP-Element und konkrete Maßnahme")
 def test_a1_lcp_befund_nennt_element(domain, bild):
     f = lauf(domain, "ok").befund("perf.lcp")
     assert f is not None and f.is_issue
@@ -128,7 +125,6 @@ def test_a1_lcp_befund_nennt_element(domain, bild):
     assert "fetchpriority" in massnahme or domain == CHAR
 
 
-@offen("A1", "charcoal24 hat fetchpriority schon – nicht noch einmal empfehlen")
 def test_a1_lcp_keine_erledigte_massnahme():
     f = lauf(CHAR, "ok").befund("perf.lcp")
     assert 'fetchpriority="high"' not in f.recommendation

@@ -727,8 +727,73 @@ def _run_audit(domain: str, empfaenger: str = "") -> tuple[bytes, dict, dict]:
                                       absender=MAIL_SENDER_NAME),
             "text": render_email_text(result, summary, plan, claude),
             "verdict": result.gate.verdict if result.gate else "REVIEW_REQUIRED",
+            # Nur fuer den Betreiber, wird nie verschickt
+            "admin_alarme": result.meta.get("admin_alarme", []),
         }
     return pdf, summary, mail
+
+
+
+
+def _alarme_behandeln(domain: str, empfaenger: str, mail: dict) -> bool:
+    """Meldet Admin-Alarme eines Laufs. True heisst: Bericht zurueckhalten."""
+    import alarm
+
+    zurueckhalten = False
+    for eintrag in mail.get("admin_alarme") or []:
+        if eintrag.get("art") == "psi_config_error":
+            # PSI_BEI_KONFIGFEHLER: "nachreichen" (Standard) schickt den
+            # Bericht mit neutralem Hinweis, "zurueckhalten" haelt ihn an,
+            # bis der Betreiber die Pruefung erneut anstoesst.
+            halten = os.getenv("PSI_BEI_KONFIGFEHLER",
+                               "nachreichen") == "zurueckhalten"
+            betreff, text = alarm.psi_text(eintrag.get("grund", ""), domain,
+                                           empfaenger, zurueckgehalten=halten)
+            alarm.melden("psi_config_error", betreff, text)
+            zurueckhalten = zurueckhalten or halten
+        else:
+            alarm.melden(eintrag.get("art", "unbekannt"),
+                         f"Alarm aus dem Lauf für {domain}",
+                         json.dumps(eintrag, ensure_ascii=False))
+    return zurueckhalten
+
+
+_PSI_GESUNDHEIT_GUELTIG = 3600
+
+
+def _psi_gesundheit(erzwingen: bool = False) -> bool:
+    """Prueft den PSI-Schluessel, hoechstens einmal pro Stunde.
+
+    Laeuft beim Start und vor jedem Stapel von Auftraegen. Ein kaputter
+    Schluessel faellt so auf, bevor der erste Kunde einen Bericht ohne
+    Messung bekommt – und nicht erst, wenn jemand den Bericht liest.
+    """
+    import alarm
+    from webaudit.checks.performance import psi_schluessel_pruefen
+    from webaudit.config import Config
+    from webaudit.http import Client
+
+    datei = Path(os.environ.get("DATEN_DIR", Path(__file__).resolve().parent
+                                / "daten")) / "psi_gesundheit.json"
+    jetzt = time.time()
+    if not erzwingen:
+        try:
+            stand = json.loads(datei.read_text(encoding="utf-8"))
+            if jetzt - stand.get("zeit", 0) < _PSI_GESUNDHEIT_GUELTIG:
+                return bool(stand.get("ok"))
+        except (OSError, ValueError):
+            pass
+    config = Config.load(user_agent=AUDIT_USER_AGENT)
+    ok, grund = psi_schluessel_pruefen(config.psi_api_key, Client(config))
+    try:
+        datei.parent.mkdir(parents=True, exist_ok=True)
+        datei.write_text(json.dumps({"zeit": jetzt, "ok": ok}), encoding="utf-8")
+    except OSError:
+        _LOG.warning("PSI-Gesundheit nicht speicherbar: %s", datei)
+    if not ok:
+        betreff, text = alarm.psi_text(grund)
+        alarm.melden("psi_config_error", betreff, text)
+    return ok
 
 
 def _audit_worker() -> None:
@@ -741,6 +806,9 @@ def _audit_worker() -> None:
         domain, recipient, sprache = _audit_queue.get()
         try:
             report, summary, mail = _run_audit(domain, recipient)
+            if _alarme_behandeln(domain, recipient, mail):
+                _LOG.warning("Bericht für %s zurückgehalten", domain)
+                continue
             _send_report_mail(recipient, domain, report, summary, mail)
             _LOG.info("Bericht für %s versendet (%s/100)", domain, summary["overall"])
         except Exception as exc:  # noqa: BLE001 - der Worker darf nie sterben
@@ -3796,6 +3864,9 @@ def create_app() -> WebSecureAuditApp:
 def main() -> None:
     _load_env_file()
     app = create_app()
+    # Schluessel beim Start pruefen, ohne den Start aufzuhalten
+    threading.Thread(target=lambda: _psi_gesundheit(erzwingen=True),
+                     daemon=True, name="psi-gesundheit").start()
     app.run(host="0.0.0.0", port=int(os.getenv("PORT", "8000")))
 
 
