@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import urllib.parse as urlparse
 
 from ..context import Context
 from ..sprachhilfen import plural
@@ -331,8 +332,14 @@ def psi_schluessel_pruefen(key: str | None, client) -> tuple[bool, str]:
         return True, ""
     meldung = (seite.html or "")[:2000].replace(key, "<Schlüssel>")
     if psi_fehlerart(seite.status, "", seite.error, meldung) == KONFIG:
-        return False, (f"HTTP {seite.status}: {meldung[:300]}" if seite.status
-                       else f"Google nicht erreichbar: {seite.error}")
+        # Nur Googles eigentliche Meldung, nicht das abgeschnittene JSON
+        try:
+            import json as _json
+            text = (_json.loads(seite.html).get("error") or {}).get("message") or meldung
+        except Exception:  # noqa: BLE001
+            text = meldung
+        return False, (f"HTTP {seite.status}: {text.replace(key, '<Schlüssel>')[:400]}"
+                       if seite.status else f"Google nicht erreichbar: {seite.error}")
     return True, ""
 
 
@@ -447,6 +454,32 @@ def _feld(data: dict) -> list[Finding]:
         references=["https://web.dev/articles/vitals"])]
 
 
+def _chancen(audits: dict) -> list[tuple[float, str, dict, float]]:
+    """(ms, Kennung, Audit, Bytes) je Einzelmaßnahme mit mindestens 150 ms.
+
+    Lighthouse bis 12: Audits vom Typ „opportunity“ mit overallSavingsMs.
+    Lighthouse 13: „Insights“ (…-insight) mit metricSavings für LCP/FCP –
+    viele der alten Opportunity-Audits gibt es dort nicht mehr.
+    """
+    chancen = []
+    for kennung, audit in audits.items():
+        details = audit.get("details") or {}
+        if details.get("type") == "opportunity":
+            gewinn = float(details.get("overallSavingsMs") or 0)
+            bytes_ = float(details.get("overallSavingsBytes") or 0)
+        elif kennung.endswith("-insight") and audit.get("score") == 0:
+            ersparnis = audit.get("metricSavings") or {}
+            gewinn = float(max(ersparnis.get("LCP") or 0, ersparnis.get("FCP") or 0))
+            bytes_ = float(sum((p.get("wastedBytes") or 0) for p in details.get("items") or []
+                               if isinstance(p, dict)))
+        else:
+            continue
+        if gewinn < 150:      # unter einer Sechstelsekunde lohnt der Aufwand nicht
+            continue
+        chancen.append((gewinn, kennung, audit, bytes_))
+    return chancen
+
+
 def _massnahmen(data: dict) -> list[Finding]:
     """Die Einzelmaßnahmen aus Lighthouse, nach Zeitgewinn sortiert."""
     try:
@@ -454,34 +487,27 @@ def _massnahmen(data: dict) -> list[Finding]:
     except (KeyError, TypeError):
         return []
 
-    chancen = []
-    for kennung, audit in audits.items():
-        details = audit.get("details") or {}
-        if details.get("type") != "opportunity":
-            continue
-        gewinn = details.get("overallSavingsMs") or 0
-        if gewinn < 150:      # unter einer Sechstelsekunde lohnt der Aufwand nicht
-            continue
-        chancen.append((gewinn, kennung, audit))
+    chancen = [(g, k, a) for g, k, a, _ in _chancen(audits)]
 
     if not chancen:
         return []
     chancen.sort(reverse=True, key=lambda c: c[0])
 
     zeilen = []
+    bytes_je = {k: b for _, k, _, b in _chancen(audits)}
     for gewinn, kennung, audit in chancen:
-        bytes_ = (audit.get("details") or {}).get("overallSavingsBytes") or 0
+        bytes_ = bytes_je.get(kennung) or 0
         zusatz = f", {bytes_ / 1024:.0f} KB" if bytes_ else ""
         zeilen.append(f"{audit.get('title', kennung)}: "
-                      f"rund {gewinn / 1000:.1f} s{zusatz}")
+                      f"rund {_zahl(gewinn / 1000, 1)} s{zusatz}")
 
     gesamt = sum(c[0] for c in chancen) / 1000
     sev = (Severity.HIGH if gesamt >= 4 else Severity.MEDIUM if gesamt >= 1.5
            else Severity.LOW)
     return [Finding(
         id="perf.massnahmen", category=C, severity=sev,
-        title=f"{plural(len(chancen), "Einzelmaßnahme mit rund", "Einzelmaßnahmen mit rund")} {gesamt:.1f} s Zeitgewinn",
-            werte={"anzahl": len(chancen), "sekunden": f"{gesamt:.1f}"},
+        title=f"{plural(len(chancen), "Einzelmaßnahme mit rund", "Einzelmaßnahmen mit rund")} {_zahl(gesamt, 1)} s Zeitgewinn",
+            werte={"anzahl": len(chancen), "sekunden": f"{_zahl(gesamt, 1)}"},
         summary="Lighthouse beziffert, was jede Maßnahme einspart. Die Summe "
                 "ist eine Obergrenze – die Posten überschneiden sich teilweise.",
         evidence=zeilen,
@@ -637,21 +663,13 @@ def _massnahmen_daten(data: dict) -> dict:
         audits = data["lighthouseResult"]["audits"]
     except (KeyError, TypeError):
         return {"posten": [], "summe_s": 0.0}
-    chancen = []
-    for kennung, audit in audits.items():
-        details = audit.get("details") or {}
-        if details.get("type") != "opportunity":
-            continue
-        gewinn = details.get("overallSavingsMs") or 0
-        if gewinn < 150:
-            continue
-        chancen.append({
-            "kennung": kennung,
-            "titel": audit.get("title", kennung),
-            "beschreibung": _ohne_markdown(audit.get("description", "")),
-            "sekunden": round(gewinn / 1000, 1),
-            "kb": round((details.get("overallSavingsBytes") or 0) / 1024),
-        })
+    chancen = [{
+        "kennung": kennung,
+        "titel": audit.get("title", kennung),
+        "beschreibung": _ohne_markdown(audit.get("description", "")),
+        "sekunden": round(gewinn / 1000, 1),
+        "kb": round(bytes_ / 1024),
+    } for gewinn, kennung, audit, bytes_ in _chancen(audits)]
     chancen.sort(reverse=True, key=lambda c: c["sekunden"])
     return {"posten": chancen,
             "summe_s": round(sum(c["sekunden"] for c in chancen), 1)}
@@ -707,7 +725,16 @@ def psi_daten(data: dict | None, grund: str, schluessel_da: bool,
 
 
 def _lcp_element(audits: dict) -> dict:
-    """Das LCP-Element aus Lighthouse (Format ab Lighthouse 10 und davor)."""
+    """Das LCP-Element – Lighthouse 13 (Insights) und älter (eigenes Audit).
+
+    Seit Lighthouse 13 steht es in `lcp-breakdown-insight` bzw.
+    `lcp-discovery-insight`; das Audit `largest-contentful-paint-element`
+    gibt es dort nicht mehr (gesehen am 2026-10-10 in echten Antworten).
+    """
+    for kennung in ("lcp-breakdown-insight", "lcp-discovery-insight"):
+        for eintrag in ((audits.get(kennung) or {}).get("details") or {}).get("items") or []:
+            if isinstance(eintrag, dict) and ("snippet" in eintrag or "nodeLabel" in eintrag):
+                return eintrag
     details = (audits.get("largest-contentful-paint-element") or {}).get(
         "details") or {}
     tabellen = details.get("items") or []
@@ -721,6 +748,34 @@ def _lcp_element(audits: dict) -> dict:
     return {}
 
 
+def _lcp_pruefliste(audits: dict) -> dict[str, bool]:
+    """priorityHinted, eagerlyLoaded, requestDiscoverable (Lighthouse 13)."""
+    for eintrag in ((audits.get("lcp-discovery-insight") or {}).get("details") or {}).get("items") or []:
+        if isinstance(eintrag, dict) and eintrag.get("type") == "checklist":
+            return {k: bool((v or {}).get("value"))
+                    for k, v in (eintrag.get("items") or {}).items()}
+    return {}
+
+
+def _lcp_phasen(audits: dict) -> dict[str, float]:
+    """Zeitanteile des LCP in ms: timeToFirstByte, resourceLoadDelay,
+    resourceLoadDuration, elementRenderDelay."""
+    for eintrag in ((audits.get("lcp-breakdown-insight") or {}).get("details") or {}).get("items") or []:
+        if isinstance(eintrag, dict) and eintrag.get("type") == "table":
+            return {z.get("subpart", ""): float(z.get("duration") or 0)
+                    for z in eintrag.get("items") or []}
+    return {}
+
+
+def _blockierend(audits: dict) -> list[tuple[str, float]]:
+    """Render-blockierende Dateien mit verlorener Zeit, größte zuerst."""
+    posten = ((audits.get("render-blocking-insight") or {}).get("details") or {}).get("items") \
+        or ((audits.get("render-blocking-resources") or {}).get("details") or {}).get("items") or []
+    raus = [(str(p.get("url", "")), float(p.get("wastedMs") or 0))
+            for p in posten if isinstance(p, dict) and p.get("url")]
+    return sorted(raus, key=lambda p: -p[1])
+
+
 def _bild_url(snippet: str) -> str:
     m = (re.search(r'\bsrc="([^"]+)"', snippet)
          or re.search(r"url\((['\"]?)([^)'\"]+)\1\)", snippet))
@@ -729,17 +784,35 @@ def _bild_url(snippet: str) -> str:
     return m.group(m.lastindex)
 
 
-def _in_audit(audits: dict, kennung: str, url: str) -> bool:
-    posten = ((audits.get(kennung) or {}).get("details") or {}).get("items") or []
-    return bool(url) and any(url in str(p.get("url", "")) for p in posten)
+def _bildlieferung(audits: dict, bild: str, selektor: str) -> float:
+    """Einsparbare Bytes am LCP-Bild laut Lighthouse (0, wenn nicht genannt)."""
+    stamm = bild.rstrip("…").split("?")[0]
+    for kennung in ("image-delivery-insight", "uses-responsive-images",
+                    "modern-image-formats"):
+        for p in ((audits.get(kennung) or {}).get("details") or {}).get("items") or []:
+            if not isinstance(p, dict):
+                continue
+            knoten = p.get("node") or {}
+            url = str(p.get("url", ""))
+            if (stamm and url.startswith(stamm)) or (
+                    selektor and knoten.get("selector") == selektor):
+                return float(p.get("wastedBytes") or 0)
+    return 0.0
+
+
+def _kurz(url: str) -> str:
+    teile = urlparse.urlparse(url)
+    pfad = teile.path.rsplit("/", 1)[-1] or teile.path
+    return f"{teile.netloc}/…/{pfad}" if teile.path.count("/") > 1 else f"{teile.netloc}{teile.path}"
 
 
 def _lcp(data: dict) -> list[Finding]:
-    """Das größte sichtbare Element mobil – benannt, mit passenden Maßnahmen.
+    """Das größte Element mobil – benannt, mit Ursache und passenden Maßnahmen.
 
-    Der Laborwert allein sagt nur „zu langsam“. Was der Betreiber braucht,
-    ist das Element (fast immer das Titelbild) und was genau daran fehlt.
-    Maßnahmen, die schon umgesetzt sind, werden nicht noch einmal empfohlen.
+    Die Ursache folgt aus den Zeitanteilen (Lighthouse 13): Viel
+    Render-Verzögerung heißt blockierende CSS/JS/Schriften, lange Ladedauer
+    heißt zu großes Bild, lange Serverzeit heißt Cache. Was schon umgesetzt
+    ist (fetchpriority, kein Lazy-Load), wird nicht noch einmal empfohlen.
     """
     try:
         audits = data["lighthouseResult"]["audits"]
@@ -755,18 +828,45 @@ def _lcp(data: dict) -> list[Finding]:
     label = knoten.get("nodeLabel") or knoten.get("selector") or "unbekannt"
     bild = _bild_url(snippet)
     ist_img = snippet.lstrip().lower().startswith("<img")
+    ist_bild = ist_img or bool(bild)
     hintergrund = bool(bild) and not ist_img
-    lazy = ('loading="lazy"' in snippet or
-            (audits.get("lcp-lazy-loaded") or {}).get("score") == 0)
-    priorisiert = 'fetchpriority="high"' in snippet
+    pruef = _lcp_pruefliste(audits)
+    phasen = _lcp_phasen(audits)
+    blockiert = _blockierend(audits)
+    lazy = ('loading="lazy"' in snippet
+            or pruef.get("eagerlyLoaded") is False
+            or (audits.get("lcp-lazy-loaded") or {}).get("score") == 0)
+    priorisiert = 'fetchpriority="high"' in snippet or pruef.get("priorityHinted") is True
     breite = re.search(r'\bwidth="(\d+)"', snippet)
-    zu_gross = (_in_audit(audits, "uses-responsive-images", bild)
-                or (breite is not None and int(breite.group(1)) >= 1600))
-    altes_format = bool(re.search(r"\.(jpe?g|png)(\?|$)", bild, re.I)) or \
-        _in_audit(audits, "modern-image-formats", bild)
+    einsparung = _bildlieferung(audits, bild, knoten.get("selector", "")) if ist_bild else 0
+    zu_gross = einsparung > 50_000 or (breite is not None and int(breite.group(1)) >= 1600)
+    altes_format = bool(re.search(r"\.(jpe?g|png)(\?|…|$)", bild, re.I))
+    render_lastig = phasen.get("elementRenderDelay", 0) >= max(
+        phasen.get("resourceLoadDuration", 0), phasen.get("timeToFirstByte", 0), 600)
+    server_lastig = phasen.get("timeToFirstByte", 0) >= 800
 
     schritte: list[str] = []
     en: list[str] = []
+    if blockiert and (render_lastig or not ist_bild):
+        top = blockiert[:4]
+        schritte.append(
+            "Render-blockierende Dateien im <head> entschärfen – sie halten die "
+            "Darstellung auf: " + ", ".join(
+                f"{_kurz(u)} (~{_zahl(w / 1000, 1)} s)" for u, w in top) + ".")
+        en.append("Defuse the render-blocking files in the <head> – they hold up "
+                  "rendering: " + ", ".join(_kurz(u) for u, _ in top) + ".")
+        if any("fonts.googleapis.com" in u for u, _ in blockiert):
+            schritte.append("Google Fonts lokal hosten – das beseitigt zugleich den "
+                            "Datenschutz-Befund zu Google Fonts.")
+            en.append("Host Google Fonts locally – that also resolves the data "
+                      "protection finding on Google Fonts.")
+        if any("jquery-migrate" in u for u, _ in blockiert):
+            schritte.append("jQuery Migrate abschalten, sobald kein Plugin es mehr braucht.")
+            en.append("Switch off jQuery Migrate once no plugin needs it any more.")
+        schritte.append("CSS und Skripte im Optimierungs- bzw. Cache-Plugin verzögert "
+                        "oder asynchron laden lassen (kritisches CSS inline).")
+        en.append("Let the optimisation or cache plugin load CSS and scripts deferred "
+                  "or asynchronously (critical CSS inline).")
     if hintergrund:
         schritte.append(
             "Das Bild als <img> statt als CSS-Hintergrund einbinden oder per "
@@ -777,7 +877,7 @@ def _lcp(data: dict) -> list[Finding]:
                   'preload it with <link rel="preload" as="image" '
                   'fetchpriority="high"> – the browser only discovers a '
                   "background image once the CSS has loaded.")
-    if lazy:
+    if ist_bild and lazy:
         schritte.append('loading="lazy" vom LCP-Bild entfernen – es liegt im '
                         "sichtbaren Bereich und muss sofort laden.")
         en.append('Remove loading="lazy" from the LCP image – it is above '
@@ -785,19 +885,29 @@ def _lcp(data: dict) -> list[Finding]:
     if ist_img and not priorisiert:
         schritte.append('fetchpriority="high" am LCP-Bild setzen.')
         en.append('Set fetchpriority="high" on the LCP image.')
-    if zu_gross:
+    if ist_bild and pruef.get("requestDiscoverable") is False and not hintergrund:
+        schritte.append("Das LCP-Bild direkt im HTML ausliefern statt per JavaScript "
+                        "nachzuladen.")
+        en.append("Deliver the LCP image directly in the HTML instead of loading "
+                  "it via JavaScript.")
+    if ist_bild and zu_gross:
         schritte.append(
             "Größe für Mobilgeräte reduzieren: per srcset/sizes Varianten um "
             "800–1200 px Breite ausliefern"
             + (f" (ausgeliefert werden {breite.group(1)} px)" if breite else "")
-            + ".")
+            + (f"; Lighthouse schätzt {einsparung / 1024:.0f} KiB Einsparung"
+               if einsparung else "") + ".")
         en.append("Reduce the size for mobile: serve variants around "
                   "800–1200 px wide via srcset/sizes"
                   + (f" ({breite.group(1)} px are served)" if breite else "")
                   + ".")
-    if altes_format:
+    if ist_bild and altes_format:
         schritte.append("Das Bild als WebP oder AVIF ausliefern.")
         en.append("Serve the image as WebP or AVIF.")
+    if server_lastig:
+        schritte.append("Serverantwort beschleunigen: Seiten-Cache aktivieren "
+                        "(z. B. LiteSpeed Cache, WP Rocket).")
+        en.append("Speed up the server response: enable a page cache.")
     if not schritte:
         schritte.append("Serverantwortzeit und render-blockierende Ressourcen "
                         "vor dem LCP-Element prüfen (siehe Einzelmaßnahmen).")
@@ -806,9 +916,16 @@ def _lcp(data: dict) -> list[Finding]:
                   "actions).")
 
     sev = Severity.HIGH if ms > 4000 else Severity.MEDIUM
-    belege = [f"LCP mobil: {anzeige} (gut bis 2,5 s)", f"Element: {label}"]
+    belege = [f"LCP mobil: {anzeige} (gut bis 2,5 s)",
+              f"Element: {label}" + ("" if ist_bild else " (Text)")]
     if bild:
         belege.append(f"Bild: {bild}")
+    namen = {"timeToFirstByte": "Serverantwort", "resourceLoadDelay": "Verzögerung bis zum Laden",
+             "resourceLoadDuration": "Ladedauer", "elementRenderDelay": "Render-Verzögerung"}
+    if phasen:
+        belege.append("Zeitanteile: " + ", ".join(
+            f"{namen.get(k, k)} {_zahl(v / 1000, 1)} s"
+            for k, v in phasen.items() if v >= 50))
     if snippet:
         belege.append(f"Markup: {snippet[:300]}")
     return [Finding(
@@ -819,7 +936,7 @@ def _lcp(data: dict) -> list[Finding]:
         summary=f"Der Largest Contentful Paint ist der Moment, in dem ein "
                 f"Besucher die Seite als „da“ empfindet. Mobil liegt er bei "
                 f"{anzeige}; Google nennt bis 2,5 s gut. Das größte Element ist "
-                f"{label}.",
+                f"{'das Bild' if ist_bild else 'der Text'} „{label}“.",
         evidence=belege,
         recommendation=" ".join(schritte),
         effort_hours=(0.5, 2.0), tags=["frontend"], claude_fixable=True,

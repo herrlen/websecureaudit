@@ -114,15 +114,22 @@ def test_a1_kunde_liest_nachreichung(domain):
     assert "wird nachgereicht" in lauf(domain, "abgelaufen").pdf_text
 
 
-@pytest.mark.parametrize("domain,bild", [
-    (PROX, "stage.jpg"), (CHAR, "Charcoal24-BBQ-Tisch-scaled.webp")])
-def test_a1_lcp_befund_nennt_element(domain, bild):
-    f = lauf(domain, "ok").befund("perf.lcp")
-    assert f is not None and f.is_issue
-    assert bild in f.summary + " ".join(f.evidence)
-    massnahme = f.recommendation
-    assert re.search(r"WebP|AVIF|Größe|srcset", massnahme)
-    assert "fetchpriority" in massnahme or domain == CHAR
+def test_a1_lcp_prox_text_und_blockierende_dateien():
+    """Echte Messung: Das größte Element ist ein Textabsatz, die Zeit geht
+    in der Render-Verzögerung verloren – nicht im Titelbild."""
+    f = lauf(PROX, "ok").befund("perf.lcp")
+    assert f is not None and f.severity.key == "high"
+    assert "Großhandelspartner" in f.summary and "(Text)" in " ".join(f.evidence)
+    assert "Render-blockierende" in f.recommendation
+    assert "Google Fonts lokal" in f.recommendation
+    assert "srcset" not in f.recommendation
+
+
+def test_a1_lcp_char_bild_zu_gross():
+    f = lauf(CHAR, "ok").befund("perf.lcp")
+    assert f is not None and f.severity.key == "high"
+    assert "Charcoal24-BBQ-Tisch" in " ".join(f.evidence)
+    assert "srcset" in f.recommendation and "2560 px" in f.recommendation
 
 
 def test_a1_lcp_keine_erledigte_massnahme():

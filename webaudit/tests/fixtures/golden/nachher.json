@@ -1,6 +1,6 @@
 {
   "version": "1.20.0",
-  "hinweis": "Stand nach 1.20.0, derselbe Mitschnitt wie vorher.json. 'kosten_*' ist die technische Umsetzung; Dokumentationspaket und Bedingtes stehen getrennt.",
+  "hinweis": "Stand nach 1.20.0, derselbe Mitschnitt wie vorher.json. 'kosten_*' ist die technische Umsetzung; Dokumentationspaket und Bedingtes stehen getrennt. Szenario 'ok' mit echter PSI-Antwort vom 2026-10-10.",
   "laeufe": {
     "proximaham": {
       "abgelaufen": {

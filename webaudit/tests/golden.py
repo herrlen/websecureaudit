@@ -7,14 +7,15 @@ prüfen Befunde, Kennzahlen und die Texte, die ein Kunde liest.
 PSI-Szenarien:
 - "abgelaufen": Google lehnt den Schlüssel mit HTTP 400 ab – der Zustand
   der Kundenberichte vom 09.10.2026.
-- "ok": eine Messung mit den Werten aus Lens manuellen Läufen. Die Antwort
-  ist im Lighthouse-Format nachgebaut (die anonyme Abfrage war am Tag der
-  Aufnahme ausgeschöpft); das LCP-Element ist das Titelbild der Startseite
-  aus dem Mitschnitt.
+- "ok": die echte PSI-Antwort (mobil, Lighthouse 13.5), am 2026-10-10 vom
+  Server abgerufen: proximaham 74 / LCP 5,9 s (Textabsatz, gebremst durch
+  render-blockierende Dateien), charcoal24 61 / LCP 9,5 s (2560-px-Bild).
+  Die frühere Nachbildung (`psi_antwort`) bleibt als Rückfall.
 """
 from __future__ import annotations
 
 import functools
+import gzip
 import io
 import json
 import re
@@ -179,7 +180,12 @@ def _psi_einspielen(band: Band, domain: str, szenario: str) -> None:
                              "reason": "API_KEY_INVALID",
                              "domain": "googleapis.com"}]}})
         else:
-            seite = _seite(url, 200, psi_antwort(domain))
+            # Echte Antwort, am 2026-10-10 vom Server abgerufen (Lighthouse
+            # 13.5); die nachgebaute `psi_antwort` nur, falls sie fehlt.
+            echt = HIER / "fixtures" / "golden" / f"psi_{domain}.json.gz"
+            antwort = (json.loads(gzip.open(echt, "rt", encoding="utf-8").read())
+                       if echt.exists() else psi_antwort(domain))
+            seite = _seite(url, 200, antwort)
         band.http[f"GET {url} redirects=True"] = seite
 
 

@@ -226,6 +226,7 @@ def test_gesundheit_abgelaufener_schluessel():
     client = _Client(400, _fehlerrumpf("API key expired.", 400, "API_KEY_INVALID"))
     ok, grund = perf.psi_schluessel_pruefen("geheim", client)
     assert not ok and "expired" in grund and "geheim" not in grund
+    assert "{" not in grund          # Googles Meldung, nicht das rohe JSON
 
 
 def test_gesundheit_ohne_schluessel():
@@ -382,3 +383,62 @@ def test_ganzer_psi_lauf_liefert_alle_drei():
               "x": _chance("Bilder", 2000)}
     ctx = _Ctx(antwort(feld=messwerte(), audits=audits))
     assert ids(perf._psi(ctx)) == {"perf.crux", "perf.lighthouse", "perf.massnahmen"}
+
+
+# ------------------------------------------------------------------ Lighthouse 13
+def _lh13(ms, knoten, pruef=None, phasen=None, blockiert=None, bilder=None):
+    audits = {
+        "largest-contentful-paint": {"numericValue": ms, "displayValue": "6,0 s"},
+        "lcp-breakdown-insight": {"details": {"type": "list", "items": [
+            {"type": "table", "items": [{"subpart": k, "duration": v}
+                                        for k, v in (phasen or {}).items()]},
+            knoten]}},
+    }
+    if pruef is not None:
+        audits["lcp-discovery-insight"] = {"details": {"type": "list", "items": [
+            {"type": "checklist", "items": {k: {"value": v} for k, v in pruef.items()}},
+            knoten]}}
+    if blockiert:
+        audits["render-blocking-insight"] = {"score": 0, "metricSavings": {"LCP": 1600},
+                                             "details": {"items": [
+            {"url": u, "wastedMs": w} for u, w in blockiert]}}
+    if bilder:
+        audits["image-delivery-insight"] = {"score": 0, "metricSavings": {"LCP": 1500},
+                                            "details": {"items": bilder}}
+    return antwort(audits=audits)
+
+
+def test_lh13_textelement_mit_blockierenden_dateien():
+    """proximaham am 2026-10-10: Textabsatz, 1,4 s Render-Verzögerung."""
+    data = _lh13(5900, {"nodeLabel": "Proxima ist Ihr Partner", "snippet": "<p>"},
+                 phasen={"timeToFirstByte": 2, "elementRenderDelay": 1394},
+                 blockiert=[("https://x.de/wp-includes/js/jquery/jquery.min.js", 1142),
+                            ("https://fonts.googleapis.com/css2?family=Ubuntu", 751)])
+    f = perf._lcp(data)[0]
+    assert "(Text)" in " ".join(f.evidence)
+    assert "jquery.min.js (~1,1 s)" in f.recommendation
+    assert "fonts.googleapis.com" in f.recommendation and "Google Fonts lokal" in f.recommendation
+    assert "srcset" not in f.recommendation and "fetchpriority" not in f.recommendation
+    assert "Render-Verzögerung 1,4 s" in " ".join(f.evidence)
+
+
+def test_lh13_bild_mit_pruefliste():
+    """charcoal24: fetchpriority und eager schon richtig – nicht empfehlen."""
+    snippet = ('<img fetchpriority="high" width="2560" '
+               'src="https://x.de/wp-content/uploads/hero-sca…">')
+    data = _lh13(9500, {"nodeLabel": "Grill", "snippet": snippet, "selector": "img.bg"},
+                 pruef={"priorityHinted": True, "eagerlyLoaded": True,
+                        "requestDiscoverable": True},
+                 phasen={"resourceLoadDuration": 2000, "elementRenderDelay": 300},
+                 bilder=[{"node": {"selector": "img.bg"}, "url": "https://x.de/a.webp",
+                          "wastedBytes": 450_000}])
+    f = perf._lcp(data)[0]
+    assert "srcset" in f.recommendation and "439 KiB" in f.recommendation
+    assert "fetchpriority" not in f.recommendation and "lazy" not in f.recommendation
+
+
+def test_lh13_insights_als_einzelmassnahmen():
+    data = _lh13(3000, {"nodeLabel": "x", "snippet": "<p>"},
+                 blockiert=[("https://x.de/a.css", 900)])
+    befund = nach_id(perf._massnahmen(data), "perf.massnahmen")
+    assert "1.6" in befund.title or "1,6" in befund.title
