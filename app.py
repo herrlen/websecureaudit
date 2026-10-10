@@ -1405,11 +1405,6 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
             {success_box}
           </div>
           <p class="reassure">{T['scan.reassure']}</p>
-          <div class="cta-row">
-            <a class="btn secondary" href="{BEISPIEL_REPORT}">{T['scan.beispiel']}</a>
-            <a class="paypal" href="{PAYPAL_DONATE_URL}" target="_blank"
-               rel="noopener noreferrer">{T['scan.spenden']}</a>
-          </div>
           <!-- Auf schmalen Schirmen stehen Anmelden und Konto anlegen hier
              statt in der Kopfleiste - nach dem Formular, nicht davor. -->
           <div class="mobil-konto">
