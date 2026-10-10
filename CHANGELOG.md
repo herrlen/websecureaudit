@@ -1,5 +1,15 @@
 # Changelog
 
+## webaudit 1.20.1 – 2026-10-10
+
+- **Lighthouse 13:** Der LCP-Befund liest das Element aus den neuen Insights (`lcp-breakdown-insight`, `lcp-discovery-insight`).
+  - Die Ursache folgt aus den Zeitanteilen: render-blockierende Dateien (mit Namen), Bildgröße mit geschätzter Einsparung oder Serverzeit.
+  - Schon umgesetzte Maßnahmen wie fetchpriority oder „nicht lazy“ werden nicht noch einmal empfohlen.
+  - Bei proximaham ist das größte Element ein Textabsatz, kein Bild.
+- **Einzelmaßnahmen:** kommen auch aus Insights und werden mit Dezimalkomma ausgegeben.
+- **Admin-Alarm und Gesundheitsprüfung:** nennen Googles Meldung statt rohem JSON.
+- **Golden-Tests:** nutzen echte PSI-Antworten vom 10.10.2026 (proximaham 74 / LCP 5,9 s, charcoal24 61 / LCP 9,5 s).
+
 ## webaudit 1.20.0 – 2026-10-09
 
 Anlass waren zwei Kundentests am 09.10.2026: proximaham.com (WordPress, B2B-Großhandel) und charcoal24.com (WooCommerce). Die Erkennung war gut. Gewichtung, Zusammenführung, Scope-Logik und Kosten waren falsch. Beide Seiten bekamen die Note D und Kostenrahmen von 20.000 bis 104.000 €, obwohl sie realistisch in ein bis drei Arbeitstagen in Ordnung zu bringen sind.
