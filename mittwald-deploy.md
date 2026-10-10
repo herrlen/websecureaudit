@@ -346,7 +346,14 @@ die API mit HTTP 403, und der Schlüssel sieht aus, als wäre er falsch.
 | | |
 |---|---|
 | IPv4 | `45.144.184.45` |
-| IPv6 | `2a03:2a01:30:84::3:7287` |
+| IPv6 | `2a03:2a01:30:84::3:268b` (seit spätestens 2026-10-10; vorher `…::3:7287`) |
+
+**Die IPv6 wechselt.** Am 2026-10-10 lief der Container über `…::3:268b`
+statt `…::3:7287`, und Google lehnte den Schlüssel deshalb ab. Aktuellen
+Stand im App-Container abfragen:
+`python -c 'import urllib.request as u;print(u.urlopen("https://api6.ipify.org").read().decode())'`.
+Robuster ist ein Präfix: In der Cloud Console lässt sich `2a03:2a01:30:84::/64`
+eintragen.
 
 Beide eintragen. Ausgehenden Weg nachsehen:
 
