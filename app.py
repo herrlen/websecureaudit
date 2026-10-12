@@ -1821,7 +1821,7 @@ SITEMAP_PAGES = ["/", "/system-audit", BEISPIEL_REPORT, "/hilfe", "/kontakt",
                  "/nutzungsbedingungen", "/widerruf",
                  "/auftragsverarbeitung", "/impressum"]
 SITEMAP_STAND = "2026-08-16"
-DATENSCHUTZ_STAND = "22. August 2026"
+DATENSCHUTZ_STAND = "12. Oktober 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
 META_BESCHREIBUNG = ("Kostenloser Website-Scan: Security-Header, TLS, Consent, "
                     "technisches SEO, Core Web Vitals und KI-Sichtbarkeit. Report "
@@ -1869,15 +1869,15 @@ def _sitemap_xml() -> str:
 
 
 ANBIETER = {
-    "name": "Studio Luy UG (haftungsbeschränkt)",
+    "name": "Len Messerschmidt e.K.",
     "strasse": "Norderreihe 21",
     "ort": "22767 Hamburg",
     "land": "Deutschland",
     "mail": "info@websecureaudit.de",
-    "vertretung": "Keren Suh",
+    "inhaber": "Len Messerschmidt",
     "registergericht": "Amtsgericht Hamburg",
-    "registernummer": "HRB 195975",
-    "ust_id": "DE459298622",
+    "registernummer": "HRA 131627",
+    "ust_id": "DE349346603",
 }
 
 
@@ -2299,10 +2299,10 @@ def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
         <address>
           {html.escape(a["name"])}<br>
           {html.escape(a["strasse"])}<br>
-          {html.escape(a["ort"])}
+          {html.escape(a["ort"])}<br>
+          {html.escape(a["land"])}
         </address>
-        <p>Vertretungsberechtigte Geschäftsführerin:
-           {html.escape(a["vertretung"])}</p>
+        <p>Inhaber: {html.escape(a["inhaber"])}</p>
 
         <h2>Kontakt</h2>
         <p>E-Mail: <a href="mailto:{a["mail"]}">{a["mail"]}</a><br>
@@ -2316,22 +2316,16 @@ def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
            Registernummer: {html.escape(a["registernummer"])}</p>
 
         <h2>Umsatzsteuer-Identifikationsnummer</h2>
-        <p>Umsatzsteuer-Identifikationsnummer gemäß § 27 a
-           Umsatzsteuergesetz:<br>
+        <p>USt-IdNr. gemäß § 27a UStG:<br>
            {html.escape(a["ust_id"])}</p>
 
         <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
-        <p>{html.escape(a["vertretung"])}, Anschrift wie oben.</p>
-
-        <h2>EU-Streitschlichtung</h2>
-        <p>Die Europäische Kommission stellt eine Plattform zur
-           Online-Streitbeilegung (OS) bereit:
-           <a href="https://ec.europa.eu/consumers/odr/">https://ec.europa.eu/consumers/odr/</a>.</p>
+        <p>{html.escape(a["inhaber"])}, Anschrift wie oben.</p>
 
         <h2>Verbraucherstreitbeilegung / Universalschlichtungsstelle</h2>
-        <p>Zur Teilnahme an einem Streitbeilegungsverfahren vor einer
-           Verbraucherschlichtungsstelle sind wir nicht verpflichtet und nicht
-           bereit.</p>
+        <p>Wir sind nicht verpflichtet und nicht bereit, an einem
+           Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle
+           teilzunehmen.</p>
 
         <h2>Haftung für Inhalte und Prüfergebnisse</h2>
         <p>Die automatisierte Prüfung wertet öffentlich abrufbare Merkmale einer
