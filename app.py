@@ -2322,11 +2322,6 @@ def _impressum_html(sprache: str = sprachen.STANDARD) -> str:
         <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
         <p>{html.escape(a["inhaber"])}, Anschrift wie oben.</p>
 
-        <h2>EU-Streitschlichtung</h2>
-        <p>Die Europäische Kommission stellt eine Plattform zur
-           Online-Streitbeilegung (OS) bereit:
-           <a href="https://ec.europa.eu/consumers/odr/">https://ec.europa.eu/consumers/odr/</a>.</p>
-
         <h2>Verbraucherstreitbeilegung / Universalschlichtungsstelle</h2>
         <p>Zur Teilnahme an einem Streitbeilegungsverfahren vor einer
            Verbraucherschlichtungsstelle sind wir nicht verpflichtet und nicht

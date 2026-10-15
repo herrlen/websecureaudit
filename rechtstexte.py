@@ -81,11 +81,6 @@ def impressum(anbieter: dict, systemaudit: str) -> str:
         <h2>Responsible for content pursuant to § 18 (2) MStV</h2>
         <p>{_html.escape(a["inhaber"])}, address as above.</p>
 
-        <h2>EU dispute resolution</h2>
-        <p>The European Commission provides a platform for online dispute
-           resolution (ODR):
-           <a href="https://ec.europa.eu/consumers/odr/">https://ec.europa.eu/consumers/odr/</a>.</p>
-
         <h2>Consumer dispute resolution / universal arbitration board</h2>
         <p>We are neither obliged nor willing to take part in dispute
            resolution proceedings before a consumer arbitration board.</p>
