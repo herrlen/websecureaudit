@@ -3,15 +3,15 @@
 Nach Art. 30 Abs. 1 DSGVO. Internes Dokument – gehört nicht auf die Website,
 sondern wird der Aufsichtsbehörde auf Anfrage vorgelegt.
 
-Stand: 2026-08-24 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
+Stand: 2026-10-15 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
 
 ## Verantwortlicher
 
 | | |
 |---|---|
-| Name | Studio Luy UG (haftungsbeschränkt) |
-| Vertreten durch | Keren Suh, Geschäftsführerin |
-| Handelsregister | Amtsgericht Hamburg, HRB 195975 |
+| Name | Len Messerschmidt e.K. |
+| Inhaber | Len Messerschmidt |
+| Handelsregister | Amtsgericht Hamburg, HRA 131627 |
 | Anschrift | Norderreihe 21, 22767 Hamburg |
 | E-Mail | info@websecureaudit.de |
 | Datenschutzbeauftragter | Nicht bestellt – Voraussetzungen des Art. 37 DSGVO und § 38 BDSG liegen nicht vor |

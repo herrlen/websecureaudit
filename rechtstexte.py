@@ -66,9 +66,8 @@ def impressum(anbieter: dict, systemaudit: str) -> str:
         <p>No telephone number is maintained; enquiries are answered in
            writing, usually within two working days.</p>
 
-        <h2>Authorised representative</h2>
-        <p>Managing director with power of representation:
-           {_html.escape(a["vertretung"])}</p>
+        <h2>Owner</h2>
+        <p>Owner: {_html.escape(a["inhaber"])}</p>
 
         <h2>Entry in the commercial register</h2>
         <p>Register court: {_html.escape(a["registergericht"])}<br>
@@ -80,7 +79,7 @@ def impressum(anbieter: dict, systemaudit: str) -> str:
            {_html.escape(a["ust_id"])}</p>
 
         <h2>Responsible for content pursuant to § 18 (2) MStV</h2>
-        <p>{_html.escape(a["vertretung"])}, address as above.</p>
+        <p>{_html.escape(a["inhaber"])}, address as above.</p>
 
         <h2>EU dispute resolution</h2>
         <p>The European Commission provides a platform for online dispute
