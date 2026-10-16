@@ -111,8 +111,8 @@ def test_englische_seiten_verweisen_englisch():
 
 
 def test_umschalter_zeigt_auf_dieselbe_seite():
-    assert 'class="sprachwahl" href="/en/hilfe"' in _seite("/hilfe")
-    assert 'class="sprachwahl" href="/hilfe"' in _seite("/en/hilfe")
+    assert '<a href="/en/hilfe" hreflang="en" lang="en">EN' in _seite("/hilfe")
+    assert '<a href="/hilfe" hreflang="de" lang="de">DE' in _seite("/en/hilfe")
 
 
 def test_sitemap_fuehrt_beide_fassungen(monkeypatch):

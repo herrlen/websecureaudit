@@ -1,5 +1,13 @@
 # Changelog
 
+## Website und Portal – 2026-10-16: Sprachumschalter „DE | EN"
+
+- **Kopfleiste:** Verkaufsseite und Portal tragen einen sichtbaren Umschalter „DE | EN" statt des einzelnen, ungestalteten Verweises „English"/„Deutsch". Die aktive Sprache ist markiert (`aria-current`) und kein Verweis; die andere führt auf dieselbe Seite (`/x` ↔ `/en/x`). Bedienbar per Tastatur mit sichtbarem Fokus, für Vorleser mit vollem Sprachnamen. Gemeinsame Bausteine: `sprachen.umschalter()` und `sprachen.UMSCHALTER_CSS`.
+- **Portal, angemeldet:** Der Umschalter schreibt per POST ans Konto (`/konto/sprache`, mit Rücksprung auf die aktuelle Seite) und setzt das Cookie. Vorher führte er auf `?sprache=en` – das Konto (Standard „de") schlug die Adresse, der Klick blieb wirkungslos. Abgemeldet bleibt es bei `?sprache=` plus Cookie; die übrigen Parameter der Adresse bleiben jetzt erhalten.
+- **Verweise folgen der Sprache:** Von der englischen Verkaufsseite führen „Sign in", „Create account" und der Portal-Verweis ins englische Portal (`?sprache=en`); vom englischen Portal führen Logo, „To the website" und Fußzeile auf `/en`.
+- **Restliches Deutsch auf englischen Seiten übersetzt:** Fußzeile der Unterseiten („Back to the home page", „Legal status as of"), die Meldungen rund um den Kauf weiterer Prüfungen (`/kaufen`, `/bezahlt`) und die Meldung bei zu großer Anfrage. PayPal kehrt nach englischem Kauf auf `/en/bezahlt` zurück.
+- **Unverändert deutsch:** der Report selbst und der Beispiel-Report (Befundtexte im Prüfwerkzeug), Meldungen ohne Schlüssel aus dem Prüfwerkzeug. Die englischen Rechtstexte bleiben Gefälligkeitsübersetzungen mit Hinweis, dass die deutsche Fassung verbindlich ist.
+
 ## webaudit 1.20.1 – 2026-10-10
 
 - **Lighthouse 13:** Der LCP-Befund liest das Element aus den neuen Insights (`lcp-breakdown-insight`, `lcp-discovery-insight`).

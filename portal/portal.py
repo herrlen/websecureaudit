@@ -175,6 +175,38 @@ def _sprache_merken(antwort):
     return antwort
 
 
+def _hier() -> str:
+    """Die aktuelle Adresse ohne `?sprache=` – wohin der Umschalter zurueckkehrt."""
+    try:
+        args = request.args.to_dict(flat=False)
+    except RuntimeError:              # ausserhalb einer Anfrage
+        return "/"
+    args.pop(sprachen.FELD, None)
+    from urllib.parse import urlencode
+    rest = urlencode(args, doseq=True)
+    return request.path + (f"?{rest}" if rest else "")
+
+
+def _sprach_url(code: str) -> str:
+    """Dieselbe Seite mit `?sprache=<code>` – die uebrigen Parameter bleiben.
+
+    Vorher stand im Umschalter nur `?sprache=en`; damit fiel ein Filter in
+    der Berichtsliste beim Umschalten weg.
+    """
+    from urllib.parse import urlencode
+    args = request.args.to_dict(flat=False)
+    args[sprachen.FELD] = [sprachen.normalisieren(code)]
+    return request.path + "?" + urlencode(args, doseq=True)
+
+
+def _sicheres_ziel(ziel: str | None) -> str | None:
+    """Nur Pfade dieses Portals – kein `//fremd.example`, kein Schema."""
+    if not ziel or not ziel.startswith("/") or ziel.startswith("//") \
+            or "\\" in ziel or any(ord(z) < 32 for z in ziel):
+        return None
+    return ziel
+
+
 @app.context_processor
 def _vorlagenwerte():
     sprache = getattr(g, "sprache", sprachen.STANDARD)
@@ -188,6 +220,10 @@ def _vorlagenwerte():
                 schluessel, sprache, **werte),
             "seite_pfad": lambda pfad: sprachen.seiten_link(pfad, sprache),
             "portal_englisch": PORTAL_ENGLISCH,
+            "sprachen_liste": sprachen.SPRACHEN,
+            "sprachnamen": sprachen.SPRACHNAMEN,
+            "sprach_url": _sprach_url,
+            "hier": _hier(),
             # Damit eine Vorlage fragen kann, ob es zu einem Schluessel
             # ueberhaupt einen Text gibt - etwa fuer die Zugangsarten, deren
             # deutsche Quelle in zugaenge.py steht.
@@ -893,6 +929,12 @@ def konto_sprache():
     # alte Sprache - der Vorlagenkontext steht zu diesem Zeitpunkt bereits.
     g.konto.sprache = gewaehlt
     g.sprache = gewaehlt
+    # Auch ins Cookie, damit die Wahl nach dem Abmelden stehen bleibt.
+    g.sprache_gewaehlt = True
+    # Vom Umschalter in der Kopfleiste: zurueck auf die Seite, von der er kam.
+    ziel = _sicheres_ziel(request.form.get("weiter"))
+    if ziel is not None:
+        return redirect(ziel, code=303)
     return _konto_seite(sprache_ok=True)
 
 

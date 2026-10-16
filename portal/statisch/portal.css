@@ -251,3 +251,24 @@ details.optionen legend { font-weight: 600; margin-bottom: 6px; }
 .optionen-wahl { display: block; margin: 4px 0; }
 .optionen-frage { margin: 8px 0; }
 .optionen-frage select { width: 100%; }
+
+/* Sprachumschalter „DE | EN" in der Kopfleiste. Dieselbe Gestalt wie auf
+   der Verkaufsseite (sprachen.UMSCHALTER_CSS); angemeldet ist das Ziel ein
+   Knopf in einem Formular, weil die Wahl ans Konto geht. */
+.sprachwahl { display:inline-flex; align-items:center; gap:2px;
+              font-size:0.88rem; line-height:1.2; }
+.sprachwahl a, .sprachwahl-aktiv, .sprachwahl button {
+  display:inline-block; padding:6px 8px; border-radius:8px; font-weight:700;
+  letter-spacing:0.02em; }
+.sprachwahl a, .sprachwahl button { color:var(--link); text-decoration:none;
+  background:none; border:0; font:inherit; font-weight:700; cursor:pointer; }
+.sprachwahl a:hover, .sprachwahl button:hover { background:var(--surface-2);
+  color:var(--link-hover); text-decoration:underline; }
+.sprachwahl a:focus-visible, .sprachwahl button:focus-visible {
+  outline:3px solid var(--link); outline-offset:2px; }
+.sprachwahl-aktiv { color:var(--ink); text-decoration:underline;
+                    text-decoration-thickness:2px; text-underline-offset:4px; }
+.sprachwahl-trenner { color:var(--ink-3); }
+.sprachwahl-form { display:inline; margin:0; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+           overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }

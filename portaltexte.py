@@ -33,10 +33,10 @@ TEXTE: dict[str, dict[str, str]] = {
     "geruest.datenschutz": {"de": "Datenschutz", "en": "Privacy"},
     "geruest.nutzungsbedingungen": {"de": "Nutzungsbedingungen", "en": "Terms"},
     "geruest.impressum": {"de": "Impressum", "en": "Legal notice"},
-    # Der Umschalter trägt seine Beschriftung in der Zielsprache.
-    "geruest.sprache": {"de": "English", "en": "Deutsch"},
-    "geruest.sprache_titel": {
-        "de": "Switch to English", "en": "Auf Deutsch wechseln"},
+    # Der Umschalter „DE | EN". Die Gruppe heisst in beiden Sprachen, die
+    # Namen der Sprachen stehen in sprachen.SPRACHNAMEN in ihrer eigenen.
+    "geruest.sprache_wahl": {
+        "de": "Sprache / Language", "en": "Language / Sprache"},
 
     # --- Anmelden -------------------------------------------------------
     "anmelden.titel": {"de": "Anmelden", "en": "Sign in"},

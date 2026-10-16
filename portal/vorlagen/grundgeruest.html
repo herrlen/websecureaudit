@@ -16,7 +16,7 @@
          Portaluebersicht. Vorher fuehrte beides auf "/" - also nie zurueck
          nach websecureaudit.de, weil das Portal eine eigene Subdomain ist
          und "/" hier die Uebersicht meint. #}
-      <span class="brand"><a href="{{ seite_url }}">websecureaudit</a><a
+      <span class="brand"><a href="{{ seite_url }}{{ seite_pfad('/') }}">websecureaudit</a><a
         class="brand-zusatz" href="/"> · {{ t("geruest.portal") }}</a></span>
       <nav class="topnav" aria-label="{{ t('geruest.menue') }}">
         {# Einmal hier statt in jeder Vorlage: Ein Menuepunkt, der auf einer
@@ -37,15 +37,31 @@
          Abgemeldete in der Kopfleiste. Wer angemeldet war, kam von hier aus
          gar nicht mehr auf websecureaudit.de - das Portal liegt auf einer
          eigenen Subdomain, das Logo fuehrt also nur auf die Portaluebersicht. #}
-      {# Der Umschalter haengt die Wahl an die Adresse; _sprache_ermitteln
-         merkt sie sich danach im Cookie. Angemeldete Konten haben die
-         Einstellung unter /konto - die schlaegt das Cookie. #}
+      {# Umschalter „DE | EN". Abgemeldet haengt er die Wahl an die Adresse
+         (?sprache=), _sprache_ermitteln merkt sie sich danach im Cookie.
+         Angemeldet entscheidet das Konto - also schreibt der Umschalter dort
+         per POST ans Konto und kehrt auf dieselbe Seite zurueck. Ein Verweis
+         mit ?sprache= liefe sonst ins Leere: Das Konto schlaegt die Adresse. #}
       {% if portal_englisch %}
-        <a class="sprachwahl" href="?sprache={{ andere_sprache }}"
-           hreflang="{{ andere_sprache }}" lang="{{ andere_sprache }}"
-           title="{{ t('geruest.sprache_titel') }}">{{ t("geruest.sprache") }}</a>
+        <nav class="sprachwahl" aria-label="{{ t('geruest.sprache_wahl') }}">
+          {%- for code in sprachen_liste %}
+            {%- if not loop.first %}<span class="sprachwahl-trenner" aria-hidden="true">|</span>{% endif %}
+            {%- if code == sprache %}
+              <span class="sprachwahl-aktiv" lang="{{ code }}" aria-current="true">{{ code|upper }}<span class="sr-only"> – {{ sprachnamen[code] }}</span></span>
+            {%- elif konto %}
+              <form method="post" action="/konto/sprache" class="sprachwahl-form">
+                <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+                <input type="hidden" name="sprache" value="{{ code }}">
+                <input type="hidden" name="weiter" value="{{ hier }}">
+                <button type="submit" lang="{{ code }}">{{ code|upper }}<span class="sr-only"> – {{ sprachnamen[code] }}</span></button>
+              </form>
+            {%- else %}
+              <a href="{{ sprach_url(code) }}" hreflang="{{ code }}" lang="{{ code }}">{{ code|upper }}<span class="sr-only"> – {{ sprachnamen[code] }}</span></a>
+            {%- endif %}
+          {%- endfor %}
+        </nav>
       {% endif %}
-      <a class="btn small zweitrangig-link" href="{{ seite_url }}">{{ t("geruest.zur_website") }}</a>
+      <a class="btn small zweitrangig-link" href="{{ seite_url }}{{ seite_pfad('/') }}">{{ t("geruest.zur_website") }}</a>
       {% if konto %}
         <form method="post" action="/abmelden" class="topform">
           <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
@@ -59,7 +75,7 @@
   </main>
   <footer class="fuss">
     <p>
-      <a href="{{ seite_url }}">websecureaudit.de</a> ·
+      <a href="{{ seite_url }}{{ seite_pfad('/') }}">websecureaudit.de</a> ·
       {# seite_pfad setzt das Sprachpraefix nur, wo es die Seite auf
          Englisch gibt - sonst zeigte der Verweis auf ein 404. #}
       <a href="{{ seite_url }}{{ seite_pfad('/hilfe') }}">{{ t("geruest.hilfe") }}</a> ·

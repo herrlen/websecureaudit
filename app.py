@@ -493,8 +493,10 @@ class WebSecureAuditApp:
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", "0") or 0)
                 if length > MAX_BODY_BYTES:
-                    return self._antwort(Response(
-                        _landing_page_html(form_error="Die Anfrage ist zu groß."), 413))
+                    groesse_sprache, _ = sprachen.aus_pfad(urlparse(self.path).path)
+                    return self._antwort(Response(_landing_page_html(
+                        sprache=groesse_sprache,
+                        form_error=sprachen.t("fehler.zu_gross", groesse_sprache)), 413))
                 raw = self.rfile.read(max(0, length)).decode("utf-8", errors="replace")
                 form = {}
                 for key, values in parse_qs(raw, keep_blank_values=True).items():
@@ -1083,7 +1085,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         seiten=AUDIT_MAX_PAGES,
         datenschutz=p_datenschutz,
         systemaudit=p_systemaudit,
-        portal=PORTAL_URL,
+        portal=_portal_link("", sprache),
         beispiel=BEISPIEL_REPORT,
         mail=ANBIETER["mail"],
         stand=RECHTSSTAND,
@@ -1149,6 +1151,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                          color:var(--ink-2); border-radius:999px; padding:6px 13px;
                          font:inherit; font-size:0.88rem; cursor:pointer; width:auto; }}
         .theme-toggle:hover {{ color:var(--ink); }}
+        {sprachen.UMSCHALTER_CSS}
 
         .container {{ max-width:1180px; margin:0 auto; padding:44px 20px 80px; }}
         .hero {{ display:grid; grid-template-columns:1.05fr 0.95fr; gap:36px; align-items:start; }}
@@ -1408,8 +1411,8 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
           <!-- Auf schmalen Schirmen stehen Anmelden und Konto anlegen hier
              statt in der Kopfleiste - nach dem Formular, nicht davor. -->
           <div class="mobil-konto">
-            <a class="btn primary" href="{PORTAL_URL}/anmelden">{T['scan.anmelden']}</a>
-            <a class="btn primary" href="{PORTAL_URL}/registrieren">{T['scan.registrieren']}</a>
+            <a class="btn primary" href="{_portal_link('/anmelden', sprache)}">{T['scan.anmelden']}</a>
+            <a class="btn primary" href="{_portal_link('/registrieren', sprache)}">{T['scan.registrieren']}</a>
           </div>
           </div>
         </div>
@@ -1566,7 +1569,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
                 <li>{T['wege.konto.li5']}</li>
                 <li>{T['wege.konto.li6']}</li>
               </ul>
-              <a class="btn primary" href="{PORTAL_URL}/registrieren">{T['wege.konto.knopf']}</a>
+              <a class="btn primary" href="{_portal_link('/registrieren', sprache)}">{T['wege.konto.knopf']}</a>
             </div>
           </div>
         </section>
@@ -1639,7 +1642,7 @@ def _landing_page_html(form_error: str | None = None, success_msg: str | None = 
         <footer class="legal">
           <p>{T['fuss.rechtsstand']}</p>
           <p>{T['fuss.zahlen']}</p>
-          <p><a href="{PORTAL_URL}">{T['fuss.portal']}</a> ·
+          <p><a href="{_portal_link('', sprache)}">{T['fuss.portal']}</a> ·
             <a href="{p_systemaudit}">{T['fuss.systemaudit']}</a> ·
             <a href="{p_hilfe}">{T['fuss.hilfe']}</a> ·
             <a href="{p_kontakt}">{T['fuss.kontakt']}</a> ·
@@ -1744,18 +1747,14 @@ def _topbar(aktiv: str = "", sprache: str = sprachen.STANDARD) -> str:
     # Der Umschalter zeigt auf dieselbe Seite in der anderen Sprache, nicht
     # auf die Startseite: Wer auf der Widerrufsbelehrung steht und umschaltet,
     # will die Widerrufsbelehrung lesen, nicht neu suchen.
-    gegen = sprachen.andere(sprache)
     hier = aktiv if aktiv.startswith("/") else "/"
     weg, raute, marke = hier.partition("#")
-    ziel_andere = sprachen.mit_praefix(weg or "/", gegen)
-    if raute:
-        ziel_andere = f"{ziel_andere}#{marke}"
     if (weg or "/") in ENGLISCH_FERTIG:
-        umschalter = (
-            f'<a class="sprachwahl" href="{html.escape(ziel_andere)}"'
-            f' hreflang="{gegen}" lang="{gegen}"'
-            f' title="{html.escape(sprachen.t("sprache.titel", sprache))}"'
-            f'>{html.escape(sprachen.t("sprache.umschalten", sprache))}</a>')
+        ziele = {}
+        for code in sprachen.SPRACHEN:
+            ziel = sprachen.mit_praefix(weg or "/", code)
+            ziele[code] = f"{ziel}#{marke}" if raute else ziel
+        umschalter = sprachen.umschalter(sprache, ziele)
     else:
         umschalter = ""
 
@@ -1765,8 +1764,8 @@ def _topbar(aktiv: str = "", sprache: str = sprachen.STANDARD) -> str:
           <a class="brand" href="{sprachen.mit_praefix('/', sprache)}">websecureaudit</a>
           <nav class="topnav" aria-label="{html.escape(sprachen.t('menue.titel', sprache))}">{punkte}</nav>
           {umschalter}
-          <a class="btn secondary small" href="{PORTAL_URL}/anmelden">{html.escape(sprachen.t('kopf.anmelden', sprache))}</a>
-          <a class="btn secondary small" href="{PORTAL_URL}/registrieren">{html.escape(sprachen.t('kopf.registrieren', sprache))}</a>
+          <a class="btn secondary small" href="{_portal_link('/anmelden', sprache)}">{html.escape(sprachen.t('kopf.anmelden', sprache))}</a>
+          <a class="btn secondary small" href="{_portal_link('/registrieren', sprache)}">{html.escape(sprachen.t('kopf.registrieren', sprache))}</a>
           <button class="theme-toggle" id="theme-toggle" type="button"
                   aria-pressed="false">{html.escape(sprachen.t('kopf.dunkel', sprache))}</button>
         </div>
@@ -1775,6 +1774,21 @@ def _topbar(aktiv: str = "", sprache: str = sprachen.STANDARD) -> str:
 
 
 SITE_URL = "https://websecureaudit.de"
+
+
+def _portal_link(pfad: str, sprache: str) -> str:
+    """Ein Verweis ins Portal, das die Sprache der Seite übernimmt.
+
+    Das Portal kennt kein `/en/`-Präfix, sondern `?sprache=` (siehe
+    `_sprache_ermitteln` in portal/portal.py). Wer auf der englischen
+    Verkaufsseite „Sign in" drückt, soll nicht auf einer deutschen
+    Anmeldeseite landen. Auf Deutsch bleibt die Adresse ohne Zusatz – sonst
+    überschriebe der Verweis eine Wahl, die jemand im Portal getroffen hat.
+    """
+    ziel = f"{PORTAL_URL}{pfad}"
+    if sprachen.normalisieren(sprache) != sprachen.STANDARD:
+        ziel += f"?{sprachen.FELD}={sprachen.normalisieren(sprache)}"
+    return ziel
 
 # Das Portal ist eine eigene App auf einer eigenen Subdomain. Von der
 # Verkaufsseite fuehrte bis zum 2026-08-19 kein einziger Verweis dorthin –
@@ -2168,6 +2182,7 @@ def _doc_page(title: str, body: str, aktiv: str = "",
         .theme-toggle {{ border:1px solid var(--line-strong); background:var(--surface);
                          color:var(--ink-2); border-radius:999px; padding:6px 13px;
                          font:inherit; font-size:0.88rem; cursor:pointer; }}
+        {sprachen.UMSCHALTER_CSS}
         .wrap {{ max-width:820px; margin:0 auto; padding:36px 20px 64px; }}
         h1 {{ font-size:clamp(1.8rem,4vw,2.6rem); line-height:1.2; margin:0 0 8px;
               color:var(--ink); }}
@@ -2251,7 +2266,8 @@ def _doc_page(title: str, body: str, aktiv: str = "",
         <h1>{html.escape(title)}</h1>
         {body}
         <footer>
-          <p>Rechtsstand: {RECHTSSTAND} · <a href="/">Zurück zur Startseite</a></p>
+          <p>{html.escape(sprachen.t("seite.rechtsstand", sprache))}: {RECHTSSTAND} ·
+            <a href="{sprachen.mit_praefix("/", sprache)}">{html.escape(sprachen.t("seite.zurueck", sprache))}</a></p>
         </footer>
       </main>
       {THEME_SCRIPT}
@@ -3691,22 +3707,30 @@ def create_app() -> WebSecureAuditApp:
         try:
             _csrf_pruefen(form)
         except ValueError as exc:
-            return Response(_landing_page_html(sprache=_sprache(form), form_error=str(exc)), 200)
-        domain = _validate_domain(form.get("domain", ""))
+            return Response(_landing_page_html(
+                sprache=_sprache(form),
+                form_error=_fehlertext(exc, _sprache(form))), 200)
+        try:
+            domain = _validate_domain(form.get("domain", ""))
+        except ValueError as exc:
+            return Response(_landing_page_html(
+                sprache=_sprache(form),
+                form_error=_fehlertext(exc, _sprache(form))), 200)
         if form.get("sofort") != "ja":
-            return Response(_landing_page_html(sprache=_sprache(form), 
-                form_error="Bitte bestätige den sofortigen Beginn der "
-                           "Leistung.", kauf_domain=domain), 200)
+            return Response(_landing_page_html(
+                sprache=_sprache(form),
+                form_error=sprachen.t("kauf.sofort_fehlt", _sprache(form)),
+                kauf_domain=domain), 200)
         try:
             _, ziel = bezahlung.bestellung_anlegen(
                 domain, form.get("email", ""),
-                rueckkehr=f"{SITE_URL}/bezahlt",
-                abbruch=f"{SITE_URL}/?abgebrochen=1")
+                rueckkehr=f"{SITE_URL}{sprachen.mit_praefix('/bezahlt', _sprache(form))}",
+                abbruch=f"{SITE_URL}{sprachen.mit_praefix('/', _sprache(form))}?abgebrochen=1")
         except bezahlung.ZahlungFehler as exc:
             _LOG.warning("Bestellung fuer %s scheiterte: %s", domain, exc)
-            return Response(_landing_page_html(sprache=_sprache(form), 
-                form_error="Die Bezahlung lässt sich gerade nicht starten. "
-                           "Bitte versuch es in einigen Minuten erneut.",
+            return Response(_landing_page_html(
+                sprache=_sprache(form),
+                form_error=sprachen.t("kauf.start_fehl", _sprache(form)),
                 kauf_domain=domain), 200)
         return Response("", 303, {"Location": ziel})
 
@@ -3715,24 +3739,24 @@ def create_app() -> WebSecureAuditApp:
         """Der Rücksprung von PayPal. Bestätigt und schreibt gut."""
         order_id = form.get("token") or form.get("order_id") or ""
         if not order_id:
-            return Response(_landing_page_html(sprache=_sprache(form), 
-                form_error="Zu dieser Rückkehr fehlt die Bestellnummer."), 200)
+            return Response(_landing_page_html(
+                sprache=_sprache(form),
+                form_error=sprachen.t("kauf.ohne_nummer", _sprache(form))), 200)
         try:
             erfolg, domain, stand = bezahlung.gutschreiben(order_id)
         except bezahlung.ZahlungFehler as exc:
             _LOG.warning("Rueckkehr zu %s nicht verwertbar: %s", order_id, exc)
-            return Response(_landing_page_html(sprache=_sprache(form), 
-                form_error="Die Zahlung ließ sich nicht bestätigen. Falls "
-                           "PayPal sie abgebucht hat, meld dich bitte – "
-                           "wir schalten von Hand frei."), 200)
+            return Response(_landing_page_html(
+                sprache=_sprache(form),
+                form_error=sprachen.t("kauf.nicht_bestaetigt", _sprache(form))), 200)
         if not erfolg:
-            return Response(_landing_page_html(sprache=_sprache(form), 
-                form_error="Die Zahlung ist bei PayPal nicht als abgeschlossen "
-                           "vermerkt. Es wurde nichts freigeschaltet."), 200)
-        return Response(_landing_page_html(sprache=_sprache(form), success_msg=(
-            f"Vielen Dank. Für {domain} stehen jetzt {stand} bezahlte "
-            f"Prüfungen bereit – du kannst die Domain oben direkt erneut "
-            f"eintragen.")), 200)
+            return Response(_landing_page_html(
+                sprache=_sprache(form),
+                form_error=sprachen.t("kauf.nicht_abgeschlossen", _sprache(form))), 200)
+        return Response(_landing_page_html(
+            sprache=_sprache(form),
+            success_msg=sprachen.t("kauf.bezahlt", _sprache(form),
+                                   domain=domain, stand=stand)), 200)
 
     @app.route("/paypal-meldung", methods=("POST",))
     def paypal_meldung(form: dict[str, str]) -> Response:

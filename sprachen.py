@@ -90,6 +90,59 @@ def seiten_link(pfad: str, sprache: str) -> str:
     return mit_praefix(pfad, sprache)
 
 
+# Der Name jeder Sprache in ihr selbst – „English" auch auf der deutschen
+# Seite. Wer die Seite nicht versteht, erkennt so seine eigene Sprache.
+SPRACHNAMEN = {"de": "Deutsch", "en": "English"}
+
+
+def umschalter(sprache: str, ziele: dict[str, str]) -> str:
+    """Der Sprachumschalter „DE | EN" für die Kopfleiste.
+
+    `ziele` nennt je Sprache die Adresse derselben Seite. Die aktive
+    Sprache ist kein Verweis, sondern trägt `aria-current` – ein Link auf
+    die Seite, auf der man schon steht, ist für Tastatur und Vorleser nur
+    ein Halt mehr. Die Kürzel sind sichtbar, der volle Name steht für
+    Vorleser dahinter; so beginnt der zugängliche Name mit dem, was zu
+    sehen ist (WCAG 2.5.3).
+    """
+    from html import escape
+    sprache = normalisieren(sprache)
+    teile = []
+    for code in SPRACHEN:
+        inhalt = (f'{code.upper()}<span class="sr-only"> – '
+                  f'{SPRACHNAMEN[code]}</span>')
+        if code == sprache:
+            teile.append(f'<span class="sprachwahl-aktiv" lang="{code}" '
+                         f'aria-current="true">{inhalt}</span>')
+        else:
+            teile.append(f'<a href="{escape(ziele[code])}" hreflang="{code}" '
+                         f'lang="{code}">{inhalt}</a>')
+    trenner = '<span class="sprachwahl-trenner" aria-hidden="true">|</span>'
+    return (f'<nav class="sprachwahl" '
+            f'aria-label="{escape(t("sprache.wahl", sprache))}">'
+            + trenner.join(teile) + '</nav>')
+
+
+# Gemeinsame Gestalt des Umschalters für die Verkaufsseite. Das Portal
+# trägt dieselben Regeln in portal/statisch/portal.css.
+UMSCHALTER_CSS = """
+.sprachwahl { display:inline-flex; align-items:center; gap:2px;
+              font-size:0.88rem; line-height:1.2; }
+.sprachwahl a, .sprachwahl-aktiv, .sprachwahl button {
+  display:inline-block; padding:6px 8px; border-radius:8px; font-weight:700;
+  letter-spacing:0.02em; }
+.sprachwahl a { color:var(--link); text-decoration:none; }
+.sprachwahl a:hover { background:var(--surface-2); color:var(--link-hover);
+                      text-decoration:underline; }
+.sprachwahl a:focus-visible { outline:3px solid var(--link); outline-offset:2px; }
+.sprachwahl-aktiv { color:var(--ink); text-decoration:underline;
+                    text-decoration-thickness:2px; text-underline-offset:4px; }
+.sprachwahl-trenner { color:var(--ink-3); }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+           overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+"""
+
+
 def andere(sprache: str) -> str:
     return "en" if normalisieren(sprache) == "de" else "de"
 
@@ -138,13 +191,19 @@ TEXTE: dict[str, dict[str, str]] = {
     "kopf.hell": {"de": "Hell", "en": "Light"},
     "kopf.zum_inhalt": {"de": "Direkt zum Inhalt", "en": "Skip to content"},
 
-    # Sprachumschalter. Die Beschriftung steht in der Zielsprache – wer die
-    # deutsche Seite nicht lesen kann, erkennt „Deutsch" trotzdem.
-    "sprache.umschalten": {"de": "English", "en": "Deutsch"},
-    "sprache.titel": {"de": "Switch to English", "en": "Auf Deutsch wechseln"},
+    # Sprachumschalter „DE | EN". Die Gruppe heisst in beiden Sprachen
+    # zugleich – wer die Seite nicht lesen kann, soll den Umschalter
+    # trotzdem finden. Die Namen der Sprachen stehen in ihrer eigenen
+    # Sprache, siehe SPRACHNAMEN.
+    "sprache.wahl": {"de": "Sprache / Language", "en": "Language / Sprache"},
     "sprache.hinweis": {
         "de": "This page is also available in English.",
         "en": "Diese Seite gibt es auch auf Deutsch."},
+
+    # Fusszeile der Unterseiten
+    "seite.rechtsstand": {"de": "Rechtsstand", "en": "Legal status as of"},
+    "seite.zurueck": {"de": "Zurück zur Startseite",
+                      "en": "Back to the home page"},
 
     # Formular auf der Startseite
     "form.domain": {"de": "Deine Domain", "en": "Your domain"},
@@ -281,6 +340,36 @@ TEXTE: dict[str, dict[str, str]] = {
               "(<a href=\"{widerruf}\">notice of withdrawal</a>)."},
     "kauf.knopf": {
         "de": "Mit PayPal bezahlen", "en": "Pay with PayPal"},
+    "kauf.sofort_fehlt": {
+        "de": "Bitte bestätige den sofortigen Beginn der Leistung.",
+        "en": "Please confirm that performance should begin immediately."},
+    "kauf.start_fehl": {
+        "de": "Die Bezahlung lässt sich gerade nicht starten. Bitte versuch "
+              "es in einigen Minuten erneut.",
+        "en": "Payment cannot be started right now. Please try again in a "
+              "few minutes."},
+    "kauf.ohne_nummer": {
+        "de": "Zu dieser Rückkehr fehlt die Bestellnummer.",
+        "en": "This return from PayPal is missing the order number."},
+    "kauf.nicht_bestaetigt": {
+        "de": "Die Zahlung ließ sich nicht bestätigen. Falls PayPal sie "
+              "abgebucht hat, meld dich bitte – wir schalten von Hand frei.",
+        "en": "The payment could not be confirmed. If PayPal has charged "
+              "you, please get in touch – we will unlock the scans by hand."},
+    "kauf.nicht_abgeschlossen": {
+        "de": "Die Zahlung ist bei PayPal nicht als abgeschlossen vermerkt. "
+              "Es wurde nichts freigeschaltet.",
+        "en": "PayPal does not show the payment as completed. Nothing has "
+              "been unlocked."},
+    "kauf.bezahlt": {
+        "de": "Vielen Dank. Für {domain} stehen jetzt {stand} bezahlte "
+              "Prüfungen bereit – du kannst die Domain oben direkt erneut "
+              "eintragen.",
+        "en": "Thank you. {stand} paid scans are now available for {domain} "
+              "– you can enter the domain above again right away."},
+    "fehler.zu_gross": {
+        "de": "Die Anfrage ist zu groß.",
+        "en": "The request is too large."},
     "kauf.nicht_buchbar": {
         "de": "Weitere Prüfungen sind derzeit nicht buchbar. Bitte versuch "
               "es morgen erneut.",
