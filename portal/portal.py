@@ -165,6 +165,33 @@ def _sprache_ermitteln():
         g.sprache = sprachen.normalisieren(request.cookies.get(SPRACH_COOKIE))
 
 
+# Was ein Konto ohne Passwort noch darf: das Passwort festlegen, sich
+# abmelden, die Sprache wechseln – und die Wege ueber einen Link, die selbst
+# ein Passwort setzen. Alles andere fuehrt zuerst zum Festlegen.
+_OHNE_PASSWORT_ERLAUBT = {
+    "passwort_festlegen_formular", "passwort_festlegen_absenden", "abmelden",
+    "konto_sprache", "passwort_neu_formular", "passwort_neu_absenden",
+    "static", "robots", "gesundheit",
+}
+
+
+@app.before_request
+def _passwort_erzwingen():
+    """Jedes Konto im Portal hat ein Passwort – serverseitig durchgesetzt.
+
+    Ein Konto ohne Passwort kommt nur noch ueber eine alte Sitzung oder einen
+    Bestaetigungslink ohne Passwort herein. Ein Hinweis in der Oberflaeche
+    allein liesse sich wegklicken; deshalb fuehrt jede andere Seite hierher,
+    bis das Passwort steht.
+    """
+    konto = getattr(g, "konto", None)
+    if not anmeldung.braucht_passwort(konto):
+        return None
+    if request.endpoint in _OHNE_PASSWORT_ERLAUBT:
+        return None
+    return redirect(url_for("passwort_festlegen_formular"), code=303)
+
+
 @app.after_request
 def _sprache_merken(antwort):
     """Haelt eine Wahl aus `?sprache=` im Cookie fest."""
@@ -482,10 +509,57 @@ def passwort_aendern():
         return _konto_seite(
             passwort_fehler=portaltexte.t("m.pw_ungleich", g.sprache)), 400
     try:
-        anmeldung.passwort_aendern(g.konto.id, request.form.get("alt", ""), neu)
+        anmeldung.passwort_aendern(g.konto.id, request.form.get("alt", ""), neu,
+                                   request.cookies.get(SITZUNGS_COOKIE))
     except anmeldung.AnmeldeFehler as fehler:
         return _konto_seite(passwort_fehler=_text(fehler)), 400
     return _konto_seite(passwort_ok=True)
+
+
+@app.route("/konto/passwort-zuruecksetzen", methods=["POST"])
+def passwort_zuruecksetzen():
+    """Schickt den Link zum Neusetzen an die Adresse des Kontos.
+
+    Fuer den Fall, dass das bisherige Passwort nicht mehr bekannt ist, die
+    Sitzung aber noch steht. Das Neusetzen selbst laeuft ueber das Postfach
+    und beendet dann alle Sitzungen, auch diese.
+    """
+    _anmeldung_noetig()
+    try:
+        anmeldung.passwort_link_schicken(g.konto.id, PORTAL_URL)
+    except anmeldung.AnmeldeFehler as fehler:
+        return _konto_seite(zuruecksetzen_fehler=_text(fehler)), 400
+    except Exception:  # noqa: BLE001
+        _LOG.exception("Passwortmail aus dem Konto konnte nicht verschickt werden")
+        return _konto_seite(zuruecksetzen_fehler=portaltexte.t(
+            "m.kein_versand", g.sprache)), 500
+    return _konto_seite(zuruecksetzen_ok=True)
+
+
+@app.route("/konto/passwort-festlegen")
+def passwort_festlegen_formular():
+    _anmeldung_noetig()
+    if not anmeldung.braucht_passwort(g.konto):
+        return redirect(url_for("konto"))
+    return render_template("passwort-festlegen.html")
+
+
+@app.route("/konto/passwort-festlegen", methods=["POST"])
+def passwort_festlegen_absenden():
+    _anmeldung_noetig()
+    if not anmeldung.braucht_passwort(g.konto):
+        return redirect(url_for("konto"), code=303)
+    neu = request.form.get("passwort", "")
+    if neu != request.form.get("passwort2", ""):
+        return render_template("passwort-festlegen.html", fehler=portaltexte.t(
+            "m.pw_ungleich", g.sprache)), 400
+    try:
+        anmeldung.erstes_passwort_setzen(g.konto.id, neu,
+                                         request.cookies.get(SITZUNGS_COOKIE))
+    except anmeldung.AnmeldeFehler as fehler:
+        return render_template("passwort-festlegen.html",
+                               fehler=_text(fehler)), 400
+    return redirect(url_for("start"), code=303)
 
 
 # --------------------------------------------------------------------------

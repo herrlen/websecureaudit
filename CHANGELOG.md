@@ -1,5 +1,13 @@
 # Changelog
 
+## Portal – 2026-10-16: Jedes Konto hat E-Mail und Passwort
+
+- **Bestand:** Registrierung verlangt E-Mail und Passwort, der Bestätigungslink übernimmt das Passwort der Registrierung, „Passwort vergessen" setzt ein neues. Ein Konto hat genau einen Nutzer – Einladungen oder weitere Nutzer je Konto gibt es nicht. Ohne Passwort blieben nur Bestandskonten aus der Zeit der Einmal-Links (mit noch offener Sitzung) und ein Bestätigungslink ohne hinterlegtes Passwort.
+- **Passwortpflicht serverseitig:** Wer ohne Passwort angemeldet ist, landet bei jeder Seite und jedem Formular auf `/konto/passwort-festlegen` (Neues Passwort + Wiederholung, dieselben Regeln wie bei der Registrierung). Erreichbar bleiben nur Abmelden, Sprachwahl und die Links zum Neusetzen. Danach enden alle anderen Sitzungen des Kontos.
+- **Kontoeinstellungen:** „Passwort ändern" (bisheriges + neues) beendet jetzt alle anderen Sitzungen und entwertet offene Links; die eigene Sitzung bleibt. Neu ist der Knopf **„Passwort zurücksetzen / Reset password"**: Er schickt den Link zum Neusetzen an die Adresse des Kontos – dieselbe Mail und Grenze wie „Passwort vergessen" (drei Mails pro Stunde), CSRF-geschützt wie alle Formulare. Das Neusetzen über den Link beendet alle Sitzungen.
+- **Tokens nicht im Protokoll:** gunicorn schrieb die Pfade `/bestaetigen/<token>` und `/passwort-neu/<token>` samt Referer ins Zugriffsprotokoll. `portal/zugriffsprotokoll.py` schwärzt sie, `start.sh` bindet den Logger ein. In der Datenbank steht wie bisher nur der SHA-256.
+- Keine Migration nötig. Texte auf Deutsch und Englisch. 19 neue Tests in `tests/test_passwortpflicht.py`.
+
 ## Website und Portal – 2026-10-16: Sprachumschalter „DE | EN"
 
 - **Kopfleiste:** Verkaufsseite und Portal tragen einen sichtbaren Umschalter „DE | EN" statt des einzelnen, ungestalteten Verweises „English"/„Deutsch". Die aktive Sprache ist markiert (`aria-current`) und kein Verweis; die andere führt auf dieselbe Seite (`/x` ↔ `/en/x`). Bedienbar per Tastatur mit sichtbarem Fokus, für Vorleser mit vollem Sprachnamen. Gemeinsame Bausteine: `sprachen.umschalter()` und `sprachen.UMSCHALTER_CSS`.

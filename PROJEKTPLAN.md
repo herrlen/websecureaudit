@@ -132,6 +132,11 @@ gestartet, die Verkaufsseite soll davon nichts merken.
 - [x] Anmeldung mit E-Mail und Passwort; „Passwort vergessen" mit Link,
       60 Minuten gültig, danach fallen alle offenen Sitzungen weg
 - [x] Passwort ändern im Konto, das bisherige muss stimmen
+- [x] Passwortpflicht (2026-10-16): Ein Konto ohne Passwort, das über eine
+      alte Sitzung oder einen Link hereinkommt, wird serverseitig auf
+      `/konto/passwort-festlegen` geführt, bis eins steht. Passwort ändern
+      beendet alle anderen Sitzungen; „Passwort zurücksetzen" im Konto schickt
+      den Link an die eigene Adresse
 - [x] Passwort als PBKDF2-Hash (600 000 Runden), nie im Klartext, nicht im
       Datenexport – es ist kein Datum über die Person, sondern ein Zugangsmittel
 - [x] Mindestens 10 Zeichen, Länge statt erzwungener Zeichenklassen; abgewiesen

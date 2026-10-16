@@ -34,6 +34,19 @@
         <button type="submit">{{ t("konto.passwort_knopf") }}</button>
       </div>
     </form>
+    <p class="klein">{{ t("konto.passwort_andere") }}</p>
+
+    <h3>{{ t("konto.zuruecksetzen_h3") }}</h3>
+    {% if zuruecksetzen_ok %}
+      <div class="hinweis" role="status">{{ t("konto.zuruecksetzen_ok") }}</div>
+    {% elif zuruecksetzen_fehler %}
+      <div class="fehler" role="alert">{{ zuruecksetzen_fehler }}</div>
+    {% endif %}
+    <p class="klein">{{ t("konto.zuruecksetzen_klein") }}</p>
+    <form method="post" action="/konto/passwort-zuruecksetzen">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <button type="submit" class="zweitrangig">{{ t("konto.zuruecksetzen_knopf") }}</button>
+    </form>
   </div>
 
   <div class="karte">

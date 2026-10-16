@@ -1,0 +1,32 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}{{ t("festlegen.titel") }}{% endblock %}
+{% block inhalt %}
+  <h1>{{ t("festlegen.h1") }}</h1>
+  {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
+  <div class="karte schmal">
+    <p class="hinweis">{{ t("festlegen.hinweis") }}</p>
+    <form method="post" action="/konto/passwort-festlegen">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      {# Fuer Passwortmanager: zu welchem Konto das neue Passwort gehoert. #}
+      <input type="hidden" name="email" value="{{ konto.email }}" autocomplete="username">
+      <div class="formular">
+        <div>
+          <label for="passwort">{{ t("passwortneu.passwort") }}</label>
+          <input id="passwort" name="passwort" type="password" required
+                 minlength="10" autocomplete="new-password">
+          <p class="klein">{{ t("passwortneu.mindestens") }}</p>
+        </div>
+        <div>
+          <label for="passwort2">{{ t("passwortneu.passwort2") }}</label>
+          <input id="passwort2" name="passwort2" type="password" required
+                 minlength="10" autocomplete="new-password">
+        </div>
+        <button type="submit">{{ t("festlegen.knopf") }}</button>
+      </div>
+    </form>
+  </div>
+  <form method="post" action="/abmelden" class="nebenweg schmal">
+    <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+    <button type="submit" class="zweitrangig">{{ t("geruest.abmelden") }}</button>
+  </form>
+{% endblock %}

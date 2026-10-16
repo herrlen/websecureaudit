@@ -20,7 +20,9 @@ Was hier bewusst so gebaut ist:
 Konten aus der Zeit der Einmal-Links haben kein Passwort. Sie setzen sich
 eins ueber „Passwort vergessen“ – der Weg dorthin fuehrt ueber ihr
 Postfach, also ueber genau den Nachweis, mit dem sie sich frueher
-angemeldet haben.
+angemeldet haben. Kommt ein Konto ohne Passwort trotzdem zu einer Sitzung
+(alte Sitzung, Bestaetigungslink ohne Passwort), laesst das Portal es
+nirgends hin, bevor es eins festgelegt hat – `braucht_passwort`.
 """
 from __future__ import annotations
 
@@ -443,8 +445,13 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None) -> str:
     return sitzungstoken
 
 
-def passwort_aendern(konto_id: int, alt: str, neu: str) -> None:
-    """Passwortwechsel im angemeldeten Konto – das alte muss stimmen."""
+def passwort_aendern(konto_id: int, alt: str, neu: str,
+                     sitzungstoken: str | None = None) -> None:
+    """Passwortwechsel im angemeldeten Konto – das alte muss stimmen.
+
+    Alle anderen Sitzungen fallen weg, nur die eigene bleibt: Wer sein
+    Passwort aendert, hat oft den Verdacht, dass noch jemand drin ist.
+    """
     with datenbank.sitzung() as sitzung:
         konto = sitzung.get(datenbank.Konto, konto_id)
         if konto is None:
@@ -453,7 +460,86 @@ def passwort_aendern(konto_id: int, alt: str, neu: str) -> None:
             raise AnmeldeFehler("Das bisherige Passwort stimmt nicht.", "m.pw_falsch")
         passwort_pruefen(neu, konto.email, konto.benutzername or "")
         konto.passwort_hash = generate_password_hash(neu, method=_HASH_VERFAHREN)
+        _nach_passwortwechsel(sitzung, konto.id, sitzungstoken)
         sitzung.commit()
+
+
+def braucht_passwort(konto) -> bool:
+    """Ist das Konto noch ohne Passwort?
+
+    Moeglich bei Konten aus der Zeit der Einmal-Links und bei einer
+    Bestaetigung, deren Link kein Passwort traegt. Wer so drin ist, muss
+    erst eins festlegen – das Portal laesst ihn vorher nirgends hin.
+    """
+    return konto is not None and not getattr(konto, "passwort_hash", None)
+
+
+def erstes_passwort_setzen(konto_id: int, neu: str,
+                           sitzungstoken: str | None = None) -> None:
+    """Legt das Passwort fest, wenn das Konto noch keins hat.
+
+    Ein bisheriges Passwort gibt es nicht, also wird keins verlangt. Hat
+    das Konto schon eins, ist das hier der falsche Weg – sonst waere es ein
+    Passwortwechsel ohne das alte Passwort.
+    """
+    with datenbank.sitzung() as sitzung:
+        konto = sitzung.get(datenbank.Konto, konto_id)
+        if konto is None:
+            raise AnmeldeFehler("Konto nicht gefunden.", "m.konto_fehlt")
+        if konto.passwort_hash:
+            raise AnmeldeFehler("Für dieses Konto ist bereits ein Passwort "
+                                "festgelegt.", "m.pw_schon_gesetzt")
+        passwort_pruefen(neu, konto.email, konto.benutzername or "")
+        konto.passwort_hash = generate_password_hash(neu, method=_HASH_VERFAHREN)
+        _nach_passwortwechsel(sitzung, konto.id, sitzungstoken)
+        sitzung.commit()
+
+
+def _nach_passwortwechsel(sitzung, konto_id: int,
+                          sitzungstoken: str | None) -> None:
+    """Beendet alle anderen Sitzungen und entwertet offene Links.
+
+    Die Sitzung, aus der der Wechsel kommt, bleibt bestehen. Offene Links
+    zum Zuruecksetzen fallen weg: Einer davon koennte von jemand anderem
+    angefordert sein und das neue Passwort gleich wieder ueberschreiben.
+    """
+    abfrage = (sitzung.query(datenbank.Sitzung)
+               .filter(datenbank.Sitzung.konto_id == konto_id))
+    if sitzungstoken:
+        abfrage = abfrage.filter(datenbank.Sitzung.token_hash != _hash(sitzungstoken))
+    abfrage.delete(synchronize_session=False)
+    (sitzung.query(datenbank.Anmeldelink)
+     .filter(datenbank.Anmeldelink.konto_id == konto_id,
+             datenbank.Anmeldelink.verbraucht_am.is_(None))
+     .update({datenbank.Anmeldelink.verbraucht_am: _jetzt()},
+             synchronize_session=False))
+
+
+def passwort_link_schicken(konto_id: int, portal_url: str) -> None:
+    """„Passwort zurücksetzen“ aus dem Konto: Link an die eigene Adresse.
+
+    Derselbe Link wie bei „Passwort vergessen“ und dieselbe Grenze von
+    drei Mails pro Stunde. Hier darf die Seite sagen, dass die Grenze
+    erreicht ist: Wer angemeldet ist, erfaehrt ueber das eigene Konto
+    nichts Neues.
+    """
+    if not post.konfiguriert():
+        raise AnmeldeFehler("Der Versand ist derzeit nicht möglich. "
+                            "Bitte versuch es später erneut.", "m.kein_versand")
+    with datenbank.sitzung() as sitzung:
+        konto = sitzung.get(datenbank.Konto, konto_id)
+        if konto is None or konto.gesperrt:
+            raise AnmeldeFehler("Dieses Konto steht nicht zur Verfügung.", "m.konto_weg")
+        if _mails_zu_haeufig(sitzung, konto.id):
+            raise AnmeldeFehler(
+                f"Es wurden bereits {MAILS_PRO_STUNDE} Mails an diese Adresse "
+                f"geschickt. Bitte sieh im Postfach nach oder warte "
+                f"eine Stunde.", "m.zu_viele_mails", anzahl=MAILS_PRO_STUNDE)
+        token = _link_anlegen(sitzung, konto.id, "passwort",
+                              timedelta(minutes=PASSWORT_LINK_GUELTIG_MINUTEN))
+        email, sprache = konto.email, konto.sprache
+        sitzung.commit()
+    _mail_passwort(email, f"{portal_url}/passwort-neu/{token}", sprache)
 
 
 # --------------------------------------------------------------------------

@@ -185,6 +185,21 @@ TEXTE: dict[str, dict[str, str]] = {
     "passwortneu.neuer_link": {
         "de": "Neuen Link anfordern", "en": "Request a new link"},
 
+    # --- Erstes Passwort festlegen ---------------------------------------
+    "festlegen.titel": {"de": "Passwort festlegen", "en": "Set a password"},
+    "festlegen.h1": {
+        "de": "Bitte leg ein Passwort fest", "en": "Please set a password"},
+    "festlegen.hinweis": {
+        "de": "Für dein Konto ist noch kein Passwort hinterlegt. Jedes Konto "
+              "meldet sich mit E-Mail-Adresse und Passwort an – bevor es "
+              "weitergeht, leg bitte eins fest. Alle anderen Anmeldungen "
+              "werden dabei beendet.",
+        "en": "Your account has no password yet. Every account signs in with "
+              "email address and password – please set one before you "
+              "continue. All other sessions end when you do."},
+    "festlegen.knopf": {
+        "de": "Passwort festlegen", "en": "Set password"},
+
     # --- Konto gelöscht ---------------------------------------------------
     "geloescht.titel": {"de": "Konto gelöscht", "en": "Account deleted"},
     "geloescht.lead": {
@@ -437,6 +452,27 @@ TEXTE: dict[str, dict[str, str]] = {
         "de": "Neues Passwort wiederholen", "en": "Repeat new password"},
     "konto.passwort_knopf": {
         "de": "Passwort ändern", "en": "Change password"},
+    "konto.passwort_andere": {
+        "de": "Nach dem Ändern werden alle anderen Anmeldungen beendet – "
+              "diese hier bleibt bestehen.",
+        "en": "After the change, all other sessions end – this one stays "
+              "open."},
+    "konto.zuruecksetzen_h3": {
+        "de": "Passwort zurücksetzen", "en": "Reset password"},
+    "konto.zuruecksetzen_klein": {
+        "de": "Bisheriges Passwort nicht zur Hand? Wir schicken dir einen "
+              "Link an die Adresse dieses Kontos. Mit ihm setzt du ein neues "
+              "Passwort; danach werden alle Anmeldungen beendet, auch diese.",
+        "en": "Current password not at hand? We send a link to this "
+              "account's address. With it you set a new password; after "
+              "that all sessions end, this one too."},
+    "konto.zuruecksetzen_knopf": {
+        "de": "Passwort zurücksetzen", "en": "Reset password"},
+    "konto.zuruecksetzen_ok": {
+        "de": "Der Link ist unterwegs. Bitte sieh in deinem Postfach nach – "
+              "er gilt 60 Minuten.",
+        "en": "The link is on its way. Please check your mailbox – it is "
+              "valid for 60 minutes."},
 
     "konto.mfa_h2": {"de": "Zweiter Faktor", "en": "Second factor"},
     "konto.mfa_klein": {
@@ -925,6 +961,9 @@ TEXTE: dict[str, dict[str, str]] = {
         "en": "This account is not available."},
     "m.konto_fehlt": {
         "de": "Konto nicht gefunden.", "en": "Account not found."},
+    "m.pw_schon_gesetzt": {
+        "de": "Für dieses Konto ist bereits ein Passwort festgelegt.",
+        "en": "A password is already set for this account."},
     "m.pw_falsch": {
         "de": "Das bisherige Passwort stimmt nicht.",
         "en": "The current password is not correct."},
