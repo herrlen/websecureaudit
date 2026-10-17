@@ -249,8 +249,12 @@ def test_route_loescht_das_cookie_nach_fuenf_fehlversuchen(konto):
     token = anmeldung.anmelden(MAIL, GUT)
     client = portal.app.test_client()
     client.set_cookie(portal.SITZUNGS_COOKIE, token)
+    import re
+    seite = client.get("/mfa").get_data(as_text=True)
+    feld = re.search(r'name="_token" value="([^"]+)"', seite).group(1)
     for _ in range(mfa.FEHLVERSUCHE_JE_SITZUNG):
         antwort = client.post("/mfa", data={"totp": "000000",
-                                            portal.CSRF_FELD: portal.csrf_token()})
+                                            portal.CSRF_FELD: feld})
     assert antwort.status_code == 400
-    assert "wsa_sitzung=;" in antwort.headers.get("Set-Cookie", "")
+    assert any(z.startswith("wsa_sitzung=;")
+               for z in antwort.headers.getlist("Set-Cookie"))

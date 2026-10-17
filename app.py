@@ -286,7 +286,32 @@ def _csrf_feld() -> str:
     return f'<input type="hidden" name="{CSRF_FIELD}" value="{_csrf_token()}">'
 
 
+def _von_fremder_seite(form: dict[str, str]) -> bool:
+    """Sagt der Browser, dass der POST von einer fremden Seite kommt?
+
+    Sec-Fetch-Site senden alle aktuellen Browser, Origin auch die älteren.
+    Fehlt beides, entscheidet allein das Token. Die Kopfzeilen legt der
+    Server selbst ins Formular (KOPFZEILEN_FELD), nach dem Parsen.
+    """
+    try:
+        kopf = {k.lower(): v for k, v in
+                json.loads(form.get(KOPFZEILEN_FELD) or "{}").items()}
+    except (ValueError, AttributeError):
+        return False
+    if kopf.get("sec-fetch-site", "").lower() == "cross-site":
+        return True
+    herkunft = (kopf.get("origin") or "").rstrip("/").lower()
+    if not herkunft:
+        return False
+    eigene = SITE_URL.rstrip("/").lower()
+    return herkunft not in (eigene, eigene.replace("https://", "https://www."))
+
+
 def _csrf_pruefen(form: dict[str, str]) -> None:
+    if _von_fremder_seite(form):
+        raise EingabeFehler("Das Formular ist abgelaufen. Bitte lade die Seite "
+                            "neu und sende es noch einmal ab.",
+                            "fehler.abgelaufen")
     gesendet = form.get(CSRF_FIELD, "")
     # Das vorige Fenster bleibt gültig, sonst schlägt ein Formular fehl, das
     # beim Ausfüllen die Stunde überschreitet.

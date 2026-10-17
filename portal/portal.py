@@ -98,7 +98,16 @@ app.config.update(
 )
 
 # --------------------------------------------------------------------------
-# CSRF: HMAC über ein Zeitfenster, damit es ohne Zustand auskommt.
+# CSRF: HMAC über Zeitfenster und Bindung, ohne Zustand auf dem Server.
+#
+# Mit Sitzung gebunden an den SHA-256 des Sitzungstokens. Bis 2026-10-17
+# hing das Token nur an der Zeit: Wer sich selbst ein Formular holte, hatte
+# ein Token, das zwei Stunden lang für jedes Konto galt (Sicherheitsprüfung
+# 17.10.2026, Befund 6). Ohne Sitzung (Anmeldung, Registrierung, Passwort
+# vergessen) bleibt es beim Zeitfenster – ein Vorab-Cookie wäre ein drittes
+# Cookie, das die Datenschutzerklärung nicht nennt. Dort schützt
+# `_herkunft_pruefen`: POSTs, die laut Browser von fremden Seiten kommen
+# (Sec-Fetch-Site, Origin), weist das Portal immer ab.
 # --------------------------------------------------------------------------
 # Ohne feste Geheimnisse in der Umgebung wuerfelt sich jeder gunicorn-Arbeiter
 # beim Start eigene aus. Ein Formular, das Arbeiter A ausgeliefert hat, passt
@@ -118,13 +127,39 @@ CSRF_FELD = "_token"
 CSRF_FENSTER_S = 7200
 
 
+def _csrf_bindung() -> str:
+    sitzung = request.cookies.get("wsa_sitzung")
+    if sitzung:
+        return "s:" + hashlib.sha256(sitzung.encode("utf-8")).hexdigest()
+    return "-"
+
+
 def csrf_token(versatz: int = 0) -> str:
     fenster = int(time.time() // CSRF_FENSTER_S) - versatz
-    return hmac.new(_CSRF_SECRET, str(fenster).encode("ascii"),
-                    hashlib.sha256).hexdigest()[:32]
+    nachricht = f"{fenster}|{_csrf_bindung()}".encode("utf-8")
+    return hmac.new(_CSRF_SECRET, nachricht, hashlib.sha256).hexdigest()[:32]
+
+
+def _herkunft_pruefen() -> None:
+    """Weist POSTs ab, die laut Browser von einer fremden Seite kommen.
+
+    Moderne Browser senden Sec-Fetch-Site; ältere wenigstens Origin. Fehlt
+    beides (curl, alte Browser), entscheidet allein das Token.
+    """
+    if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
+        abort(403, "Anfrage von fremder Seite abgewiesen.")
+    herkunft = request.headers.get("Origin")
+    if herkunft and herkunft != "null":
+        erlaubt = {PORTAL_URL.rstrip("/").lower(),
+                   request.host_url.rstrip("/").lower()}
+        if herkunft.rstrip("/").lower() not in erlaubt:
+            abort(403, "Anfrage von fremder Seite abgewiesen.")
+    elif herkunft == "null":
+        abort(403, "Anfrage von fremder Seite abgewiesen.")
 
 
 def csrf_pruefen() -> None:
+    _herkunft_pruefen()
     gesendet = request.form.get(CSRF_FELD, "")
     if not any(hmac.compare_digest(gesendet, csrf_token(v)) for v in (0, 1)):
         abort(400, "Das Formular ist abgelaufen. Bitte neu laden.")
