@@ -484,11 +484,23 @@ def registrieren_absenden():
 
 
 @app.route("/bestaetigen/<token>")
+def bestaetigen_formular(token: str):
+    """Zeigt nur das Formular – ein GET loest nichts ein.
+
+    Mail-Scanner rufen Links vorab auf; und eingeloest wird erst mit dem
+    Passwort der Registrierung (siehe anmeldung.bestaetigen).
+    """
+    return render_template("bestaetigen.html", token=token)
+
+
+@app.route("/bestaetigen/<token>", methods=["POST"])
 def bestaetigen(token: str):
+    csrf_pruefen()
     try:
-        sitzungstoken = anmeldung.bestaetigen(token)
+        sitzungstoken = anmeldung.bestaetigen(token, request.form.get("passwort", ""))
     except anmeldung.AnmeldeFehler as fehler:
-        return render_template("anmelden.html", fehler=_text(fehler)), 400
+        return render_template("bestaetigen.html", token=token,
+                               fehler=_text(fehler)), 400
     return _sitzung_setzen(sitzungstoken, url_for("domain_liste"))
 
 

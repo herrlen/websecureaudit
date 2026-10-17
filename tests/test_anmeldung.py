@@ -86,7 +86,10 @@ def test_registrierung_legt_konto_und_domain_an(a, db, postfach):
         konto = s.query(db.Konto).one()
         assert konto.email == "kunde@beispiel.de"
         assert konto.benutzername == "Lena"
-        assert konto.passwort_hash and GUT not in konto.passwort_hash
+        # Das Passwort haengt bis zur Bestaetigung nur am Link
+        assert konto.passwort_hash is None
+        link = s.query(db.Anmeldelink).one()
+        assert link.passwort_hash and GUT not in link.passwort_hash
         assert konto.bestaetigt_am is None       # erst nach dem Link
         domain = s.query(db.Domain).one()
         assert domain.name == "beispiel.de"
@@ -106,7 +109,7 @@ def test_domain_wird_normalisiert(a, db):
 def test_registrierung_verraet_kein_bestehendes_konto(a, db, postfach):
     registriere(a)
     token = link_aus(postfach, "/bestaetigen/")
-    a.bestaetigen(token)
+    a.bestaetigen(token, GUT)
     with db.sitzung() as s:
         alt = s.query(db.Konto).one().passwort_hash
 
@@ -144,12 +147,12 @@ def test_mailgrenze_je_stunde(a):
 def test_bestaetigen_meldet_an_und_gilt_nur_einmal(a, db, postfach):
     registriere(a)
     token = link_aus(postfach, "/bestaetigen/")
-    sitzungstoken = a.bestaetigen(token)
+    sitzungstoken = a.bestaetigen(token, GUT)
     assert a.konto_zur_sitzung(sitzungstoken).email == "kunde@beispiel.de"
     with db.sitzung() as s:
         assert s.query(db.Konto).one().bestaetigt_am is not None
     with pytest.raises(a.AnmeldeFehler, match="bereits benutzt"):
-        a.bestaetigen(token)
+        a.bestaetigen(token, GUT)
 
 
 def test_abgelaufener_link_wird_abgewiesen(a, db, postfach):
@@ -160,7 +163,7 @@ def test_abgelaufener_link_wird_abgewiesen(a, db, postfach):
         link.gueltig_bis = jetzt() - timedelta(minutes=1)
         s.commit()
     with pytest.raises(a.AnmeldeFehler, match="abgelaufen"):
-        a.bestaetigen(token)
+        a.bestaetigen(token, GUT)
 
 
 def test_anmelden_vor_bestaetigung(a, postfach):
@@ -172,7 +175,7 @@ def test_anmelden_vor_bestaetigung(a, postfach):
 def test_unbestaetigte_sitzung_traegt_nicht(a, db, postfach):
     """Ein Konto, das nachtraeglich unbestaetigt wird, verliert den Zugang."""
     registriere(a)
-    token = a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    token = a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     with db.sitzung() as s:
         s.query(db.Konto).one().bestaetigt_am = None
         s.commit()
@@ -181,14 +184,14 @@ def test_unbestaetigte_sitzung_traegt_nicht(a, db, postfach):
 
 def test_anmelden_mit_passwort(a, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     sitzungstoken = a.anmelden("KUNDE@Beispiel.de", GUT)   # Adresse ohne Rücksicht
     assert a.konto_zur_sitzung(sitzungstoken) is not None
 
 
 def test_falsches_passwort(a, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     with pytest.raises(a.AnmeldeFehler, match="stimmt nicht"):
         a.anmelden("kunde@beispiel.de", "Falsches Kennwort hier")
 
@@ -201,7 +204,7 @@ def test_unbekannte_adresse_klingt_wie_falsches_passwort(a):
 
 def test_sperre_nach_fehlversuchen(a, db, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     for _ in range(a.FEHLVERSUCHE_MAX):
         with pytest.raises(a.AnmeldeFehler):
             a.anmelden("kunde@beispiel.de", "Immer wieder daneben")
@@ -216,7 +219,7 @@ def test_sperre_nach_fehlversuchen(a, db, postfach):
 
 def test_gesperrtes_konto(a, db, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     with db.sitzung() as s:
         s.query(db.Konto).one().gesperrt = True
         s.commit()
@@ -230,7 +233,7 @@ def test_gesperrtes_konto(a, db, postfach):
 
 def test_passwort_neu_setzen_beendet_alte_sitzungen(a, postfach):
     registriere(a)
-    alte_sitzung = a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    alte_sitzung = a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     postfach.clear()
 
     a.passwort_vergessen("kunde@beispiel.de", "https://portal.test")
@@ -259,7 +262,7 @@ def test_bestaetigungslink_setzt_kein_passwort(a, postfach):
 
 def test_passwortlink_entwertet_die_uebrigen(a, db, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     postfach.clear()
     a.passwort_vergessen("kunde@beispiel.de", "https://portal.test")
     erster = link_aus(postfach, "/passwort-neu/")
@@ -273,7 +276,7 @@ def test_passwortlink_entwertet_die_uebrigen(a, db, postfach):
 
 def test_schwaches_passwort_am_link_abgewiesen(a, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     postfach.clear()
     a.passwort_vergessen("kunde@beispiel.de", "https://portal.test")
     token = link_aus(postfach, "/passwort-neu/")
@@ -302,7 +305,7 @@ def test_bestandskonto_ohne_passwort(a, db, postfach):
 
 def test_passwort_aendern(a, db, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     with db.sitzung() as s:
         konto_id = s.query(db.Konto).one().id
 
@@ -317,7 +320,7 @@ def test_passwort_aendern(a, db, postfach):
 
 def test_export_enthaelt_kein_passwort(a, db, postfach):
     registriere(a)
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     with db.sitzung() as s:
         konto_id = s.query(db.Konto).one().id
     daten = a.export(konto_id)
@@ -331,7 +334,7 @@ def test_bestaetigung_erneut(a, db, postfach):
     postfach.clear()
     a.bestaetigung_erneut("kunde@beispiel.de", "https://portal.test")
     assert len(postfach) == 1
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     # Fuer ein bestaetigtes Konto geht keine weitere Mail raus.
     postfach.clear()
     a.bestaetigung_erneut("kunde@beispiel.de", "https://portal.test")
@@ -344,38 +347,73 @@ def test_bestaetigung_erneut(a, db, postfach):
 # --------------------------------------------------------------------------
 
 def test_fremde_zweitregistrierung_uebernimmt_das_konto_nicht(a, postfach):
-    """Der Bestaetigungslink traegt sein eigenes Passwort.
-
-    Sonst genuegte es, auf eine fremde, noch unbestaetigte Adresse ein
-    zweites Mal zu registrieren: Das Konto haette das untergeschobene
-    Passwort, und der Inhaber wuerde es mit seinem eigenen Link
-    festschreiben.
+    """Eine zweite Registrierung auf eine noch unbestaetigte Adresse
+    entwertet den aelteren Link und setzt kein Passwort am Konto. Der Link
+    des Fremden (er landet im Postfach des Inhabers) wird nur mit dem
+    Passwort des Fremden wirksam – das der Inhaber nicht kennt.
     """
     registriere(a, passwort=GUT)
     link_des_inhabers = link_aus(postfach, "/bestaetigen/")
 
     fremd = "Untergeschobenes Kennwort"
     registriere(a, name="Fremder", passwort=fremd)
+    link_im_postfach = link_aus(postfach, "/bestaetigen/")
 
-    # Der Inhaber loest seinen eigenen Link ein.
-    a.bestaetigen(link_des_inhabers)
-    assert a.anmelden("kunde@beispiel.de", GUT)
+    with pytest.raises(a.AnmeldeFehler, match="bereits benutzt"):
+        a.bestaetigen(link_des_inhabers, GUT)
+    with pytest.raises(a.AnmeldeFehler, match="passt nicht"):
+        a.bestaetigen(link_im_postfach, GUT)
     with pytest.raises(a.AnmeldeFehler):
         a.anmelden("kunde@beispiel.de", fremd)
 
 
+def test_vorab_registrierung_durch_angreifer(a, db, postfach):
+    """Sicherheitsprüfung 17.10.2026: Der Angreifer registriert die Adresse
+    des Opfers zuerst. Ein Klick des Opfers auf den Link darf das Passwort
+    des Angreifers nicht festschreiben – und es steht nie am Konto."""
+    fremd = "Untergeschobenes Kennwort 7"
+    registriere(a, name="Angreifer", passwort=fremd)
+    with db.sitzung() as s:
+        assert s.query(db.Konto).one().passwort_hash is None
+    link = link_aus(postfach, "/bestaetigen/")
+    # Das Opfer klickt, kennt das Passwort aber nicht
+    with pytest.raises(a.AnmeldeFehler, match="passt nicht"):
+        a.bestaetigen(link, "irgendwas Ratendes")
+    with db.sitzung() as s:
+        konto = s.query(db.Konto).one()
+        assert konto.bestaetigt_am is None and konto.passwort_hash is None
+    # Der Weg des Opfers: Passwort vergessen -> eigenes Passwort
+    postfach.clear()
+    a.passwort_vergessen("kunde@beispiel.de", "https://portal.test")
+    a.passwort_setzen(link_aus(postfach, "/passwort-neu/"), GUT)
+    assert a.anmelden("kunde@beispiel.de", GUT)
+    with pytest.raises(a.AnmeldeFehler):
+        a.anmelden("kunde@beispiel.de", fremd)
+    # Der Link des Angreifers ist danach wertlos – auch mit seinem Passwort
+    with pytest.raises(a.AnmeldeFehler, match="bereits benutzt"):
+        a.bestaetigen(link, fremd)
+
+
 def test_liegengebliebener_link_verfaellt_mit_der_bestaetigung(a, postfach):
-    """Der Link des Fremden darf danach nichts mehr ausrichten."""
-    registriere(a, passwort=GUT)
-    link_des_inhabers = link_aus(postfach, "/bestaetigen/")
+    """Ein Link des Fremden darf nach der Bestaetigung nichts mehr ausrichten."""
     fremd = "Untergeschobenes Kennwort"
     registriere(a, name="Fremder", passwort=fremd)
     link_des_fremden = link_aus(postfach, "/bestaetigen/")
-
-    a.bestaetigen(link_des_inhabers)
+    postfach.clear()
+    a.passwort_vergessen("kunde@beispiel.de", "https://portal.test")
+    a.passwort_setzen(link_aus(postfach, "/passwort-neu/"), GUT)
     with pytest.raises(a.AnmeldeFehler, match="bereits benutzt"):
-        a.bestaetigen(link_des_fremden)
+        a.bestaetigen(link_des_fremden, fremd)
     assert a.anmelden("kunde@beispiel.de", GUT)
+
+
+def test_bestaetigung_ohne_passwort_wirkt_nicht(a, db, postfach):
+    registriere(a)
+    link = link_aus(postfach, "/bestaetigen/")
+    with pytest.raises(a.AnmeldeFehler):
+        a.bestaetigen(link, "")
+    with db.sitzung() as s:
+        assert s.query(db.Konto).one().bestaetigt_am is None
 
 
 def test_bestaetigen_setzt_das_passwort_der_registrierung(a, db, postfach):
@@ -385,5 +423,5 @@ def test_bestaetigen_setzt_das_passwort_der_registrierung(a, db, postfach):
         link = s.query(db.Anmeldelink).one()
         assert link.zweck == "bestaetigung"
         assert link.passwort_hash and GUT not in link.passwort_hash
-    a.bestaetigen(link_aus(postfach, "/bestaetigen/"))
+    a.bestaetigen(link_aus(postfach, "/bestaetigen/"), GUT)
     assert a.anmelden("kunde@beispiel.de", GUT)

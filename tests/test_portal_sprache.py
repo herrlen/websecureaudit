@@ -12,6 +12,8 @@ import re
 
 import pytest
 
+from conftest import bestaetigen_formular
+
 GUT = "Sieben Kraniche im Hafen"
 
 
@@ -46,7 +48,7 @@ def _anmelden(klient, postfach, email="kunde@beispiel.de"):
         if treffer:
             link = treffer.group(1)
     assert link, "kein Bestätigungslink im Postfach"
-    klient.get(f"/bestaetigen/{link}")
+    bestaetigen_formular(klient, f"/bestaetigen/{link}", GUT)
 
 
 # ---------------------------------------------------------------------------

@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from conftest import bestaetigen_formular
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app as anwendung          # noqa: E402
@@ -131,7 +133,7 @@ def _anmelden(klient, postfach):
         treffer = re.search(r"/bestaetigen/([A-Za-z0-9_-]+)", mail["html"])
         if treffer:
             link = treffer.group(1)
-    klient.get(f"/bestaetigen/{link}")
+    bestaetigen_formular(klient, f"/bestaetigen/{link}", GUT)
 
 
 def test_portal_abgemeldet_de_und_en(klient):

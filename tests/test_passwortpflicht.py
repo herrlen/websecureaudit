@@ -13,6 +13,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from conftest import bestaetigen_formular
+
 from test_portal_routen import GUT, klient, link_aus, registrieren, token  # noqa: F401
 
 NEU = "Elf Fahrraeder am Deich"
@@ -134,6 +136,7 @@ def test_festlegen_ueberschreibt_kein_bestehendes_passwort(klient, postfach):
     import anmeldung
     import datenbank
     registrieren(klient)
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     with datenbank.sitzung() as s:
         konto_id = s.query(datenbank.Konto).one().id
     with pytest.raises(anmeldung.AnmeldeFehler):
@@ -148,7 +151,9 @@ def test_bestaetigungslink_ohne_passwort_fuehrt_zum_festlegen(klient, postfach):
         s.query(datenbank.Konto).one().passwort_hash = None
         s.query(datenbank.Anmeldelink).one().passwort_hash = None
         s.commit()
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    # Ein Link ohne Passwort, eingeloest ohne Eingabe: Das Konto bleibt
+    # ohne Passwort und muss eins festlegen.
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), "")
     antwort = klient.get("/domains")
     assert antwort.status_code == 303
     assert antwort.headers["Location"].endswith("/konto/passwort-festlegen")
@@ -173,7 +178,7 @@ def test_festlegen_auf_englisch(klient):
 
 def _bestaetigt(klient, postfach):
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     postfach.clear()
 
 

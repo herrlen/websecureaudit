@@ -62,7 +62,8 @@ def _registrieren_und_bestaetigen(klient, postfach, email="kunde@beispiel.de"):
         if treffer:
             link = treffer.group(1)
     assert link, "kein Bestätigungslink im Postfach"
-    return klient.get(f"/bestaetigen/{link}")
+    return klient.post(f"/bestaetigen/{link}", data={
+        "_token": _token(klient, f"/bestaetigen/{link}"), "passwort": GUT})
 
 
 def test_sprachcookie_ist_secure_hinter_dem_proxy(klient):

@@ -76,3 +76,14 @@ def _nachweis_ohne_netz(monkeypatch):
     import nachweis
     monkeypatch.setattr(nachweis, "txt_eintraege", lambda name: [])
     monkeypatch.setattr(nachweis, "datei_inhalt", lambda name: "")
+
+
+def bestaetigen_formular(klient, pfad: str, passwort: str):
+    """Löst einen Bestätigungslink über das Formular ein (GET zeigt nur
+    das Formular, eingelöst wird per POST mit dem Passwort)."""
+    import re
+    seite = klient.get(pfad).get_data(as_text=True)
+    treffer = re.search(r'name="_token" value="([^"]+)"', seite)
+    assert treffer, f"kein CSRF-Feld auf {pfad}"
+    return klient.post(pfad, data={"_token": treffer.group(1),
+                                   "passwort": passwort})

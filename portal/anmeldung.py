@@ -216,12 +216,16 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
         # Konto gehoert bislang niemandem, und die Bestaetigung geht an das
         # Postfach, dem es zusteht.
         #
-        # Das Passwort steht am Konto nur vorlaeufig, damit die Anmeldung vor
-        # der Bestaetigung ueberhaupt etwas zu pruefen hat. Verbindlich wird
-        # das Passwort des Links, der eingeloest wird – siehe dort.
+        # Das Passwort kommt NICHT ans Konto (Sicherheitspruefung 17.10.2026:
+        # Wer eine fremde Adresse zuerst registrierte, hinterliess sein
+        # Passwort, und ein Klick des Inhabers auf den Link schrieb es fest).
+        # Es haengt nur am Link, und wirksam wird es erst, wenn der, der den
+        # Link einloest, es noch einmal eingibt – siehe `bestaetigen`. Ein
+        # untergeschobenes Passwort kennt der Inhaber nicht; er kommt dann
+        # ueber „Passwort vergessen" zu einem eigenen.
         passwort_hash = generate_password_hash(passwort, method=_HASH_VERFAHREN)
         konto.benutzername = benutzername
-        konto.passwort_hash = passwort_hash
+        konto.passwort_hash = None
         konto.fehlversuche = 0
         konto.gesperrt_bis = None
 
@@ -239,6 +243,14 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
                 konto_id=konto.id, name=domain_name, nachweis_verfahren="dns",
                 nachweis_wert=domains.neuer_nachweiswert()))
 
+        # Aeltere offene Bestaetigungslinks entwerten: Gilt nur noch der
+        # neueste, kann ein frueher (vielleicht fremder) Link nichts mehr.
+        (sitzung.query(datenbank.Anmeldelink)
+         .filter(datenbank.Anmeldelink.konto_id == konto.id,
+                 datenbank.Anmeldelink.zweck == "bestaetigung",
+                 datenbank.Anmeldelink.verbraucht_am.is_(None))
+         .update({datenbank.Anmeldelink.verbraucht_am: _jetzt()},
+                 synchronize_session=False))
         token = _link_anlegen(sitzung, konto.id, "bestaetigung",
                               timedelta(hours=BESTAETIGUNG_GUELTIG_STUNDEN),
                               passwort_hash=passwort_hash)
@@ -248,9 +260,16 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
                        f"{portal_url}/bestaetigen/{token}", sprache)
 
 
-def bestaetigen(token: str) -> str:
-    """Loest den Bestaetigungslink ein und meldet gleich an."""
-    return _link_einloesen(token, "bestaetigung", passwort=None)
+def bestaetigen(token: str, passwort: str) -> str:
+    """Loest den Bestaetigungslink ein und meldet gleich an.
+
+    Verlangt das Passwort: Traegt der Link eines (aus der Registrierung),
+    muss es genau dieses sein – so wird nur wirksam, was der Einloesende
+    selbst gewaehlt hat. Traegt er keins (aeltere Links), wird das
+    eingegebene Passwort das neue.
+    """
+    return _link_einloesen(token, "bestaetigung", passwort=None,
+                           bestaetigungs_passwort=passwort or "")
 
 
 def bestaetigung_erneut(email: str, portal_url: str) -> None:
@@ -273,9 +292,16 @@ def bestaetigung_erneut(email: str, portal_url: str) -> None:
         erste = (sitzung.query(datenbank.Domain)
                  .filter(datenbank.Domain.konto_id == konto.id).first())
         domain_name = erste.name if erste is not None else ""
+        # Das Passwort der letzten Registrierung reist mit; wirksam wird es
+        # weiterhin nur, wenn der Einloesende es kennt.
+        letzter = (sitzung.query(datenbank.Anmeldelink)
+                   .filter(datenbank.Anmeldelink.konto_id == konto.id,
+                           datenbank.Anmeldelink.zweck == "bestaetigung")
+                   .order_by(datenbank.Anmeldelink.angelegt_am.desc(),
+                             datenbank.Anmeldelink.id.desc()).first())
         token = _link_anlegen(sitzung, konto.id, "bestaetigung",
                               timedelta(hours=BESTAETIGUNG_GUELTIG_STUNDEN),
-                              passwort_hash=konto.passwort_hash)
+                              passwort_hash=letzter.passwort_hash if letzter else None)
         # Vor dem Verlassen der Sitzung lesen – danach ist die Zeile los.
         sprache = konto.sprache
         sitzung.commit()
@@ -315,6 +341,23 @@ def anmelden(email: str, passwort: str, portal_url: str = "") -> str:
     with datenbank.sitzung() as sitzung:
         konto = (sitzung.query(datenbank.Konto)
                  .filter(datenbank.Konto.email == email).first())
+
+        if konto is not None and konto.bestaetigt_am is None \
+                and not konto.passwort_hash and not konto.gesperrt:
+            # Unbestaetigt: Das Passwort haengt am Link, nicht am Konto.
+            # Passt es zur letzten Registrierung, darf die Seite den Knopf
+            # „Mail noch einmal schicken" zeigen – wie bisher.
+            letzter = (sitzung.query(datenbank.Anmeldelink)
+                       .filter(datenbank.Anmeldelink.konto_id == konto.id,
+                               datenbank.Anmeldelink.zweck == "bestaetigung",
+                               datenbank.Anmeldelink.passwort_hash.isnot(None))
+                       .order_by(datenbank.Anmeldelink.angelegt_am.desc(),
+                                 datenbank.Anmeldelink.id.desc()).first())
+            if letzter is not None and check_password_hash(letzter.passwort_hash,
+                                                           passwort):
+                raise NichtBestaetigt(
+                    "Bitte bestätige zuerst deine E-Mail-Adresse. Den Link "
+                    "haben wir dir nach der Registrierung geschickt.")
 
         if konto is None or not konto.passwort_hash:
             # Trotzdem rechnen, damit die Antwort gleich lange braucht.
@@ -435,7 +478,8 @@ def passwort_setzen(token: str, passwort: str) -> str:
     return _link_einloesen(token, "passwort", passwort=passwort)
 
 
-def _link_einloesen(token: str, zweck: str, passwort: str | None) -> str:
+def _link_einloesen(token: str, zweck: str, passwort: str | None,
+                    bestaetigungs_passwort: str | None = None) -> str:
     if not token or len(token) > 128:
         raise AnmeldeFehler("Dieser Link ist ungültig.", "m.link_ungueltig")
 
@@ -464,12 +508,28 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None) -> str:
             # anders drin war – dann muss dessen Sitzung mit weg.
             (sitzung.query(datenbank.Sitzung)
              .filter(datenbank.Sitzung.konto_id == konto.id).delete())
-        elif link.passwort_hash:
-            # Bestaetigung: verbindlich wird das Passwort, das bei *dieser*
-            # Registrierung eingegeben wurde. Hat inzwischen jemand anders auf
-            # dieselbe, noch unbestaetigte Adresse registriert, steht dessen
-            # Passwort zwar am Konto – eingeloest wird aber dieser Link.
-            konto.passwort_hash = link.passwort_hash
+        elif zweck == "bestaetigung":
+            # Bestaetigung: Wirksam wird nur ein Passwort, das der
+            # Einloesende kennt. Traegt der Link das der Registrierung, muss
+            # die Eingabe dazu passen – ein untergeschobenes Passwort kennt
+            # der Inhaber des Postfachs nicht und kann es so auch nicht
+            # versehentlich festschreiben.
+            eingabe = bestaetigungs_passwort or ""
+            if link.passwort_hash:
+                if not check_password_hash(link.passwort_hash, eingabe):
+                    raise AnmeldeFehler(
+                        "Das Passwort passt nicht zu dieser Registrierung. "
+                        "Hast du dich nicht selbst registriert oder das "
+                        "Passwort vergessen, leg über „Passwort vergessen“ "
+                        "ein eigenes fest.", "m.bestaetigung_pw_falsch")
+                konto.passwort_hash = link.passwort_hash
+            elif eingabe:
+                # Aeltere Links ohne Passwort: Das Eingegebene wird das neue.
+                passwort_pruefen(eingabe, konto.email, konto.benutzername or "")
+                konto.passwort_hash = generate_password_hash(
+                    eingabe, method=_HASH_VERFAHREN)
+            # Ohne Eingabe bleibt das Konto ohne Passwort; das Portal laesst
+            # es dann nirgends hin, bevor eins festgelegt ist.
 
         # Jeder eingeloeste Link entwertet die uebrigen offenen desselben
         # Kontos. Sonst bliebe der Link einer fremden Zweitregistrierung

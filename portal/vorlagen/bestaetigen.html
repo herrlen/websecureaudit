@@ -1,0 +1,24 @@
+{% extends "grundgeruest.html" %}
+{% block titel %}{{ t("bestaetigen.titel") }}{% endblock %}
+{% block inhalt %}
+  <h1>{{ t("bestaetigen.h1") }}</h1>
+  {% if fehler %}<div class="fehler schmal" role="alert" tabindex="-1">{{ fehler }}</div>{% endif %}
+  <div class="karte schmal">
+    <p class="hinweis">{{ t("bestaetigen.hinweis") }}</p>
+    <form method="post" action="/bestaetigen/{{ token }}">
+      <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+      <div class="formular">
+        <div>
+          <label for="passwort">{{ t("bestaetigen.passwort") }}</label>
+          <input id="passwort" name="passwort" type="password" required
+                 autocomplete="current-password" autofocus>
+        </div>
+        <button type="submit">{{ t("bestaetigen.knopf") }}</button>
+      </div>
+    </form>
+  </div>
+  <p class="nebenweg schmal">
+    <a href="/passwort-vergessen">{{ t("bestaetigen.vergessen") }}</a>
+    <a href="/anmelden">{{ t("anmelden.zurueck") }}</a>
+  </p>
+{% endblock %}

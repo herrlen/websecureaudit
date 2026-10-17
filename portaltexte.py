@@ -192,6 +192,30 @@ TEXTE: dict[str, dict[str, str]] = {
     "passwortneu.neuer_link": {
         "de": "Neuen Link anfordern", "en": "Request a new link"},
 
+    # --- Registrierung bestaetigen ----------------------------------------
+    "bestaetigen.titel": {"de": "Adresse bestätigen", "en": "Confirm address"},
+    "bestaetigen.h1": {
+        "de": "E-Mail-Adresse bestätigen", "en": "Confirm your email address"},
+    "bestaetigen.hinweis": {
+        "de": "Gib zur Bestätigung das Passwort ein, das du bei der "
+              "Registrierung gewählt hast. So wird nur ein Passwort wirksam, "
+              "das du selbst kennst.",
+        "en": "To confirm, enter the password you chose when registering. "
+              "That way only a password you know yourself takes effect."},
+    "bestaetigen.passwort": {"de": "Passwort", "en": "Password"},
+    "bestaetigen.knopf": {
+        "de": "Bestätigen und anmelden", "en": "Confirm and sign in"},
+    "bestaetigen.vergessen": {
+        "de": "Nicht selbst registriert oder Passwort vergessen?",
+        "en": "Did not register yourself or forgot the password?"},
+    "m.bestaetigung_pw_falsch": {
+        "de": "Das Passwort passt nicht zu dieser Registrierung. Hast du dich "
+              "nicht selbst registriert oder das Passwort vergessen, leg über "
+              "„Passwort vergessen“ ein eigenes fest.",
+        "en": "The password does not match this registration. If you did not "
+              "register yourself or forgot the password, set your own via "
+              "“Forgot password”."},
+
     # --- Erstes Passwort festlegen ---------------------------------------
     "festlegen.titel": {"de": "Passwort festlegen", "en": "Set a password"},
     "festlegen.h1": {

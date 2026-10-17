@@ -11,6 +11,8 @@ import re
 
 import pytest
 
+from conftest import bestaetigen_formular
+
 GUT = "Sieben Kraniche im Hafen"
 
 
@@ -94,7 +96,7 @@ def test_ohne_zustimmung_keine_registrierung(klient, postfach):
 
 def test_bestaetigen_setzt_das_cookie_richtig(klient, postfach):
     registrieren(klient)
-    antwort = klient.get(link_aus(postfach, "/bestaetigen/"))
+    antwort = bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     assert antwort.status_code == 302
     assert antwort.headers["Location"].endswith("/domains")
     keks = antwort.headers["Set-Cookie"]
@@ -104,7 +106,7 @@ def test_bestaetigen_setzt_das_cookie_richtig(klient, postfach):
 
 def test_der_ganze_weg(klient, postfach):
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
 
     # Angemeldet: Das Menue wechselt, geschuetzte Seiten sind offen.
     seite = klient.get("/").get_data(as_text=True)
@@ -126,7 +128,7 @@ def test_der_ganze_weg(klient, postfach):
 
 def test_falsche_anmeldung_gibt_401_und_verraet_nichts(klient, postfach):
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     klient.post("/abmelden", data={"_token": token(klient, "/konto")})
 
     for email in ("kunde@beispiel.de", "niemand@beispiel.de"):
@@ -158,7 +160,7 @@ def test_passwort_vergessen_antwortet_immer_gleich(klient):
 
 def test_passwort_neu_und_wieder_anmelden(klient, postfach):
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     klient.post("/abmelden", data={"_token": token(klient, "/konto")})
     postfach.clear()
 
@@ -175,7 +177,7 @@ def test_passwort_neu_und_wieder_anmelden(klient, postfach):
 
 def test_passwort_im_konto_aendern(klient, postfach):
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     neu = "Elf Fahrraeder am Deich"
 
     antwort = klient.post("/konto/passwort", data={
@@ -193,7 +195,7 @@ def test_passwort_im_konto_aendern(klient, postfach):
 
 def test_angemeldet_kein_zurueck_zur_anmeldung(klient, postfach):
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     for pfad in ("/anmelden", "/registrieren"):
         assert klient.get(pfad).status_code == 302
 
@@ -241,7 +243,7 @@ def angemeldet(klient, postfach, monkeypatch):
     import geheimnis
     monkeypatch.setenv("ZUGANG_SCHLUESSEL", geheimnis.schluessel_erzeugen())
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     with datenbank.sitzung() as s:
         domain = s.query(datenbank.Domain).one()
         domain.nachweis_bestaetigt_am = datenbank._jetzt().replace(tzinfo=None)
@@ -253,7 +255,7 @@ def test_zugangsformular_nur_bei_nachweis(klient, postfach, monkeypatch):
     import datenbank, geheimnis
     monkeypatch.setenv("ZUGANG_SCHLUESSEL", geheimnis.schluessel_erzeugen())
     registrieren(klient)
-    klient.get(link_aus(postfach, "/bestaetigen/"))
+    bestaetigen_formular(klient, link_aus(postfach, "/bestaetigen/"), GUT)
     with datenbank.sitzung() as s:
         domain_id = s.query(datenbank.Domain).one().id
     seite = klient.get(f"/domains/{domain_id}").get_data(as_text=True)

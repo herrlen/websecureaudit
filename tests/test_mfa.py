@@ -36,7 +36,7 @@ def _link_aus(postfach, teil):
 def _anlegen(postfach, email=MAIL, name="Lena"):
     """Registriert und bestätigt ein Konto. Gibt die Konto-ID zurück."""
     anmeldung.registrieren(email, name, "beispiel.de", GUT, PORTAL)
-    anmeldung.bestaetigen(_link_aus(postfach, "/bestaetigen/"))
+    anmeldung.bestaetigen(_link_aus(postfach, "/bestaetigen/"), GUT)
     with datenbank.sitzung() as s:
         return s.query(datenbank.Konto).filter_by(email=email).first().id
 

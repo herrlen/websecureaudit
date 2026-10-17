@@ -95,7 +95,8 @@ def _bestaetigen(klient, postfach):
         treffer = re.search(r"/bestaetigen/([A-Za-z0-9_-]+)", mail["html"])
         if treffer:
             token = treffer.group(1)
-    klient.get(f"/bestaetigen/{token}")
+    klient.post(f"/bestaetigen/{token}", data={
+        "_token": _token(klient, f"/bestaetigen/{token}"), "passwort": GUT})
 
 
 def test_passwortmail_folgt_dem_konto_nicht_der_seite(klient, postfach, db):
