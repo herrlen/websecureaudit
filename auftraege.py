@@ -31,6 +31,7 @@ import umgebung
 umgebung.laden()
 
 import datenbank  # noqa: E402
+import nachweis  # noqa: E402
 import speicher  # noqa: E402
 
 _LOG = logging.getLogger("auftraege")
@@ -422,6 +423,12 @@ def planen() -> int:
         for domain in faellig:
             konto = sitzung.get(datenbank.Konto, domain.konto_id)
             if konto is None or konto.gesperrt:
+                continue
+            # Nachweis nicht für immer glauben: Ist er älter als
+            # NACHWEIS_GUELTIG_TAGE, wird er neu belegt. Schlägt das fehl,
+            # verliert die Domain den Nachweis, die Wiederholung pausiert.
+            if not nachweis.erneuern_wenn_alt(domain):
+                sitzung.commit()
                 continue
             tage = INTERVALLE.get(domain.intervall)
             if tage is None:

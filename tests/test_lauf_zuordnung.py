@@ -39,7 +39,8 @@ def umgebung(db, tmp_path, monkeypatch):
         return b"%PDF", {"overall": 80}, dict(_MAIL)
     monkeypatch.setattr(app, "_run_audit", lauf)
 
-    frueher = datetime(2026, 9, 1)
+    # Frisch genug, dass planen() den Nachweis nicht neu belegen muss
+    frueher = datetime.now() - timedelta(days=20)
     with db.sitzung() as s:
         a = db.Konto(email="a@beispiel.de")
         b = db.Konto(email="b@beispiel.de")
@@ -145,13 +146,8 @@ def test_formular_konto_ohne_nachweis_bleibt_ohne_konto(db, umgebung):
     assert _laeufe(db) == [(None, "c@anders.de")]
 
 
-def test_formularlauf_wird_beim_nachweis_zugeordnet(db, umgebung, monkeypatch):
-    """Ein Lauf ohne Konto wird beim naechsten bestaetigten Nachweis uebernommen."""
-    import auftraege
+def _nachweis_c(db, umgebung, monkeypatch):
     import domains
-
-    auftraege.einreihen(DOMAIN, "jemand@anders.de", art="formular")
-    assert auftraege.abarbeiten() == 1
     with db.sitzung() as s:
         domain_c = (s.query(db.Domain)
                     .filter(db.Domain.konto_id == umgebung["c"]).one())
@@ -160,6 +156,49 @@ def test_formularlauf_wird_beim_nachweis_zugeordnet(db, umgebung, monkeypatch):
         s.commit()
         domain_id = domain_c.id
     monkeypatch.setattr(domains, "_datei_inhalt", lambda name: "wert")
-    ergebnis = domains.pruefen(umgebung["c"], domain_id)
+    return domains.pruefen(umgebung["c"], domain_id)
+
+
+def test_eigener_formularlauf_wird_beim_nachweis_zugeordnet(db, umgebung,
+                                                            monkeypatch):
+    """Ein Lauf ohne Konto an die Adresse des Kontos wird übernommen."""
+    import speicher
+
+    speicher.ablegen(None, None, DOMAIN, {"grade": "B", "overall": 80,
+                                          "issue_count": 1, "counts": {}},
+                     empfaenger="C@anders.de ")
+    ergebnis = _nachweis_c(db, umgebung, monkeypatch)
     assert ergebnis["bestaetigt"] and ergebnis["zugeordnete_laeufe"] == 1
-    assert _laeufe(db) == [(umgebung["c"], "jemand@anders.de")]
+    assert [k for k, _ in _laeufe(db)] == [umgebung["c"]]
+
+
+def test_fremder_formularlauf_bleibt_beim_nachweis_ohne_konto(db, umgebung,
+                                                             monkeypatch):
+    """Sicherheitsprüfung 17.10.2026: Ein Bericht an jemand anderen geht
+    nicht an den nächsten, der die Domain nachweist."""
+    import auftraege
+
+    auftraege.einreihen(DOMAIN, "jemand@anders.de", art="formular")
+    assert auftraege.abarbeiten() == 1
+    ergebnis = _nachweis_c(db, umgebung, monkeypatch)
+    assert ergebnis["bestaetigt"] and ergebnis["zugeordnete_laeufe"] == 0
+    assert _laeufe(db) == [(None, "jemand@anders.de")]
+
+
+def test_lauf_eines_frueheren_besitzers_wandert_nicht(db, umgebung, monkeypatch):
+    """A entfernt die Domain, seine Läufe verlieren das Konto – C weist
+    danach nach und bekommt sie trotzdem nicht."""
+    import auftraege
+    import domains
+
+    auftraege.einreihen(DOMAIN, "a@beispiel.de", art="portal",
+                        konto_id=umgebung["a"])
+    assert auftraege.abarbeiten() == 1
+    with db.sitzung() as s:
+        domain_a = (s.query(db.Domain)
+                    .filter(db.Domain.konto_id == umgebung["a"]).one().id)
+    domains.entfernen(umgebung["a"], domain_a)
+    assert _laeufe(db) == [(None, "a@beispiel.de")]
+    ergebnis = _nachweis_c(db, umgebung, monkeypatch)
+    assert ergebnis["bestaetigt"] and ergebnis["zugeordnete_laeufe"] == 0
+    assert _laeufe(db) == [(None, "a@beispiel.de")]

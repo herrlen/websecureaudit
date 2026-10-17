@@ -10,8 +10,10 @@ wie bei der Google Search Console:
 * **Datei**: eine Datei unter `/.well-known/` auf der Domain
 
 Beides kann nur einlösen, wer die Domain oder den Server verwaltet. Der
-Nachweis wird bei jeder Prüfung neu belegt und nicht einmalig geglaubt: Wer
-eine Domain abgibt, verliert damit auch den Zugriff.
+Nachweis wird nicht einmalig geglaubt: Vor jeder geplanten Prüfung belegt
+ihn `nachweis.erneuern_wenn_alt` neu, sobald er älter als
+`NACHWEIS_GUELTIG_TAGE` ist; hinterlegte Zugänge greifen nur mit frischem
+Nachweis. Wer eine Domain abgibt, verliert damit auch den Zugriff.
 """
 from __future__ import annotations
 
@@ -19,6 +21,8 @@ import logging
 import re
 import secrets
 from datetime import datetime, timezone
+
+from sqlalchemy import func
 
 import datenbank
 import meldungen
@@ -183,39 +187,13 @@ def _als_dict_erweitert(domain) -> dict:
 # --------------------------------------------------------------------------
 
 def _txt_eintraege(name: str) -> list[str]:
-    import dns.resolver
-
-    try:
-        antwort = dns.resolver.resolve(name, "TXT", lifetime=8.0)
-    except Exception as fehler:  # noqa: BLE001 - jede DNS-Störung heißt „nicht da“
-        _LOG.info("TXT-Abfrage für %s ohne Ergebnis: %s", name,
-                  fehler.__class__.__name__)
-        return []
-    werte = []
-    for eintrag in antwort:
-        # Ein TXT-Eintrag kann in mehrere Zeichenketten zerfallen; DNS liefert
-        # sie getrennt, gemeint ist die Verkettung.
-        werte.append("".join(teil.decode("utf-8", "replace")
-                             for teil in eintrag.strings))
-    return werte
+    import nachweis
+    return nachweis.txt_eintraege(name)
 
 
 def _datei_inhalt(domain: str) -> str:
-    import requests
-
-    from webaudit.http import ZielNichtErlaubt, pruefe_ziel
-
-    url = f"https://{domain}{DATEI_ORDNER}{TXT_NAME}.txt"
-    try:
-        pruefe_ziel(url)
-        antwort = requests.get(url, timeout=10, allow_redirects=False,
-                               headers={"User-Agent": "WebSecureAudit/1.0 "
-                                                      "(Domain-Nachweis)"})
-    except (ZielNichtErlaubt, Exception):  # noqa: BLE001
-        return ""
-    if antwort.status_code != 200:
-        return ""
-    return antwort.text[:512]
+    import nachweis
+    return nachweis.datei_inhalt(domain)
 
 
 def pruefen(konto_id: int, domain_id: int) -> dict:
@@ -229,26 +207,33 @@ def pruefen(konto_id: int, domain_id: int) -> dict:
     erwartet = domain["wert"]
     gefunden: list[str] = []
 
-    if domain["verfahren"] == "dns":
-        gefunden = _txt_eintraege(domain["txt_name"])
-        treffer = erwartet in gefunden
-        wo = f"TXT-Eintrag {domain['txt_name']}"
-    else:
-        inhalt = _datei_inhalt(domain["name"]).strip()
-        gefunden = [inhalt] if inhalt else []
-        treffer = inhalt == erwartet
-        wo = f"https://{domain['name']}{domain['datei_pfad']}"
+    import nachweis
+
+    treffer, gefunden, wo = nachweis.belegen(
+        domain["name"], domain["verfahren"], erwartet,
+        txt=_txt_eintraege, datei=_datei_inhalt)
 
     zugeordnet = 0
     with datenbank.sitzung() as sitzung:
         zeile = sitzung.get(datenbank.Domain, domain_id)
         if treffer:
             zeile.nachweis_bestaetigt_am = _jetzt()
-            # Frühere Läufe dieser Domain gehören jetzt sichtbar zum Konto.
-            zugeordnet = (sitzung.query(datenbank.Lauf)
-                          .filter(datenbank.Lauf.domain_name == zeile.name,
-                                  datenbank.Lauf.konto_id.is_(None))
-                          .update({datenbank.Lauf.konto_id: konto_id}))
+            # Frühere Läufe ohne Konto übernehmen – aber nur die, die an die
+            # Adresse dieses Kontos gingen. Bis 2026-10-17 ging jeder Lauf
+            # ohne Konto an den nächsten Nachweiser, auch Berichte eines
+            # früheren Besitzers (dessen Domain entfernt oder Konto gelöscht
+            # wurde, setzt konto_id auf NULL) und Formularberichte an
+            # Kolleginnen. Wer einen Bericht nicht bekommen hat, soll ihn
+            # über einen Nachweis nicht nachträglich lesen können.
+            konto = sitzung.get(datenbank.Konto, konto_id)
+            if konto is not None:
+                zugeordnet = (sitzung.query(datenbank.Lauf)
+                              .filter(datenbank.Lauf.domain_name == zeile.name,
+                                      datenbank.Lauf.konto_id.is_(None),
+                                      func.lower(func.trim(datenbank.Lauf.empfaenger))
+                                      == konto.email.strip().lower())
+                              .update({datenbank.Lauf.konto_id: konto_id},
+                                      synchronize_session=False))
         sitzung.commit()
 
     return {"bestaetigt": treffer, "wo": wo, "erwartet": erwartet,

@@ -64,3 +64,15 @@ def offene_domain(monkeypatch):
     """Nimmt der Domainpruefung den DNS-Zugriff."""
     import webaudit.http as wh
     monkeypatch.setattr(wh, "pruefe_ziel", lambda url: None)
+
+
+@pytest.fixture(autouse=True)
+def _nachweis_ohne_netz(monkeypatch):
+    """Kein echtes DNS und kein HTTP beim Neubelegen eines Nachweises.
+
+    Ohne Vorgabe ist nichts zu finden; Tests, die einen Treffer brauchen,
+    setzen `nachweis.txt_eintraege` oder `nachweis.datei_inhalt` selbst.
+    """
+    import nachweis
+    monkeypatch.setattr(nachweis, "txt_eintraege", lambda name: [])
+    monkeypatch.setattr(nachweis, "datei_inhalt", lambda name: "")

@@ -7,8 +7,9 @@ speichern.
 
 Drei Regeln, die das eingrenzen:
 
-1. **Nur für nachgewiesene Domains.** Ohne DNS- oder Dateinachweis kein
-   Zugang. Sonst wäre das Formular ein Weg, fremde Zugangsdaten unter der
+1. **Nur für nachgewiesene Domains des eigenen Kontos.** Ohne DNS- oder
+   Dateinachweis kein Zugang, und nur für Läufe des Kontos, das ihn
+   hinterlegt hat; ein alter Nachweis wird vor dem Einsatz neu belegt. Sonst wäre das Formular ein Weg, fremde Zugangsdaten unter der
    eigenen Kennung zu parken.
 2. **Nur verschlüsselt.** In der Tabelle steht Chiffretext, der Schlüssel
    liegt in der Umgebung. Siehe `geheimnis.py`.
@@ -196,6 +197,8 @@ def fuer_scan(domain_name: str, konto_id: int | None) -> dict | None:
     """
     if konto_id is None or not verfuegbar():
         return None
+    import nachweis
+
     with datenbank.sitzung() as sitzung:
         eintrag = (sitzung.query(datenbank.Zugang)
                    .join(datenbank.Domain,
@@ -205,6 +208,12 @@ def fuer_scan(domain_name: str, konto_id: int | None) -> dict | None:
                            datenbank.Domain.nachweis_bestaetigt_am.isnot(None))
                    .first())
         if eintrag is None:
+            return None
+        # Ein alter Nachweis wird vor dem Einsatz des Zugangs neu belegt.
+        domain = sitzung.get(datenbank.Domain, eintrag.domain_id)
+        frisch = nachweis.erneuern_wenn_alt(domain)
+        sitzung.commit()
+        if not frisch:
             return None
         try:
             geheim = geheimnis.entschluesseln(eintrag.geheim_chiffre)
