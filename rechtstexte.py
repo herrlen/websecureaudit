@@ -609,7 +609,13 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
           <tr><th>Data</th><td>What for and on what basis</td></tr>
           <tr><th>Email address</th>
               <td>Your unique identifier for signing in, and the recipient of
-                  confirmation, password and report emails.</td></tr>
+                  confirmation, password and report emails. If someone tries
+                  to sign in with your address and a password although your
+                  account does not have one yet, we send a link to this
+                  address with which you set one. You receive the same link
+                  via “Forgot password” and via the “Reset password” button in
+                  the account settings. In total, at most three emails with a
+                  link per hour go to an account.</td></tr>
           <tr><th>Username</th>
               <td>Voluntary, only a display name used to address you. You can
                   leave the field empty.</td></tr>
@@ -618,6 +624,10 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
                   value derived from it (PBKDF2 with a random salt). The
                   password cannot be recomputed from it. We cannot see it
                   either.</td></tr>
+          <tr><th>Interface language</th>
+              <td>German or English, stored with your account so that reports
+                  and emails reach you in your language. You change it with
+                  the “DE | EN” switch or in the account settings.</td></tr>
           <tr><th>Sign-in time, registration time</th>
               <td>Traceability of the account and your own oversight of active
                   sessions.</td></tr>
@@ -720,7 +730,7 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
               <td>30 days, or until you sign out.</td></tr>
           <tr><th>Confirmation link for registration</th>
               <td>24 hours, invalid thereafter. It works exactly once.</td></tr>
-          <tr><th>Password reset link</th>
+          <tr><th>Link to set or reset the password</th>
               <td>60 minutes, invalid thereafter. It works exactly once.</td></tr>
           <tr><th>Lockout after failed attempts</th>
               <td>15 minutes.</td></tr>
@@ -802,19 +812,28 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
            above. No advertising tools are embedded, and no content is loaded
            from outside servers: no external fonts, no CDN scripts, no
            embedded maps or videos.</p>
-        <p><strong>app.websecureaudit.de sets exactly one cookie</strong> as
-           soon as you sign in: <code>wsa_sitzung</code>. It holds your session
-           token, is valid for 30 days, cannot be read by scripts in the
-           browser (HttpOnly), is transmitted only over HTTPS (Secure) and is
-           not sent to outside sites (SameSite=Lax). It is deleted when you
+        <p><strong>app.websecureaudit.de sets at most two cookies.</strong>
+           As soon as you sign in: <code>wsa_sitzung</code>. It holds your
+           session token, is valid for 30 days, cannot be read by scripts in
+           the browser (HttpOnly), is transmitted only over HTTPS (Secure) and
+           is not sent to outside sites (SameSite=Lax). It is deleted when you
            sign out.</p>
+        <p>If you choose a language – with the “DE | EN” switch, in the
+           account settings or via a link from the English website – the
+           portal remembers it in the cookie <code>wsa_sprache</code>. It
+           holds only “de” or “en”, no identifier, is valid for one year,
+           cannot be read by scripts (HttpOnly), is transmitted only over
+           HTTPS (Secure) and is not sent to outside sites
+           (SameSite=Lax).</p>
         <p>There is therefore no consent banner on either site, and for two
            separate reasons. The audience measurement stores nothing on your
            device and reads nothing from it – but § 25 TDDDG presupposes
-           exactly that and therefore does not apply here. And the sign-in
-           cookie in the portal is exempt from consent under § 25 (2) no. 2
-           TDDDG because it is strictly necessary for providing the service
-           you expressly requested – without it there is no sign-in. We store
+           exactly that and therefore does not apply here. And the two
+           cookies in the portal are exempt from consent under § 25 (2) no. 2
+           TDDDG because they are strictly necessary for providing the service
+           you expressly requested – without the sign-in cookie there is no
+           sign-in, and the language cookie is only set when you choose a
+           language, to deliver the pages to you in that language. We store
            nothing else on your device.</p>
         <p>The PayPal donation button is an ordinary link. Only when you click
            it do you reach PayPal; PayPal's privacy notices apply there.</p>
@@ -920,6 +939,13 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
               salt.</li>
           <li>Session and one-time tokens are held in the database only as a
               check value.</li>
+          <li>Links for confirming an account and for setting a password
+              carry their token in the address; the server's access log masks
+              it, as well as passwords transmitted in the address by
+              mistake.</li>
+          <li>Every account needs a password; without one, an account can only
+              reach the page where it sets one. Changing or setting the
+              password ends all other sessions.</li>
           <li>Stored access is encrypted; the key sits separately from the
               database.</li>
           <li>Forms are protected against cross-site request forgery (CSRF

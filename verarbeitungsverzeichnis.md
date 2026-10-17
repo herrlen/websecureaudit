@@ -3,7 +3,7 @@
 Nach Art. 30 Abs. 1 DSGVO. Internes Dokument – gehört nicht auf die Website,
 sondern wird der Aufsichtsbehörde auf Anfrage vorgelegt.
 
-Stand: 2026-10-15 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
+Stand: 2026-10-17 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
 
 ## Verantwortlicher
 
@@ -38,11 +38,11 @@ Stand: 2026-10-15 · Bei jeder Änderung an der Verarbeitung fortzuschreiben.
 |---|---|
 | Zweck | Führung eines Kontos, Anmeldung, Verwaltung eigener Domains |
 | Betroffene | Registrierte Nutzer des Portals |
-| Datenkategorien | E-Mail-Adresse, Benutzername (freiwillig), Passwort-Prüfwert (PBKDF2), Zeitpunkte von Registrierung, Bestätigung und letzter Anmeldung, Anzahl fehlgeschlagener Anmeldeversuche, Sitzungs-Prüfwerte, Einmal-Token-Prüfwerte |
+| Datenkategorien | E-Mail-Adresse, Benutzername (freiwillig), Passwort-Prüfwert (PBKDF2), Zeitpunkte von Registrierung, Bestätigung und letzter Anmeldung, Anzahl fehlgeschlagener Anmeldeversuche, Sitzungs-Prüfwerte, Einmal-Token-Prüfwerte, Sprache der Oberfläche (de/en) |
 | Rechtsgrundlage | Art. 6 Abs. 1 lit. b DSGVO (Vertrag); Fehlversuchszähler und Sperre: lit. f (Kontoschutz) |
 | Empfänger | Mittwald (Hosting, Datenbank, Postfach) – Auftragsverarbeiter |
 | Drittland | Keines |
-| Löschfrist | Bis zur Löschung durch den Nutzer. Sitzung 30 Tage, Bestätigungslink 24 Stunden, Passwortlink 60 Minuten, Sperre 15 Minuten |
+| Löschfrist | Bis zur Löschung durch den Nutzer. Sitzung 30 Tage, Bestätigungslink 24 Stunden, Link zum Festlegen/Zurücksetzen des Passworts 60 Minuten (auch automatisch bei einem Anmeldeversuch mit Passwort an einem Konto ohne Passwort; höchstens 3 Mails mit Link pro Stunde und Konto), Sperre 15 Minuten. Auf dem Gerät: Cookie `wsa_sitzung` 30 Tage, Cookie `wsa_sprache` (nur „de“/„en“) 1 Jahr – beide Secure, HttpOnly, SameSite=Lax |
 | TOM | Siehe unten |
 
 ## V3 – Domains und Domain-Nachweis
@@ -125,8 +125,8 @@ Verantwortlicher.**
 
 | Bereich | Maßnahme |
 |---|---|
-| Übertragung | Ausschließlich HTTPS, HSTS, Sicherheits-Header |
-| Zugangskontrolle | Anmeldung mit E-Mail und Passwort; PBKDF2 mit Zufallssalz; Sperre nach 5 Fehlversuchen für 15 Minuten |
+| Übertragung | Ausschließlich HTTPS, HSTS, Sicherheits-Header; Cookies des Portals mit Secure, abgeleitet aus `PORTAL_URL` (siehe [mittwald-deploy.md](mittwald-deploy.md), Abschnitt 7) |
+| Zugangskontrolle | Anmeldung mit E-Mail und Passwort; PBKDF2 mit Zufallssalz; Sperre nach 5 Fehlversuchen für 15 Minuten; Passwortpflicht für jedes Konto, ohne Passwort nur die Seite zum Festlegen; Passwortwechsel und Neusetzen beenden alle anderen Sitzungen |
 | Token | Sitzungs- und Einmal-Token nur als Prüfwert in der Datenbank |
 | Verschlüsselung | Hinterlegte Zugänge mit Fernet; Schlüssel getrennt in der Umgebung |
 | Eingabekontrolle | CSRF-Token an allen schreibenden Formularen |
@@ -135,7 +135,7 @@ Verantwortlicher.**
 | SSRF-Schutz | Ziele, die auf private, Loopback- oder reservierte Adressen auflösen, werden abgewiesen |
 | Verfügbarkeit | Tägliche Sicherung durch den Hoster |
 | Löschung | Automatischer Auftrag täglich 3:23 Uhr, siehe [loeschkonzept.md](loeschkonzept.md) |
-| Protokollierung | Anwendungsprotokoll ohne Zugangsdaten und ohne Chiffretexte |
+| Protokollierung | Anwendungsprotokoll ohne Zugangsdaten und ohne Chiffretexte; im Zugriffsprotokoll (gunicorn) werden Einmal-Tokens und Passwort-Parameter geschwärzt ([portal/zugriffsprotokoll.py](portal/zugriffsprotokoll.py)) |
 
 ## Offene Punkte
 
@@ -143,6 +143,9 @@ Verantwortlicher.**
       Die Datenschutzerklärung behauptet bereits, dass er besteht.
 - [ ] Prüfen, ob die tägliche Projektsicherung um 4:24 Uhr die Portal-Datenbank
       einschließt.
+- [ ] Klären, wie lange mittwald die Container-Logs (gunicorn-Zugriffsprotokoll
+      auf stdout, mit IP-Adressen) aufbewahrt. Weder Code noch
+      Datenschutzerklärung nennen eine Frist.
 - [x] `PSI_API_KEY` ist seit 2026-08-21 gesetzt, vermerkt am 2026-08-24 in V1
       und V4. Abschnitt 12 der Datenschutzerklärung war darauf vorbereitet und
       trifft unverändert zu – er nennt die Schnittstelle und beschreibt, was

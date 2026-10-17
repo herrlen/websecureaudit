@@ -1835,7 +1835,9 @@ SITEMAP_PAGES = ["/", "/system-audit", BEISPIEL_REPORT, "/hilfe", "/kontakt",
                  "/nutzungsbedingungen", "/widerruf",
                  "/auftragsverarbeitung", "/impressum"]
 SITEMAP_STAND = "2026-08-16"
-DATENSCHUTZ_STAND = "15. Oktober 2026"
+DATENSCHUTZ_STAND = "17. Oktober 2026"
+# Dasselbe Datum fuer die englischen Gefaelligkeitsuebersetzungen.
+DATENSCHUTZ_STAND_EN = "17 October 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
 META_BESCHREIBUNG = ("Kostenloser Website-Scan: Security-Header, TLS, Consent, "
                     "technisches SEO, Core Web Vitals und KI-Sichtbarkeit. Report "
@@ -2360,7 +2362,7 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
         return _englischer_rechtstext(
             "datenschutz", "/datenschutz",
             rechtstexte.datenschutz(a, _rechtspfade(sprache),
-                                    DATENSCHUTZ_STAND), sprache)
+                                    DATENSCHUTZ_STAND_EN), sprache)
     return _doc_page("Datenschutzerklärung", f"""
         <h2>1. Verantwortlicher</h2>
         <address>
@@ -2415,7 +2417,13 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
           <tr><th>Daten</th><td>Wozu und auf welcher Grundlage</td></tr>
           <tr><th>E-Mail-Adresse</th>
               <td>Ihr eindeutiges Kennzeichen für die Anmeldung, Empfänger der
-                  Bestätigungs-, Passwort- und Berichtsmails.</td></tr>
+                  Bestätigungs-, Passwort- und Berichtsmails. Versucht jemand,
+                  sich mit Ihrer Adresse und einem Passwort anzumelden, obwohl
+                  Ihr Konto noch keins hat, schicken wir an diese Adresse einen
+                  Link, mit dem Sie eins festlegen. Denselben Link erhalten Sie
+                  über „Passwort vergessen“ und über den Knopf „Passwort
+                  zurücksetzen“ in den Kontoeinstellungen. Insgesamt gehen
+                  höchstens drei Mails mit Link pro Stunde an ein Konto.</td></tr>
           <tr><th>Benutzername</th>
               <td>Freiwillige Angabe, nur Anzeigename in der Anrede. Sie können
                   das Feld leer lassen.</td></tr>
@@ -2424,6 +2432,10 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
                   einen Prüfwert daraus (PBKDF2 mit Zufallssalz). Aus ihm lässt
                   sich das Passwort nicht zurückrechnen. Auch wir können es nicht
                   einsehen.</td></tr>
+          <tr><th>Sprache der Oberfläche</th>
+              <td>Deutsch oder Englisch, am Konto gespeichert, damit Berichte
+                  und Mails in Ihrer Sprache ankommen. Sie ändern sie über den
+                  Umschalter „DE | EN“ oder in den Kontoeinstellungen.</td></tr>
           <tr><th>Anmeldezeitpunkt, Registrierungszeitpunkt</th>
               <td>Nachvollziehbarkeit des Kontos und Ihre eigene Kontrolle über
                   aktive Sitzungen.</td></tr>
@@ -2526,7 +2538,7 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
               <td>30 Tage, oder bis Sie sich abmelden.</td></tr>
           <tr><th>Bestätigungslink für die Registrierung</th>
               <td>24 Stunden, danach ungültig. Er gilt genau einmal.</td></tr>
-          <tr><th>Link zum Zurücksetzen des Passworts</th>
+          <tr><th>Link zum Festlegen oder Zurücksetzen des Passworts</th>
               <td>60 Minuten, danach ungültig. Er gilt genau einmal.</td></tr>
           <tr><th>Sperre nach Fehlversuchen</th>
               <td>15 Minuten.</td></tr>
@@ -2611,21 +2623,30 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
            Inhalte von fremden Servern nachgeladen: keine externen
            Schriftarten, keine CDN-Skripte, keine eingebetteten Karten oder
            Videos.</p>
-        <p><strong>app.websecureaudit.de setzt genau ein Cookie</strong>, sobald
-           Sie sich anmelden: <code>wsa_sitzung</code>. Es enthält Ihr
+        <p><strong>app.websecureaudit.de setzt höchstens zwei Cookies.</strong>
+           Sobald Sie sich anmelden: <code>wsa_sitzung</code>. Es enthält Ihr
            Sitzungstoken, gilt 30 Tage, ist für Skripte im Browser nicht lesbar
            (HttpOnly), wird nur über HTTPS übertragen (Secure) und nicht an
            fremde Seiten mitgeschickt (SameSite=Lax). Beim Abmelden wird es
            gelöscht.</p>
+        <p>Wählen Sie eine Sprache – über den Umschalter „DE | EN“, in den
+           Kontoeinstellungen oder über einen Verweis von der englischen
+           Website –, merkt sich das Portal sie im Cookie
+           <code>wsa_sprache</code>. Es enthält nur „de“ oder „en“, keine
+           Kennung, gilt ein Jahr, ist für Skripte nicht lesbar (HttpOnly),
+           wird nur über HTTPS übertragen (Secure) und nicht an fremde Seiten
+           mitgeschickt (SameSite=Lax).</p>
         <p>Ein Einwilligungsbanner gibt es deshalb auf beiden Seiten nicht,
            und zwar aus zwei getrennten Gründen. Die Reichweitenmessung
            speichert nichts auf Ihrem Gerät und liest nichts davon aus –
            § 25 TDDDG setzt aber genau das voraus und greift hier deshalb
-           nicht. Und das Anmeldecookie im Portal ist nach § 25 Abs. 2 Nr. 2
-           TDDDG einwilligungsfrei, weil es unbedingt erforderlich ist, damit
+           nicht. Und die beiden Cookies im Portal sind nach § 25 Abs. 2 Nr. 2
+           TDDDG einwilligungsfrei, weil sie unbedingt erforderlich sind, damit
            der ausdrücklich gewünschte Dienst bereitgestellt werden kann –
-           ohne es gibt es keine Anmeldung. Etwas anderes speichern wir nicht
-           auf Ihrem Gerät.</p>
+           ohne das Anmeldecookie gibt es keine Anmeldung, und das
+           Sprachcookie wird nur gesetzt, wenn Sie eine Sprache wählen, um
+           Ihnen die Seiten in dieser Sprache auszuliefern. Etwas anderes
+           speichern wir nicht auf Ihrem Gerät.</p>
         <p>Der PayPal-Spendenknopf ist ein gewöhnlicher Link. Erst wenn Sie ihn
            anklicken, gelangen Sie zu PayPal; dort gelten die Datenschutzhinweise
            von PayPal.</p>
@@ -2733,6 +2754,13 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
           <li>Alle Verbindungen laufen ausschließlich über HTTPS.</li>
           <li>Passwörter liegen nur als PBKDF2-Prüfwert mit Zufallssalz vor.</li>
           <li>Sitzungs- und Einmal-Token stehen nur als Prüfwert in der Datenbank.</li>
+          <li>Links zum Bestätigen und zum Festlegen eines Passworts tragen ihr
+              Token in der Adresse; im Zugriffsprotokoll des Servers wird es
+              unkenntlich gemacht, ebenso versehentlich in der Adresse
+              übertragene Passwörter.</li>
+          <li>Jedes Konto braucht ein Passwort; ohne Passwort erreicht ein Konto
+              nur die Seite, auf der es eines festlegt. Wer sein Passwort ändert
+              oder festlegt, beendet damit alle anderen Sitzungen.</li>
           <li>Hinterlegte Zugänge sind verschlüsselt; der Schlüssel liegt getrennt
               von der Datenbank.</li>
           <li>Formulare sind gegen seitenübergreifende Anfragefälschung
@@ -2774,7 +2802,7 @@ def _nutzungsbedingungen_html(sprache: str = sprachen.STANDARD) -> str:
             "nutzungsbedingungen", "/nutzungsbedingungen",
             rechtstexte.nutzungsbedingungen(
                 a, _rechtspfade(sprache), bezahlung.PRUEFUNGEN_JE_KAUF,
-                html.escape(bezahlung.preis_text()), DATENSCHUTZ_STAND),
+                html.escape(bezahlung.preis_text()), DATENSCHUTZ_STAND_EN),
             sprache)
     return _doc_page("Nutzungsbedingungen", f"""
         <p>Diese Bedingungen gelten für die kostenlose Prüfung auf
@@ -2931,7 +2959,7 @@ def _auftragsverarbeitung_html(sprache: str = sprachen.STANDARD) -> str:
         return _englischer_rechtstext(
             "auftragsverarbeitung", "/auftragsverarbeitung",
             rechtstexte.auftragsverarbeitung(a, _rechtspfade(sprache),
-                                             DATENSCHUTZ_STAND), sprache)
+                                             DATENSCHUTZ_STAND_EN), sprache)
     return _doc_page("Vertrag zur Auftragsverarbeitung", f"""
         <p><strong>Kurz gesagt:</strong> Diesen Vertrag brauchen Sie nur, wenn
            Sie im Portal einen Zugang zu Ihrem Redaktionssystem oder Shop

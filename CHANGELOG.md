@@ -1,5 +1,13 @@
 # Changelog
 
+## Portal und Rechtstexte – 2026-10-17: Secure für alle Cookies, Datenschutzerklärung nachgezogen
+
+- **Anlass:** Der Verdacht, `wsa_sprache` gehe hinter dem TLS-Proxy von mittwald ohne Secure raus, weil das Portal `request.is_secure` fragt und kein `ProxyFix` hat. Live geprüft: Das Sprachcookie trägt Secure – gunicorn sieht die Anfrage dort derzeit als https. Ohne Secure ging aber die **Löschanweisung** für `wsa_sitzung` beim Abmelden und Kontolöschen raus (`wsa_sitzung=; Max-Age=0; Path=/`, auch ohne HttpOnly und SameSite). Und dass das Sprachcookie stimmt, hing an einer Eigenschaft des Hosters, nicht am Code.
+- **Secure aus `PORTAL_URL`:** Steht dort `https://` (Standard), tragen alle Cookies des Portals Secure, HttpOnly und SameSite=Lax – Sitzung, Sprache, Löschanweisungen; `SESSION_COOKIE_SECURE` folgt demselben Wert. Lokal ohne TLS schaltet `PORTAL_URL=http://localhost:…` Secure ab. Das Löschen läuft über eine Stelle (`_sitzung_loeschen`).
+- **Optional `PORTAL_PROXY_STUFEN=1`:** werkzeugs `ProxyFix` (`x_proto`, `x_host`) für genau einen Proxy davor; Standard aus. Für die Cookies nicht nötig, beschrieben in `mittwald-deploy.md`, Abschnitt 7.
+- **Datenschutzerklärung (Stand 17. Oktober 2026, englisch „17 October 2026“):** Abschnitt 8a nennt jetzt beide Cookies des Portals, `wsa_sitzung` und `wsa_sprache`, mit ihren tatsächlichen Merkmalen; vorher hieß es „genau ein Cookie“, obwohl `wsa_sprache` seit dem 2026-08-24 gesetzt wird. Abschnitt 4 nennt die Sprache am Konto und den Link zum Festlegen eines Passworts, der von selbst an Konten ohne Passwort geht, samt „Passwort zurücksetzen“ und der Grenze von drei Mails pro Stunde. Abschnitt 14 nennt das geschwärzte Zugriffsprotokoll und die Passwortpflicht. Die englische Übersetzung zieht mit und trägt das Datum jetzt auf Englisch (auch Nutzungsbedingungen und AV-Vertrag). Verarbeitungsverzeichnis V2 und TOM fortgeschrieben, offener Punkt zur Aufbewahrung der Container-Logs.
+- Keine Migration nötig. 18 neue Tests in `tests/test_cookies_secure.py` und `tests/test_datenschutz_cookies.py`; die Proxy-Tests stellen die Lage hinter mittwald nach (Anfrage als http, `X-Forwarded-Proto: https`).
+
 ## Portal – 2026-10-17: Fehlgeschlagene Anmeldung sichtbar, Link für Konten ohne Passwort
 
 - **Anlass:** In der Schwester-App hat ein Konto ohne Passwort die Anmeldung mit Passwort versucht; die Fehlermeldung sah aus wie Fließtext, es wirkte, als lade die Seite nur neu. Die Regel gilt jetzt für alle Apps.
