@@ -13,7 +13,12 @@ import re
 from dataclasses import dataclass
 
 from .config import Config
-from .http import Client
+from .http import Client, Zugang, origin_schluessel
+
+# Shopify nimmt das Admin-Token nur unter <shop>.myshopify.com/admin an.
+# Nur dorthin darf es gehen – nie an die Shop-Domain des Kunden oder an
+# einen Host, den jemand als "Shop" eingetragen hat.
+_SHOPIFY_SHOP = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}\.myshopify\.com$")
 
 
 @dataclass
@@ -32,7 +37,9 @@ def login(client: Client, base: str, config: Config) -> AuthState:
     if auth.mode == "basic":
         if not (auth.username and auth.password):
             return AuthState(False, "basic", "Benutzername/Passwort fehlen")
-        client.session.auth = (auth.username, auth.password)
+        client.zugang_setzen(Zugang(origin=origin_schluessel(base),
+                                    basic=(auth.username, auth.password),
+                                    art="basic"))
         page = client.get(base, use_cache=False)
         return AuthState(page.ok, "basic",
                          f"HTTP-Basic-Auth: Status {page.status}")
@@ -40,7 +47,10 @@ def login(client: Client, base: str, config: Config) -> AuthState:
     if auth.mode == "cookie":
         if not auth.cookie:
             return AuthState(False, "cookie", "Kein Cookie übergeben")
-        client.session.headers["Cookie"] = auth.cookie
+        client.zugang_entfernen("cookie")
+        client.zugang_setzen(Zugang(origin=origin_schluessel(base),
+                                    headers={"Cookie": auth.cookie},
+                                    art="cookie"))
         return AuthState(True, "cookie", "Session-Cookie gesetzt "
                                          "(Gültigkeit wird beim Zugriff geprüft)")
 
@@ -71,22 +81,27 @@ def _wordpress_app(client: Client, base: str, config: Config) -> AuthState:
         return AuthState(False, "wordpress_app",
                          "Benutzername oder Anwendungspasswort fehlt")
 
-    client.session.auth = (auth.username, auth.app_password.replace(" ", ""))
+    # Nur an den Origin des Ziels – nicht an verlinkte Seiten, Fremd-Assets
+    # oder PageSpeed. Bei Fehlschlag wieder entfernen.
+    client.zugang_setzen(Zugang(origin=origin_schluessel(base),
+                                basic=(auth.username,
+                                       auth.app_password.replace(" ", "")),
+                                art="wordpress_app"))
     ziel = f"{base.rstrip('/')}/wp-json/wp/v2/users/me?context=edit"
     page = client.get(ziel, use_cache=False)
 
     if page.status == 401:
-        client.session.auth = None
+        client.zugang_entfernen("wordpress_app")
         return AuthState(False, "wordpress_app",
                          "Anwendungspasswort abgelehnt (401). Ist es noch "
                          "gültig, und passt der Benutzername?")
     if page.status == 404:
-        client.session.auth = None
+        client.zugang_entfernen("wordpress_app")
         return AuthState(False, "wordpress_app",
                          "Keine REST-Schnittstelle unter /wp-json erreichbar. "
                          "Manche Sicherheits-Plugins sperren sie ab.")
     if not page.ok:
-        client.session.auth = None
+        client.zugang_entfernen("wordpress_app")
         return AuthState(False, "wordpress_app",
                          f"REST-Schnittstelle antwortete mit "
                          f"{page.status or page.error}")
@@ -97,7 +112,7 @@ def _wordpress_app(client: Client, base: str, config: Config) -> AuthState:
         name = me.get("name") or auth.username
         rollen = me.get("roles") or []
     except Exception:  # noqa: BLE001
-        client.session.auth = None
+        client.zugang_entfernen("wordpress_app")
         return AuthState(False, "wordpress_app",
                          "Antwort der REST-Schnittstelle nicht lesbar")
 
@@ -122,7 +137,10 @@ def _wordpress_login(client: Client, base: str, config: Config) -> AuthState:
 
     # Test-Cookie holen (WordPress verlangt wordpress_test_cookie)
     client.get(login_url, use_cache=False)
-    client.session.cookies.set("wordpress_test_cookie", "WP Cookie check")
+    # Mit Domain, sonst ginge das Cookie an jeden Host
+    from urllib.parse import urlsplit
+    client.session.cookies.set("wordpress_test_cookie", "WP Cookie check",
+                               domain=urlsplit(login_url).hostname or "")
 
     page = client.post(login_url, data={
         "log": auth.username,
@@ -157,7 +175,15 @@ def _shopify_check(client: Client, config: Config) -> AuthState:
     auth = config.auth
     if not (auth.shopify_shop and auth.shopify_token):
         return AuthState(False, "shopify", "Shop-Domain oder Admin-Token fehlt")
-    client.session.headers["X-Shopify-Access-Token"] = auth.shopify_token
+    shop = auth.shopify_shop.strip().lower().removeprefix("https://").rstrip("/")
+    if not _SHOPIFY_SHOP.match(shop):
+        return AuthState(False, "shopify",
+                         "Shop-Domain muss auf .myshopify.com enden")
+    auth.shopify_shop = shop
+    client.zugang_setzen(Zugang(origin=f"https://{shop}", pfad="/admin/",
+                                headers={"X-Shopify-Access-Token":
+                                         auth.shopify_token},
+                                art="shopify"))
     url = (f"https://{auth.shopify_shop}/admin/api/"
            f"{auth.shopify_api_version}/shop.json")
     data = client.json(url)

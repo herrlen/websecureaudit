@@ -102,9 +102,7 @@ WITHDRAW_WORDS = re.compile(
 
 def _fresh_fetch(ctx: Context):
     """Ruft die Startseite mit einer komplett neuen Session ohne Cookies ab."""
-    client = Client(ctx.config)
-    client.session.cookies.clear()
-    client.session.headers.pop("Cookie", None)
+    client = Client(ctx.config, mit_zugang=False)
     return client.get(ctx.base, use_cache=False)
 
 

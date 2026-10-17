@@ -11,19 +11,23 @@ from webaudit.config import AuthConfig, Config
 from webaudit.models import Page, Severity
 
 
-class _Session:
-    def __init__(self):
-        self.auth = None
-        self.headers = {}
-
-
 class _Client:
     """Antwortet nach Tabelle: {pfadfragment: (status, rumpf)}."""
 
     def __init__(self, tabelle):
         self.tabelle = tabelle
-        self.session = _Session()
+        self.zugaenge = []
         self.gefragt: list[str] = []
+
+    def zugang_setzen(self, zugang):
+        self.zugaenge.append(zugang)
+
+    def zugang_entfernen(self, art):
+        self.zugaenge = [z for z in self.zugaenge if z.art != art]
+
+    @property
+    def basic(self):
+        return next((z.basic for z in self.zugaenge if z.basic), None)
 
     def get(self, url, **kw):
         self.gefragt.append(url)
@@ -85,7 +89,9 @@ def test_anmeldung_gelingt():
         mode="wordpress_app", username="lena", app_password="abcd" * 6))
     assert zustand.ok
     assert zustand.user_display == "Lena"
-    assert client.session.auth == ("lena", "abcd" * 6)
+    assert client.basic == ("lena", "abcd" * 6)
+    # nur an den Origin des Ziels gebunden
+    assert client.zugaenge[0].origin == "https://beispiel.de:443"
 
 
 def test_leerzeichen_gehoeren_nicht_zum_passwort():
@@ -94,7 +100,7 @@ def test_leerzeichen_gehoeren_nicht_zum_passwort():
     login(client, "https://beispiel.de", konfig(
         mode="wordpress_app", username="lena",
         app_password="aaaa bbbb cccc dddd eeee ffff"))
-    assert client.session.auth == ("lena", "aaaabbbbccccddddeeeeffff")
+    assert client.basic == ("lena", "aaaabbbbccccddddeeeeffff")
 
 
 def test_abgelehntes_passwort():
@@ -103,7 +109,7 @@ def test_abgelehntes_passwort():
         mode="wordpress_app", username="lena", app_password="x" * 24))
     assert not zustand.ok
     assert "abgelehnt" in zustand.detail
-    assert client.session.auth is None      # nichts Kaputtes zurueckgelassen
+    assert client.basic is None      # nichts Kaputtes zurueckgelassen
 
 
 def test_gesperrte_rest_schnittstelle():

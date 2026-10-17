@@ -2,7 +2,7 @@
 # Für die echte Domain-Prüfung wird das Werkzeug aus webaudit/ importiert;
 # dessen Abhängigkeiten stehen in webaudit/pyproject.toml und werden auf dem
 # Server mit `pip install --user ./webaudit-src` mitinstalliert.
-requests>=2.31
+requests>=2.32.3        # gepinnte Verbindungen (HTTPAdapter.get_connection_with_tls_context)
 beautifulsoup4>=4.12
 jinja2>=3.1
 pyyaml>=6.0

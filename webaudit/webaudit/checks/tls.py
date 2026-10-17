@@ -7,6 +7,7 @@ import ssl
 import urllib.parse as urlparse
 
 from ..context import Context
+from ..http import ZielNichtErlaubt, aufloesen
 from ..models import Category, Finding, Severity
 
 C = Category.SECURITY
@@ -14,13 +15,29 @@ C = Category.SECURITY
 WEAK_PROTOCOLS = {"SSLv2", "SSLv3", "TLSv1", "TLSv1.1"}
 
 
+def _verbinden(host: str, port: int, timeout: float,
+               nur_oeffentlich: bool) -> socket.socket:
+    """Öffnet den Socket – mit nur_oeffentlich an die geprüfte Adresse.
+
+    Dieselbe Regel wie im HTTP-Client: Port 443, jede aufgelöste Adresse
+    öffentlich, und verbunden wird genau mit der geprüften IP, damit ein
+    zweiter DNS-Abruf nicht woanders hinführt. SNI bleibt der Hostname.
+    """
+    if not nur_oeffentlich:
+        return socket.create_connection((host, port), timeout=timeout)
+    if port != 443:
+        raise ZielNichtErlaubt(f"Port nicht erlaubt: {port}")
+    ip = aufloesen(host, port)[0]
+    return socket.create_connection((ip, port), timeout=timeout)
+
+
 def _cert_info(host: str, port: int = 443, timeout: float = 8.0,
-               verify: bool = True) -> dict:
+               verify: bool = True, nur_oeffentlich: bool = False) -> dict:
     ctx = ssl.create_default_context()
     ctx.check_hostname = verify
     ctx.verify_mode = ssl.CERT_REQUIRED if verify else ssl.CERT_NONE
     info: dict = {}
-    with socket.create_connection((host, port), timeout=timeout) as sock:
+    with _verbinden(host, port, timeout, nur_oeffentlich) as sock:
         with ctx.wrap_socket(sock, server_hostname=host) as ssock:
             info["cert"] = ssock.getpeercert()
             info["protocol"] = ssock.version()
@@ -28,12 +45,13 @@ def _cert_info(host: str, port: int = 443, timeout: float = 8.0,
     return info
 
 
-def _legacy_protocol_supported(host: str, port: int, proto: int) -> bool:
+def _legacy_protocol_supported(host: str, port: int, proto: int,
+                               nur_oeffentlich: bool = False) -> bool:
     try:
         ctx = ssl.SSLContext(proto)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        with socket.create_connection((host, port), timeout=6) as sock:
+        with _verbinden(host, port, 6, nur_oeffentlich) as sock:
             with ctx.wrap_socket(sock, server_hostname=host):
                 return True
     except Exception:
@@ -57,7 +75,8 @@ def run(ctx: Context) -> list[Finding]:
                     "Zertifikatskette sind deshalb nicht belastbar.",
             effort_hours=(0, 0)))
     try:
-        info = _cert_info(host, port, verify=verify)
+        info = _cert_info(host, port, verify=verify,
+                          nur_oeffentlich=ctx.config.nur_oeffentliche_ziele)
     except ssl.SSLCertVerificationError as exc:
         return [Finding(
             id="sec.tls.invalid_cert", category=C, severity=Severity.CRITICAL,
@@ -145,7 +164,8 @@ def run(ctx: Context) -> list[Finding]:
     legacy = []
     for name, const in (("TLSv1.0", getattr(ssl, "PROTOCOL_TLSv1", None)),
                         ("TLSv1.1", getattr(ssl, "PROTOCOL_TLSv1_1", None))):
-        if const and _legacy_protocol_supported(host, port, const):
+        if const and _legacy_protocol_supported(
+                host, port, const, ctx.config.nur_oeffentliche_ziele):
             legacy.append(name)
     if legacy:
         out.append(Finding(

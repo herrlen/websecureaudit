@@ -12,7 +12,9 @@ license = { text = "MIT" }
 authors = [{ name = "Len Messerschmidt" }]
 keywords = ["audit", "security", "gdpr", "dsgvo", "tdddg", "nis2", "ai-act", "seo", "geo", "wordpress", "woocommerce", "shopify"]
 dependencies = [
-    "requests>=2.31",
+    # 2.32.2 brachte get_connection_with_tls_context – darauf setzt die
+    # gepinnte Verbindung in http.py (SSRF-Schutz).
+    "requests>=2.32.3",
     "beautifulsoup4>=4.12",
     "jinja2>=3.1",
     "pyyaml>=6.0",
