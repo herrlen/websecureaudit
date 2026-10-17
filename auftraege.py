@@ -195,6 +195,36 @@ def guthaben_zurueckgeben(domain: str) -> None:
         sitzung.commit()
 
 
+def _sperren(sitzung, domain: str, konto_id: int | None) -> None:
+    """Serialisiert die Kontingentprüfung je Konto bzw. je Domain.
+
+    Ohne Sperre zählten zwei gleichzeitige Absendungen beide „0 heute“ und
+    kämen beide durch (Sicherheitsprüfung 17.10.2026). Gesperrt wird die
+    Kontozeile – ohne Konto die Guthabenzeile der Domain, die dafür bei
+    Bedarf mit Stand 0 angelegt wird (domain_name ist eindeutig).
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    if konto_id is not None:
+        (sitzung.query(datenbank.Konto)
+         .filter(datenbank.Konto.id == konto_id).with_for_update().first())
+        return
+    zeile = (sitzung.query(datenbank.Guthaben)
+             .filter(datenbank.Guthaben.domain_name == domain)
+             .with_for_update().first())
+    if zeile is not None:
+        return
+    try:
+        with sitzung.begin_nested():
+            sitzung.add(datenbank.Guthaben(domain_name=domain, verbleibend=0,
+                                           gekauft_gesamt=0))
+    except IntegrityError:
+        pass                     # gleichzeitig angelegt – dann jetzt sperren
+    (sitzung.query(datenbank.Guthaben)
+     .filter(datenbank.Guthaben.domain_name == domain)
+     .with_for_update().first())
+
+
 def einreihen(domain: str, empfaenger: str, art: str = "formular",
               konto_id: int | None = None,
               optionen: dict | None = None) -> int | None:
@@ -202,6 +232,7 @@ def einreihen(domain: str, empfaenger: str, art: str = "formular",
     if not datenbank.ist_konfiguriert():
         return None
     with datenbank.sitzung() as sitzung:
+        _sperren(sitzung, domain, konto_id)
         # Doppelte Auftraege derselben Domain haben keinen Wert: Der wartende
         # Auftrag liefert dasselbe Ergebnis. Aber nur fuer denselben
         # Auftraggeber - der Lauf gehoert dem Konto des Auftrags, und ein
@@ -233,6 +264,154 @@ def einreihen(domain: str, empfaenger: str, art: str = "formular",
         sitzung.add(auftrag)
         sitzung.commit()
         return auftrag.id
+
+
+# --------------------------------------------------------------------------
+# Formular der Startseite: erst bestätigen, dann prüfen (Double-Opt-in)
+# --------------------------------------------------------------------------
+
+BESTAETIGUNG_GUELTIG_STUNDEN = 24
+
+
+def _grenze(name: str, standard: int) -> int:
+    try:
+        return max(0, int(os.getenv(name, str(standard))))
+    except ValueError:
+        return standard
+
+
+class FormularGrenze(ValueError):
+    """Zu viele Formularanfragen – je Empfänger oder insgesamt am Tag."""
+
+    def __init__(self, text: str, schluessel: str = "", **werte):
+        super().__init__(text)
+        self.schluessel = schluessel
+        self.werte = werte
+
+
+class BestaetigungUngueltig(ValueError):
+    """Link unbekannt, schon benutzt oder abgelaufen."""
+
+
+def _token_hash(token: str) -> str:
+    import hashlib
+    return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+
+
+def formular_vormerken(domain: str, empfaenger: str,
+                       optionen: dict | None = None) -> str:
+    """Legt einen unbestätigten Formularauftrag an. Gibt das Token zurück.
+
+    Geprüft wird erst, wenn der Empfänger den Link in der Mail anklickt:
+    Wer eine fremde Domain eintippt, bekommt nichts, solange niemand mit
+    Zugriff auf deren Postfach zustimmt. Die Grenzen stehen in der
+    Datenbank (nicht im Speicher eines Prozesses): höchstens
+    FORMULAR_JE_EMPFAENGER Anfragen je Adresse und FORMULAR_PRO_TAG
+    insgesamt in 24 Stunden.
+    """
+    seit = _jetzt() - timedelta(hours=24)
+    token = secrets.token_urlsafe(32)
+    with datenbank.sitzung() as sitzung:
+        formular = (sitzung.query(datenbank.Auftrag)
+                    .filter(datenbank.Auftrag.art == "formular",
+                            datenbank.Auftrag.angelegt_am >= seit))
+        if not (ohne_grenze(empfaenger) or domain_ohne_grenze(domain)):
+            if formular.count() >= _grenze("FORMULAR_PRO_TAG", 200):
+                _LOG.warning("Tagesgrenze des Formulars erreicht")
+                raise FormularGrenze(
+                    "Heute sind keine weiteren Prüfungen über das Formular "
+                    "möglich. Bitte versuch es morgen erneut.",
+                    "fehler.tagesgrenze")
+            je_adresse = (formular.filter(
+                datenbank.Auftrag.empfaenger == empfaenger.strip().lower())
+                .count())
+            if je_adresse >= _grenze("FORMULAR_JE_EMPFAENGER", 5):
+                raise FormularGrenze(
+                    "An diese Adresse sind heute schon genug Anfragen "
+                    "gegangen. Bitte sieh im Postfach nach.",
+                    "fehler.zu_viele_adresse")
+        sitzung.add(datenbank.Auftrag(
+            domain_name=domain, empfaenger=empfaenger.strip().lower(),
+            art="formular", status="unbestaetigt",
+            bestaetigung_hash=_token_hash(token),
+            optionen=json.dumps(optionen) if optionen else None))
+        sitzung.commit()
+    return token
+
+
+def formular_vorschau(token: str) -> dict | None:
+    """Domain und Empfänger zum Token – für die Bestätigungsseite."""
+    if not token or len(token) > 128:
+        return None
+    grenze = _jetzt() - timedelta(hours=BESTAETIGUNG_GUELTIG_STUNDEN)
+    with datenbank.sitzung() as sitzung:
+        auftrag = (sitzung.query(datenbank.Auftrag)
+                   .filter(datenbank.Auftrag.bestaetigung_hash == _token_hash(token),
+                           datenbank.Auftrag.status == "unbestaetigt",
+                           datenbank.Auftrag.angelegt_am >= grenze).first())
+        if auftrag is None:
+            return None
+        return {"domain": auftrag.domain_name, "empfaenger": auftrag.empfaenger}
+
+
+def formular_bestaetigen(token: str) -> dict:
+    """Gibt den Auftrag zum Prüfen frei – mit derselben Kontingentprüfung
+    wie `einreihen`. Wirft BestaetigungUngueltig oder KontingentErschoepft.
+    """
+    if not token or len(token) > 128:
+        raise BestaetigungUngueltig("Link ungültig")
+    grenze = _jetzt() - timedelta(hours=BESTAETIGUNG_GUELTIG_STUNDEN)
+    with datenbank.sitzung() as sitzung:
+        auftrag = (sitzung.query(datenbank.Auftrag)
+                   .filter(datenbank.Auftrag.bestaetigung_hash == _token_hash(token),
+                           datenbank.Auftrag.status == "unbestaetigt",
+                           datenbank.Auftrag.angelegt_am >= grenze)
+                   .with_for_update().first())
+        if auftrag is None:
+            raise BestaetigungUngueltig("Link ungültig, benutzt oder abgelaufen")
+        domain, empfaenger = auftrag.domain_name, auftrag.empfaenger
+        _sperren(sitzung, domain, None)
+        ergebnis = {"domain": domain, "empfaenger": empfaenger}
+        offen = (sitzung.query(datenbank.Auftrag)
+                 .filter(datenbank.Auftrag.domain_name == domain,
+                         datenbank.Auftrag.konto_id.is_(None),
+                         datenbank.Auftrag.status.in_(("wartend", "laeuft")))
+                 .first())
+        if offen is not None:
+            # Schon unterwegs – derselbe Bericht, kein zweiter Lauf.
+            auftrag.status = "verworfen"
+            auftrag.bestaetigung_hash = None
+            sitzung.commit()
+            return ergebnis
+        bezahlt = False
+        if not (ohne_grenze(empfaenger) or domain_ohne_grenze(domain)):
+            if _laeufe_heute(sitzung, None, domain) >= MAX_LAEUFE_PRO_TAG:
+                if not _guthaben_verbrauchen(sitzung, domain):
+                    sitzung.rollback()
+                    raise KontingentErschoepft(
+                        f"Für {domain} ist die kostenlose Prüfung der letzten "
+                        f"24 Stunden aufgebraucht.")
+                bezahlt = True
+        auftrag.status = "wartend"
+        auftrag.bestaetigung_hash = None
+        auftrag.bezahlt = bezahlt
+        auftrag.angelegt_am = _jetzt()
+        sitzung.commit()
+        return ergebnis
+
+
+def unbestaetigte_entfernen() -> int:
+    """Löscht Formularanfragen, die nie bestätigt wurden (nach 48 Stunden)."""
+    if not datenbank.ist_konfiguriert():
+        return 0
+    grenze = _jetzt() - timedelta(hours=2 * BESTAETIGUNG_GUELTIG_STUNDEN)
+    with datenbank.sitzung() as sitzung:
+        anzahl = (sitzung.query(datenbank.Auftrag)
+                  .filter(datenbank.Auftrag.status.in_(("unbestaetigt", "verworfen")),
+                          datenbank.Auftrag.angelegt_am < grenze)
+                  .delete(synchronize_session=False))
+        sitzung.commit()
+        return anzahl
 
 
 def offene(konto_id: int) -> list[dict]:
@@ -467,6 +646,7 @@ def _main(argv: list[str]) -> int:
     elif befehl == "bereinigen":
         geloescht = speicher.bereinigen()
         print(f"{len(geloescht)} abgelaufene Lauf/Laeufe geloescht")
+        print(f"{unbestaetigte_entfernen()} nie bestaetigte Formularanfrage(n) geloescht")
     else:
         print(f"{abarbeiten()} Auftrag/Auftraege abgearbeitet")
     return 0

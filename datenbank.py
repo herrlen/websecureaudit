@@ -350,7 +350,14 @@ class Auftrag(Basis):
     empfaenger: Mapped[str] = mapped_column(String(254))
     konto_id: Mapped[int | None] = mapped_column(
         ForeignKey("konto.id", ondelete="SET NULL"), nullable=True)
+    # unbestaetigt (Formular, wartet auf den Klick im Postfach) | wartend |
+    # laeuft | fertig | fehlgeschlagen | zurueckgehalten | verworfen
     status: Mapped[str] = mapped_column(String(20), default="wartend")
+    # SHA-256 des Bestaetigungstokens (Double-Opt-in des Formulars). Nur
+    # solange der Auftrag unbestaetigt ist; danach NULL.
+    bestaetigung_hash: Mapped[str | None] = mapped_column(String(64),
+                                                          nullable=True,
+                                                          index=True)
     # formular | portal | plan – steht im Protokoll und entscheidet, ob bei
     # unveraendertem Ergebnis ueberhaupt eine Mail rausgeht.
     art: Mapped[str] = mapped_column(String(20), default="formular")

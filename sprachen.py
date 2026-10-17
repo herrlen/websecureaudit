@@ -247,6 +247,16 @@ TEXTE: dict[str, dict[str, str]] = {
     "fehler.domain_ungueltig": {
         "de": "Bitte gib eine gültige Domain ein.",
         "en": "Please enter a valid domain."},
+    "fehler.domain_suffix": {
+        "de": "Das ist keine einzelne Domain, sondern eine Endung. Bitte gib "
+              "deine eigene Domain ein.",
+        "en": "That is not a single domain but a suffix. Please enter your "
+              "own domain."},
+    "fehler.domain_freemail": {
+        "de": "Domains von E-Mail-Anbietern prüfen wir nicht. Bitte gib deine "
+              "eigene Domain ein.",
+        "en": "We do not scan domains of email providers. Please enter your "
+              "own domain."},
     "fehler.email_ungueltig": {
         "de": "Bitte gib eine gültige E-Mail-Adresse ein.",
         "en": "Please enter a valid email address."},
@@ -288,6 +298,38 @@ TEXTE: dict[str, dict[str, str]] = {
               "Minuten an {empfaenger} gesendet.",
         "en": "The report for {domain} is being generated and will be sent "
               "to {empfaenger} within a few minutes."},
+
+    # Double-Opt-in des Formulars (seit 2026-10-17)
+    "erfolg.bestaetigen": {
+        "de": "Fast geschafft: Wir haben dir an {empfaenger} einen Link "
+              "geschickt. Erst wenn du ihn anklickst, prüfen wir {domain} und "
+              "schicken den Bericht.",
+        "en": "Almost done: we have sent a link to {empfaenger}. Only once you "
+              "click it do we scan {domain} and send the report."},
+    "optin.ungueltig": {
+        "de": "Dieser Bestätigungslink ist ungültig, schon benutzt oder "
+              "abgelaufen. Bitte fordere die Prüfung neu an.",
+        "en": "This confirmation link is not valid, already used or expired. "
+              "Please request the scan again."},
+    "optin.seite_titel": {
+        "de": "Prüfung bestätigen", "en": "Confirm the scan"},
+    "optin.seite_text": {
+        "de": "Soll {domain} jetzt geprüft und der Bericht an {empfaenger} "
+              "geschickt werden?",
+        "en": "Should {domain} be scanned now and the report sent to "
+              "{empfaenger}?"},
+    "optin.seite_knopf": {
+        "de": "Ja, jetzt prüfen", "en": "Yes, scan now"},
+    "fehler.tagesgrenze": {
+        "de": "Heute sind keine weiteren Prüfungen über das Formular möglich. "
+              "Bitte versuch es morgen erneut.",
+        "en": "No further scans via the form are possible today. Please try "
+              "again tomorrow."},
+    "fehler.zu_viele_adresse": {
+        "de": "An diese Adresse sind heute schon genug Anfragen gegangen. "
+              "Bitte sieh im Postfach nach.",
+        "en": "Enough requests have already gone to this address today. "
+              "Please check your inbox."},
 
     # Anfrage zum System-Audit
     "feld.name": {"de": "deinen Namen", "en": "your name"},

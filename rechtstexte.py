@@ -598,7 +598,12 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
                   interest in secure operation (Art. 6 (1) (f) GDPR).</td></tr>
         </table>
         <p>So that a report only reaches those entitled to it, your email
-           address must belong to the domain being scanned.</p>
+           address must belong to the domain being scanned, and the scan only
+           starts once you click the link in our confirmation email. Until then
+           we store your request (domain, email address, chosen options) in our
+           database; requests that are never confirmed are deleted after 48
+           hours. At most five such requests per day go to the same
+           address.</p>
 
         <h2>4. Data in the customer portal</h2>
         <p>Registering creates an account. The legal basis throughout is the

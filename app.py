@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Callable
 
 import bezahlung
+import formularschutz
 import landingtexte
 import mailtexte
 import matomo
@@ -499,9 +500,9 @@ class WebSecureAuditApp:
                     daten[key] = values[0]
                 # Nach dem Parsen, nicht davor: Sonst koennte ?_client_ip=
                 # die echte Adresse ueberschreiben. Dieselbe Regel wie bei POST.
-                forwarded = self.headers.get("X-Forwarded-For", "")
-                daten[CLIENT_IP_FIELD] = (forwarded.split(",")[0].strip()
-                                          or self.client_address[0])
+                daten[CLIENT_IP_FIELD] = formularschutz.client_ip(
+                    self.headers.get("X-Forwarded-For", ""),
+                    self.client_address[0])
                 daten["_ua"] = self.headers.get("User-Agent", "")
                 response = self.server.app.dispatch("GET", parsed.path, daten)
                 self._antwort(response, mit_koerper)
@@ -527,9 +528,11 @@ class WebSecureAuditApp:
                 for key, values in parse_qs(raw, keep_blank_values=True).items():
                     form[key] = values[0]
                 # Vom Client gesendete Werte dürfen die IP nicht überschreiben.
-                forwarded = self.headers.get("X-Forwarded-For", "")
-                form[CLIENT_IP_FIELD] = (forwarded.split(",")[0].strip()
-                                         or self.client_address[0])
+                # Aus Sicht des eigenen Proxys (rechter Wert), nicht der
+                # erste Wert – den schreibt der Client selbst.
+                form[CLIENT_IP_FIELD] = formularschutz.client_ip(
+                    self.headers.get("X-Forwarded-For", ""),
+                    self.client_address[0])
                 form["_ua"] = self.headers.get("User-Agent", "")
                 form[ROHTEXT_FELD] = raw
                 form[KOPFZEILEN_FELD] = json.dumps(dict(self.headers.items()))
@@ -571,6 +574,17 @@ def _validate_domain(value: str) -> str:
     if re.fullmatch(r"[a-z0-9.-]+", domain) is None:
         raise EingabeFehler("Bitte gib eine gültige Domain ein.",
                             "fehler.domain_ungueltig")
+    # Keine Suffixe (de, co.uk, github.io) und keine Freemail-Dienste: Für
+    # gmail.com erfüllt jedes Gmail-Postfach die Regel „Adresse gehört zur
+    # Domain“ – das Formular wäre ein Werkzeug für Fremdscans.
+    if formularschutz.ist_public_suffix(domain):
+        raise EingabeFehler("Das ist keine einzelne Domain, sondern eine "
+                            "Endung. Bitte gib deine eigene Domain ein.",
+                            "fehler.domain_suffix")
+    if formularschutz.ist_freemail(domain):
+        raise EingabeFehler("Domains von E-Mail-Anbietern prüfen wir nicht. "
+                            "Bitte gib deine eigene Domain ein.",
+                            "fehler.domain_freemail")
     return domain
 
 
@@ -894,19 +908,26 @@ def _queue_audit(domain: str, recipient: str, client_ip: str = "",
     import datenbank
 
     if datenbank.ist_konfiguriert():
-        # Der Auftrag steht in der Datenbank und ueberlebt einen Neustart.
-        # Abgearbeitet wird er vom Cronjob, der jede Minute nachsieht.
+        # Double-Opt-in (Sicherheitspruefung 17.10.2026): Der Auftrag steht
+        # als "unbestaetigt" in der Datenbank; geprueft wird erst, wenn der
+        # Empfaenger den Link in der Mail anklickt. Wer eine fremde Domain
+        # eintippt, bekommt so nichts. Kein Rueckfall auf die Warteschlange
+        # im Speicher - die kennt keine Bestaetigung.
         try:
-            auftraege.einreihen(domain, recipient, art="formular",
-                                optionen=optionen)
-            return sprachen.t("erfolg.eingereicht", sprache,
-                              domain=domain, empfaenger=recipient)
-        except auftraege.KontingentErschoepft as exc:
-            # Eigener Fehlertyp: Die Seite soll darunter das Angebot zeigen
-            # koennen, und dafuer muss sie die Domain kennen.
-            raise KontingentAus(str(exc), domain)
-        except Exception:  # noqa: BLE001 - Warteschlange bleibt der Rueckfallweg
-            _LOG.exception("Auftrag fuer %s ging nicht in die Datenbank", domain)
+            token = auftraege.formular_vormerken(domain, recipient, optionen)
+        except auftraege.FormularGrenze as exc:
+            raise EingabeFehler(str(exc), exc.schluessel, **exc.werte)
+        except Exception:  # noqa: BLE001
+            _LOG.exception("Formularanfrage fuer %s ging nicht in die Datenbank",
+                           domain)
+            raise EingabeFehler("Die Anfrage konnte gerade nicht angenommen "
+                                "werden. Bitte versuch es später erneut.",
+                                "fehler.warteschlange")
+        link = (f"{SITE_URL}{sprachen.mit_praefix('/pruefung-bestaetigen', sprache)}"
+                f"?t={token}")
+        _send_bestaetigung_mail(recipient, domain, link, sprache)
+        return sprachen.t("erfolg.bestaetigen", sprache,
+                          domain=domain, empfaenger=recipient)
 
     _ensure_worker()
     try:
@@ -1034,6 +1055,53 @@ def _send_failure_mail(recipient: str, domain: str, reason: str,
     """
     _send_mail(recipient, T("fehlschlag.betreff", domain=domain), text,
                _mail_frame(inner))
+
+
+def _send_bestaetigung_mail(recipient: str, domain: str, link: str,
+                            sprache: str = sprachen.STANDARD) -> None:
+    """Der Link, mit dem der Empfaenger die Pruefung freigibt."""
+    T = lambda k, **w: mailtexte.t(k, sprache, **w)  # noqa: E731
+    safe_domain = html.escape(domain)
+    text = (f'{T("optin.text", domain=domain)}\n\n{link}\n\n'
+            f'{T("optin.gueltig")}\n\n{T("optin.nicht_du")}')
+    inner = f"""
+              <h1 style="margin-top:0;">{T("optin.h1", domain=safe_domain)}</h1>
+              <p>{T("optin.text", domain=safe_domain)}</p>
+              <p><a href="{html.escape(link)}" style="display:inline-block;padding:12px 18px;background:#0f172a;color:#fff;border-radius:8px;text-decoration:none;">{T("optin.knopf")}</a></p>
+              <p style="font-size:13px;color:#475569;">{T("optin.gueltig")} {T("optin.nicht_du")}</p>
+              <p style="font-size:12px;color:#64748b;word-break:break-all;">{html.escape(link)}</p>
+    """
+    _send_mail(recipient, T("optin.betreff", domain=domain), text,
+               _mail_frame(inner))
+
+
+def _bestaetigung_html(token: str, sprache: str, fehler: str = "",
+                       erfolg: str = "", kauf_domain: str = "") -> str:
+    """Die Seite hinter dem Link: zeigt Domain und einen Knopf (POST).
+
+    Ein GET loest nichts aus – Mailprogramme und Virenscanner rufen Links
+    vorab auf, und das darf keine Pruefung starten.
+    """
+    if erfolg or fehler:
+        return _landing_page_html(sprache=sprache, success_msg=erfolg,
+                                  form_error=fehler, kauf_domain=kauf_domain)
+    import auftraege
+
+    vorschau = auftraege.formular_vorschau(token)
+    T = lambda k, **w: sprachen.t(k, sprache, **w)  # noqa: E731
+    if vorschau is None:
+        return _landing_page_html(sprache=sprache,
+                                  form_error=T("optin.ungueltig"))
+    ziel = sprachen.mit_praefix("/pruefung-bestaetigen", sprache)
+    return _doc_page(T("optin.seite_titel"), f"""
+        <p>{T("optin.seite_text", domain=html.escape(vorschau["domain"]),
+              empfaenger=html.escape(vorschau["empfaenger"]))}</p>
+        <form method="post" action="{ziel}">
+          {_csrf_feld()}
+          <input type="hidden" name="t" value="{html.escape(token)}">
+          <button type="submit">{T("optin.seite_knopf")}</button>
+        </form>
+    """, pfad="/pruefung-bestaetigen", sprache=sprache)
 
 
 def _phase_cards_html(sprache: str = sprachen.STANDARD) -> str:
@@ -1855,7 +1923,8 @@ aria-label="websecureaudit">
 # die Formulare der englischen Startseite zeigen: Ohne sie liefe ein
 # Absenden in ein 404, weil der Riegel jede englische Adresse abweist, die
 # hier fehlt. Beide rendern die Startseite und sind mit ihr uebersetzt.
-ENGLISCH_FERTIG: set[str] = sprachen.ENGLISCHE_SEITEN | {"/kaufen", "/bezahlt"}
+ENGLISCH_FERTIG: set[str] = sprachen.ENGLISCHE_SEITEN | {"/kaufen", "/bezahlt",
+                                                          "/pruefung-bestaetigen"}
 
 # In welchen Sprachen der Report ausgeliefert werden kann. Noch nur Deutsch:
 # Die 175 Befundtexte im Werkzeug sind deutsch, und ein Auswahlfeld, das
@@ -2442,7 +2511,12 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
                   Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</td></tr>
         </table>
         <p>Damit ein Bericht nur an Berechtigte geht, muss Ihre E-Mail-Adresse zur
-           geprüften Domain gehören.</p>
+           geprüften Domain gehören, und die Prüfung beginnt erst, wenn Sie den
+           Link in unserer Bestätigungsmail anklicken. Bis dahin speichern wir
+           Ihre Anfrage (Domain, E-Mail-Adresse, gewählte Optionen) in unserer
+           Datenbank; Anfragen, die nie bestätigt werden, löschen wir nach 48
+           Stunden. An dieselbe Adresse gehen höchstens fünf solcher Anfragen am
+           Tag.</p>
 
         <h2>4. Daten im Kundenportal</h2>
         <p>Mit der Registrierung entsteht ein Konto. Rechtsgrundlage ist hier
@@ -3764,6 +3838,36 @@ def create_app() -> WebSecureAuditApp:
                     sprache=_sprache(form),
                     form_error=_fehlertext(exc, _sprache(form))), 200)
         return Response(_landing_page_html(sprache=_sprache(form)), 200)
+
+    @app.route("/pruefung-bestaetigen", methods=("GET", "POST"))
+    def pruefung_bestaetigen(form: dict[str, str]) -> Response:
+        """Double-Opt-in: Erst dieser Klick gibt die Pruefung frei."""
+        import auftraege
+
+        sprache = _sprache(form)
+        token = (form.get("t") or "").strip()
+        if form.get(METHODE_FELD) != "POST":
+            return Response(_bestaetigung_html(token, sprache), 200,
+                            {"Cache-Control": "no-store",
+                             "X-Robots-Tag": "noindex"})
+        try:
+            _csrf_pruefen(form)
+            auftrag = auftraege.formular_bestaetigen(token)
+        except auftraege.KontingentErschoepft as exc:
+            return Response(_bestaetigung_html(
+                token, sprache, fehler=_fehlertext(exc, sprache),
+                kauf_domain=auftraege.formular_vorschau(token)["domain"]
+                if auftraege.formular_vorschau(token) else ""), 200)
+        except auftraege.BestaetigungUngueltig:
+            return Response(_bestaetigung_html(
+                token, sprache, fehler=sprachen.t("optin.ungueltig", sprache)), 200)
+        except ValueError as exc:
+            return Response(_bestaetigung_html(
+                token, sprache, fehler=_fehlertext(exc, sprache)), 200)
+        return Response(_bestaetigung_html(
+            token, sprache, erfolg=sprachen.t(
+                "erfolg.eingereicht", sprache, domain=auftrag["domain"],
+                empfaenger=auftrag["empfaenger"])), 200)
 
     @app.route("/kaufen", methods=("POST",))
     def kaufen(form: dict[str, str]) -> Response:

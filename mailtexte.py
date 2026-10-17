@@ -113,6 +113,30 @@ TEXTE: dict[str, dict[str, str]] = {
         "en": "If this was not you, you can ignore this message – without the "
               "link nothing changes about your account."},
 
+    # --- Formular der Startseite: Prüfung bestätigen ----------------------
+    "optin.betreff": {
+        "de": "Prüfung von {domain} bestätigen",
+        "en": "Confirm the scan of {domain}"},
+    "optin.h1": {
+        "de": "Prüfung von {domain} bestätigen",
+        "en": "Confirm the scan of {domain}"},
+    "optin.text": {
+        "de": "Über das Formular auf websecureaudit.de wurde eine Prüfung von "
+              "{domain} mit Bericht an diese Adresse angefordert. Erst wenn du "
+              "bestätigst, prüfen wir die Seite:",
+        "en": "A scan of {domain} with the report going to this address was "
+              "requested via the form on websecureaudit.de. We only scan the "
+              "site once you confirm:"},
+    "optin.knopf": {"de": "Prüfung bestätigen", "en": "Confirm the scan"},
+    "optin.gueltig": {
+        "de": "Der Link gilt 24 Stunden und genau einmal.",
+        "en": "The link is valid for 24 hours and exactly once."},
+    "optin.nicht_du": {
+        "de": "Warst du das nicht, ignoriere diese Mail – ohne Bestätigung "
+              "prüfen wir nichts.",
+        "en": "If this was not you, ignore this mail – without confirmation "
+              "we scan nothing."},
+
     # --- Zweiter Faktor nach Fehlversuchen gesperrt ------------------------
     "mfa_gesperrt.betreff": {
         "de": "websecureaudit: Zweiter Faktor vorübergehend gesperrt",
