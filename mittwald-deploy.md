@@ -341,7 +341,9 @@ hinterlegten Backend-Zugänge der Kunden. Das Portal speichert damit, die
 Verkaufsseite entschlüsselt beim Prüflauf – stehen dort verschiedene Werte,
 lässt sich der gespeicherte Zugang nicht mehr lesen. Erzeugen mit
 `python geheimnis.py`. Ohne den Schlüssel bleibt die Zugangsverwaltung zu;
-`/gesundheit` zeigt das als `zugangsverwaltung: aus`.
+`/gesundheit` zeigt das als `zugangsverwaltung: aus`. Seit dem 2026-10-17 nennt
+`/gesundheit` öffentlich nur Zustände (`ok`, `fehler`, `fehlen`, `aus`); welche
+Variable fehlt oder welcher Fehler auftrat, steht im Protokoll des Portals.
 
 **`PSI_API_KEY` gehört in die `.env` der Verkaufsseite** – dort laufen die
 Scans, und dort laufen auch alle drei Cronjobs. Ohne ihn fehlen Lighthouse-Wert

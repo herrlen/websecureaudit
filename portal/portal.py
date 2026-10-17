@@ -443,6 +443,7 @@ def _kopfzeilen(antwort):
     antwort.headers.setdefault("Permissions-Policy",
                                "geolocation=(), camera=(), microphone=(), payment=()")
     antwort.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    antwort.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     antwort.headers.setdefault("Strict-Transport-Security",
                                "max-age=31536000; includeSubDomains")
     # Das Portal gehört nicht in den Index.
@@ -1186,21 +1187,26 @@ def robots():
 def gesundheit():
     """Kurzer Selbsttest: Läuft die Anwendung, steht die Datenbank, ist die
     Ablage erreichbar? Für Überwachung und für den Blick nach einem Deploy."""
+    # Oeffentlich nur Zustaende, keine Fehlerklassen und keine Namen von
+    # Umgebungsvariablen (Sicherheitspruefung 17.10.2026). Die Einzelheiten
+    # stehen im Protokoll.
     zustand = {"anwendung": "ok"}
     try:
         with datenbank.sitzung() as sitzung:
             sitzung.execute(datenbank.text("SELECT 1"))
         zustand["datenbank"] = "ok"
     except Exception as exc:  # noqa: BLE001
-        zustand["datenbank"] = f"fehler: {exc.__class__.__name__}"
+        _LOG.warning("Gesundheit: Datenbank nicht erreichbar (%s)",
+                     exc.__class__.__name__)
+        zustand["datenbank"] = "fehler"
     zustand["ablage"] = ("ok" if speicher.DATEN_VERZEICHNIS.is_dir()
                          else "fehlt")
-    zustand["geheimnisse"] = ("ok" if not GEHEIMNISSE_FEHLEN
-                              else "fehlen: " + ", ".join(GEHEIMNISSE_FEHLEN))
+    if GEHEIMNISSE_FEHLEN:
+        _LOG.warning("Gesundheit: %s fehlen", ", ".join(GEHEIMNISSE_FEHLEN))
+    zustand["geheimnisse"] = "ok" if not GEHEIMNISSE_FEHLEN else "fehlen"
     # Kein Fehlerzustand: Ohne Schluessel laeuft das Portal weiter, nur die
     # Zugangsverwaltung bleibt zu. Das soll man aber sehen koennen.
-    zustand["zugangsverwaltung"] = ("ok" if zugaenge.verfuegbar()
-                                    else "aus (ZUGANG_SCHLUESSEL fehlt)")
+    zustand["zugangsverwaltung"] = "ok" if zugaenge.verfuegbar() else "aus"
     fehler = [k for k, v in zustand.items()
               if v != "ok" and k != "zugangsverwaltung"]
     return zustand, (200 if not fehler else 503)

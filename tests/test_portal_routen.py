@@ -226,7 +226,25 @@ def test_gesundheit_schlaegt_an_wenn_sie_fehlen(monkeypatch):
         c.environ_base["wsgi.url_scheme"] = "https"
         antwort = c.get("/gesundheit")
     assert antwort.status_code == 503
-    assert "CSRF_SECRET" in antwort.get_json()["geheimnisse"]
+    # Oeffentlich ohne Namen (Sicherheitspruefung 17.10.2026); die stehen
+    # im Protokoll.
+    assert antwort.get_json()["geheimnisse"] == "fehlen"
+    assert "CSRF_SECRET" not in antwort.get_data(as_text=True)
+
+
+def test_gesundheit_nennt_keine_fehlerklasse(monkeypatch):
+    import datenbank
+    import portal
+
+    def kaputt():
+        raise RuntimeError("geheime Einzelheit")
+    monkeypatch.setattr(datenbank, "sitzung", kaputt)
+    with portal.app.test_client() as c:
+        antwort = c.get("/gesundheit")
+    assert antwort.status_code == 503
+    text = antwort.get_data(as_text=True)
+    assert "RuntimeError" not in text and "geheime" not in text
+    assert antwort.get_json()["datenbank"] == "fehler"
 
 
 # --------------------------------------------------------------------------

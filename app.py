@@ -364,11 +364,13 @@ def _security_headers(seite: str = "") -> dict[str, str]:
     return {
         "Content-Security-Policy": _csp_fuer(seite),
         "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "SAMEORIGIN",
+        # DENY wie frame-ancestors 'none' in der CSP; SAMEORIGIN widersprach ihr.
+        "X-Frame-Options": "DENY",
         "Referrer-Policy": "strict-origin-when-cross-origin",
         "Permissions-Policy": ("geolocation=(), camera=(), microphone=(), "
                                "payment=(), usb=(), interest-cohort=()"),
         "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": "same-origin",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     }
 
@@ -482,8 +484,10 @@ class WebSecureAuditApp:
                 liefern zwei Hosts denselben Inhalt."""
                 host = (self.headers.get("Host") or "").split(":")[0].lower()
                 if host.startswith("www."):
-                    ziel = f"https://{host[4:]}{self.path}"
-                    return Response("", 301, {"Location": ziel})
+                    # Ziel aus der Konfiguration, nie aus dem Host-Header:
+                    # Sonst leitete "Host: www.boese.example" nach
+                    # boese.example weiter (Sicherheitspruefung 17.10.2026).
+                    return Response("", 301, {"Location": _kanonisches_ziel(self.path)})
                 return None
 
             def _beantworte_get(self, mit_koerper):
@@ -557,6 +561,12 @@ class WebSecureAuditApp:
 
     def test_client(self) -> TestClient:
         return TestClient(self)
+
+
+def _kanonisches_ziel(pfad: str) -> str:
+    """Die Weiterleitung von www auf die eine Domain aus SITE_URL."""
+    pfad = pfad if (pfad or "").startswith("/") else "/" + (pfad or "")
+    return f"{SITE_URL.rstrip('/')}{pfad}"
 
 
 def _normalize_domain(value: str) -> str:

@@ -58,6 +58,8 @@ def zaehler(monkeypatch):
     monkeypatch.setenv("MATOMO_TOKEN", "geheimes-token")
     import matomo
     matomo._js_inhalt, matomo._js_geholt = None, 0.0   # Zwischenspeicher leeren
+    matomo._aufrufe.clear()
+    matomo._alle.clear()
     yield matomo
     server.shutdown()
 
@@ -159,3 +161,36 @@ def test_ein_ausfall_von_matomo_bricht_nichts(monkeypatch):
     matomo._js_inhalt, matomo._js_geholt = None, 0.0
     assert matomo.js() is None
     matomo.zaehlen({"url": "https://x.test/"}, "203.0.113.42")   # wirft nicht
+
+
+# ------------------------------------- Positivliste und Grenzen (17.10.2026)
+@pytest.mark.parametrize("feld", ["cid", "country", "region", "city", "lat",
+                                  "long", "ua", "cdt", "uid", "unbekannt"])
+def test_privilegierte_werte_gehen_nicht_hinaus(zaehler, feld):
+    """Mit unserem Token nähme Matomo diese Werte an – der Browser darf sie
+    nicht setzen."""
+    zaehler.zaehlen({"url": "https://x.test/", feld: "gefaelscht"}, "203.0.113.42")
+    assert feld not in _Empfang.aufrufe[-1]
+
+
+def test_uebliche_messwerte_gehen_durch(zaehler):
+    zaehler.zaehlen({"url": "https://x.test/", "action_name": "Start",
+                     "res": "1920x1080", "dimension1": "a"}, "203.0.113.42")
+    assert {"url", "action_name", "res", "dimension1"} <= set(_Empfang.aufrufe[-1])
+
+
+def test_zu_grosse_aufrufe_werden_verworfen(zaehler):
+    vorher = len(_Empfang.aufrufe)
+    zaehler.zaehlen({"url": "https://x.test/", **{f"dimension{i}": "x" * 2000
+                                                  for i in range(10)}},
+                    "203.0.113.42")
+    assert len(_Empfang.aufrufe) == vorher
+
+
+def test_grenze_je_adresse(zaehler, monkeypatch):
+    monkeypatch.setattr(zaehler, "JE_ADRESSE_PRO_MINUTE", 3)
+    monkeypatch.setattr(zaehler, "_aufrufe", {})
+    monkeypatch.setattr(zaehler, "_alle", [])
+    for _ in range(5):
+        zaehler.zaehlen({"url": "https://x.test/"}, "198.51.100.7")
+    assert len(_Empfang.aufrufe) == 3

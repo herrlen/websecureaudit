@@ -32,6 +32,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import os
+import re
 import threading
 import time
 import urllib.parse
@@ -112,16 +113,68 @@ def js() -> bytes | None:
 
 # Vom Browser gesendete Werte, die der Proxy niemals durchreicht: Sie würden
 # die Zuordnung oder die Adresse überschreiben, und beides bestimmen wir.
-GESPERRT = {"token_auth", "cip", "idsite", "cdt", "cdt_utc"}
+# Seit 2026-10-17 gilt zusätzlich eine Positivliste (ERLAUBT): Der Proxy
+# hängt unser Token an, und mit dem Token nimmt Matomo auch Werte an, die
+# sonst nur ein Administrator setzen darf – Besucher-ID (cid), Ort
+# (country, region, city, lat, long), Zeitpunkt (cdt), User-Agent (ua).
+GESPERRT = {"token_auth", "cip", "idsite", "cdt", "cdt_utc", "cid", "uid",
+            "country", "region", "city", "lat", "long", "ua", "force_api_session"}
+
+# Was der Zähler im Browser tatsächlich schickt (Matomo-Tracking-API).
+ERLAUBT = {
+    "action_name", "url", "urlref", "rand", "apiv", "h", "m", "s", "res",
+    "pv_id", "pf_net", "pf_srv", "pf_tfr", "pf_dm1", "pf_dm2", "pf_onl",
+    "ca", "e_c", "e_a", "e_n", "e_v", "link", "download", "search",
+    "search_cat", "search_count", "send_image", "ping", "c_n", "c_p", "c_t",
+    "c_i", "c_e", "uadata", "cs",
+}
+_DIMENSION = re.compile(r"^dimension\d{1,3}$")
+
+MAX_WERT = 2048          # Zeichen je Wert
+MAX_GESAMT = 8192        # Bytes je weitergereichtem Aufruf
+# Einfache Grenze je (ungekürzter) Adresse und insgesamt, im Speicher: Der
+# Proxy soll niemandem erlauben, Matomo mit unserem Token zu fluten.
+JE_ADRESSE_PRO_MINUTE = 60
+GESAMT_PRO_MINUTE = 1200
+
+_grenze_sperre = threading.Lock()
+_aufrufe: dict[str, list[float]] = {}
+_alle: list[float] = []
+
+
+def _zu_viele(ip: str) -> bool:
+    jetzt = time.monotonic()
+    with _grenze_sperre:
+        _alle[:] = [t for t in _alle if jetzt - t < 60]
+        eigene = [t for t in _aufrufe.get(ip, []) if jetzt - t < 60]
+        if len(_alle) >= GESAMT_PRO_MINUTE or len(eigene) >= JE_ADRESSE_PRO_MINUTE:
+            _aufrufe[ip] = eigene
+            return True
+        eigene.append(jetzt)
+        _aufrufe[ip] = eigene
+        _alle.append(jetzt)
+        if len(_aufrufe) > 10000:          # nicht unbegrenzt wachsen
+            for alt in [k for k, v in _aufrufe.items() if not v or jetzt - v[-1] >= 60]:
+                del _aufrufe[alt]
+        return False
+
+
+def _erlaubt(schluessel: str) -> bool:
+    return (schluessel in ERLAUBT or bool(_DIMENSION.match(schluessel))) \
+        and schluessel not in GESPERRT
 
 
 def zaehlen(params: dict[str, str], ip: str) -> None:
     """Reicht einen Messaufruf an Matomo weiter. Wirft nie."""
     if not aktiv():
         return
-    daten = {k: v for k, v in params.items()
-             if k and not k.startswith("_") and k not in GESPERRT}
+    daten = {k: str(v)[:MAX_WERT] for k, v in params.items()
+             if k and not k.startswith("_") and _erlaubt(k)}
     if not daten:
+        return
+    if len(urllib.parse.urlencode(daten)) > MAX_GESAMT:
+        return
+    if _zu_viele(ip or "-"):
         return
     daten["idsite"] = site_id()
     daten["rec"] = "1"
@@ -133,7 +186,7 @@ def zaehlen(params: dict[str, str], ip: str) -> None:
         anfrage = urllib.request.Request(
             f"{_url()}/matomo.php",
             data=urllib.parse.urlencode(daten).encode("ascii"),
-            headers={"User-Agent": params.get("_ua", "websecureaudit-proxy"),
+            headers={"User-Agent": (params.get("_ua") or "websecureaudit-proxy")[:512],
                      "Content-Type": "application/x-www-form-urlencoded"})
         urllib.request.urlopen(anfrage, timeout=ZEITLIMIT).read(1)
     except Exception as fehler:  # noqa: BLE001
