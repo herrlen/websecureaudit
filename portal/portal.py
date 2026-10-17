@@ -53,12 +53,45 @@ SEITE_URL = os.getenv("SITE_URL", "https://websecureaudit.de")
 app = Flask(__name__, template_folder="vorlagen", static_folder="statisch",
             static_url_path="/statisch")
 
+# Secure-Merkmal der Cookies: aus der öffentlichen Adresse, nicht aus der
+# Anfrage. Hinter dem TLS-Proxy von mittwald spricht gunicorn selbst nur
+# HTTP; ob `request.is_secure` dort stimmt, hängt davon ab, von welcher
+# Adresse der Proxy kommt und ob gunicorn ihm `X-Forwarded-Proto` glaubt
+# (`--forwarded-allow-ips`). Das ist eine Eigenschaft des Hosters, keine
+# des Codes – und ein Cookie ohne Secure fällt niemandem auf. Steht in
+# `PORTAL_URL` https, ist jedes Cookie Secure. Nur ein lokales
+# `PORTAL_URL=http://localhost:…` schaltet es ab, damit die Anmeldung auch
+# ohne TLS ausprobiert werden kann.
+COOKIE_SICHER = PORTAL_URL.strip().lower().startswith("https://")
+
+
+def _proxy_stufen() -> int:
+    """Wie vielen Proxys vor dem Portal `X-Forwarded-Proto/-Host` glauben.
+
+    `PORTAL_PROXY_STUFEN=1` hinter genau einem Proxy (mittwald). Standard 0:
+    Ohne Proxy davor könnte jeder Client die Kopfzeilen selbst schicken.
+    Für das Secure-Merkmal der Cookies ist der Schalter nicht nötig – das
+    folgt aus `PORTAL_URL` –, wohl aber dafür, dass `request.scheme` und
+    `request.host` die öffentliche Adresse zeigen.
+    """
+    try:
+        return max(0, int(os.getenv("PORTAL_PROXY_STUFEN", "0") or 0))
+    except ValueError:
+        return 0
+
+
+if _proxy_stufen():
+    from werkzeug.middleware.proxy_fix import ProxyFix
+
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=_proxy_stufen(),
+                            x_host=_proxy_stufen())
+
 app.config.update(
     # Sitzungs-Cookie: nur über HTTPS, nicht aus JavaScript lesbar, und es
     # verlässt die eigene Herkunft nicht bei fremden Formularen.
     SESSION_COOKIE_NAME="wsa_sitzung",
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_SECURE=COOKIE_SICHER,
     SESSION_COOKIE_SAMESITE="Lax",
     MAX_CONTENT_LENGTH=1024 * 1024,
     SECRET_KEY=os.getenv("PORTAL_SECRET") or secrets.token_hex(32),
@@ -218,7 +251,22 @@ def _sprache_merken(antwort):
     if getattr(g, "sprache_gewaehlt", False):
         antwort.set_cookie(SPRACH_COOKIE, g.sprache, max_age=60 * 60 * 24 * 365,
                            httponly=True, samesite="Lax",
-                           secure=request.is_secure)
+                           secure=_cookie_sicher())
+    return antwort
+
+
+def _cookie_sicher() -> bool:
+    """Secure, sobald das Portal öffentlich unter https steht – siehe
+    `COOKIE_SICHER`. Eine Anfrage, die selbst über TLS kam, zählt auch."""
+    return COOKIE_SICHER or request.is_secure
+
+
+def _sitzung_loeschen(antwort):
+    """Löscht das Sitzungs-Cookie mit denselben Merkmalen, mit denen es
+    gesetzt wurde. Auch die Löschanweisung ist ein Set-Cookie und soll
+    nicht ohne Secure über die Leitung gehen."""
+    antwort.delete_cookie(SITZUNGS_COOKIE, path="/", secure=_cookie_sicher(),
+                          httponly=True, samesite="Lax")
     return antwort
 
 
@@ -396,7 +444,7 @@ def _sitzung_setzen(sitzungstoken: str, ziel: str):
     antwort.set_cookie(
         SITZUNGS_COOKIE, sitzungstoken,
         max_age=anmeldung.SITZUNG_GUELTIG_TAGE * 86400,
-        httponly=True, secure=True, samesite="Lax", path="/")
+        httponly=True, secure=_cookie_sicher(), samesite="Lax", path="/")
     return antwort
 
 
@@ -743,7 +791,7 @@ def abmelden():
     anmeldung.abmelden(request.cookies.get(SITZUNGS_COOKIE),
                        alle=request.form.get("alle") == "ja")
     antwort = make_response(redirect(url_for("anmelden_formular")))
-    antwort.delete_cookie(SITZUNGS_COOKIE, path="/")
+    _sitzung_loeschen(antwort)
     return antwort
 
 
@@ -1065,7 +1113,7 @@ def konto_loeschen():
         return redirect(url_for("konto"))
     anmeldung.konto_loeschen(g.konto.id)
     antwort = make_response(render_template("geloescht.html"))
-    antwort.delete_cookie(SITZUNGS_COOKIE, path="/")
+    _sitzung_loeschen(antwort)
     return antwort
 
 

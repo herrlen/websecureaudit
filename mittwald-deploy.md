@@ -308,6 +308,25 @@ ist abgelaufen". Gesetzt am 2026-08-19, nachdem genau das passiert war:
 python -c 'import secrets; print(secrets.token_hex(32))'   # je einmal für beide
 ```
 
+**Cookies und der TLS-Proxy.** mittwald beendet TLS vor dem Container;
+gunicorn bekommt die Anfrage als HTTP. Ob `request.is_secure` dann stimmt,
+hängt davon ab, ob gunicorn dem Proxy `X-Forwarded-Proto` glaubt
+(`--forwarded-allow-ips`, Standard nur `127.0.0.1`) – eine Eigenschaft des
+Hosters, die sich ohne Ankündigung ändern kann. Deshalb leitet das Portal das
+`Secure`-Merkmal **aller** Cookies (`wsa_sitzung`, `wsa_sprache`, auch die
+Löschanweisung beim Abmelden) aus `PORTAL_URL` ab: Steht dort `https://` –
+der Standard –, ist jedes Cookie Secure, HttpOnly und SameSite=Lax. Nur für
+die lokale Entwicklung ohne TLS `PORTAL_URL=http://localhost:8000` setzen.
+Geprüft am 2026-10-17 mit
+`curl -sSI 'https://app.websecureaudit.de/anmelden?sprache=en' | grep -i set-cookie`.
+
+Optional `PORTAL_PROXY_STUFEN=1` in der `.env` des Portals: Dann schaltet das
+Portal werkzeugs `ProxyFix` ein (`x_proto=1`, `x_host=1`) und nimmt Schema und
+Host aus `X-Forwarded-Proto`/`X-Forwarded-Host` des **einen** Proxys davor.
+Für die Cookies ist das nicht nötig; es zählt erst, wenn Code
+`request.scheme` oder absolute Adressen aus der Anfrage braucht. Standard ist
+`0` – ohne Proxy davor könnte sonst jeder Client die Kopfzeilen selbst setzen.
+
 Die gemeinsamen Module am Ende gehören dazu: `post.py` verschickt die
 Bestätigungs- und Passwortmails, `auftraege.py` reiht die Prüfungen ein. Ohne
 sie startet das Portal nicht.
