@@ -79,6 +79,9 @@
                       onsubmit="return confirm('{{ t('konto.entfernen_frage') }}');">
                   <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
                   <input type="hidden" name="faktor" value="{{ f.id }}">
+                  <label class="klein" for="pw-entfernen-{{ f.id }}">{{ t("konto.pw_bestaetigen") }}</label>
+                  <input id="pw-entfernen-{{ f.id }}" name="passwort" type="password"
+                         required autocomplete="current-password">
                   <button type="submit" class="btn small zweitrangig">{{ t("konto.entfernen") }}</button>
                 </form>
               </td>
@@ -89,6 +92,9 @@
       <p class="klein">{{ t("konto.offene_codes", anzahl=offene_codes) }}</p>
       <form method="post" action="/konto/mfa/codes">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <label class="klein" for="pw-codes">{{ t("konto.pw_bestaetigen") }}</label>
+        <input id="pw-codes" name="passwort" type="password" required
+               autocomplete="current-password">
         <button type="submit" class="btn small zweitrangig">{{ t("konto.neue_codes") }}</button>
       </form>
     {% else %}

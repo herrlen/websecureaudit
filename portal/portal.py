@@ -346,7 +346,8 @@ def _vorlagenwerte():
             "sprache": sprache,
             "andere_sprache": sprachen.andere(sprache),
             # In den Vorlagen als {{ t("schluessel") }}.
-            "t": lambda schluessel, **werte: portaltexte.t(
+            # Eingesetzte Werte werden maskiert (portaltexte.t_html).
+            "t": lambda schluessel, **werte: portaltexte.t_html(
                 schluessel, sprache, **werte),
             "seite_pfad": lambda pfad: sprachen.seiten_link(pfad, sprache),
             "portal_englisch": PORTAL_ENGLISCH,
@@ -811,8 +812,11 @@ def mfa_entfernen():
     _anmeldung_noetig()
     csrf_pruefen()
     try:
+        # Erneut anmelden: Eine übernommene Sitzung allein darf den zweiten
+        # Faktor nicht abschalten (Sicherheitsprüfung 17.10.2026).
+        anmeldung.passwort_bestaetigen(g.konto.id, request.form.get("passwort", ""))
         mfa.faktor_entfernen(g.konto.id, int(request.form.get("faktor", "0")))
-    except (mfa.MfaFehler, ValueError) as fehler:
+    except (mfa.MfaFehler, anmeldung.AnmeldeFehler, ValueError) as fehler:
         return _konto_seite(mfa_fehler=_text(fehler)), 400
     return _konto_seite(mfa_meldung=portaltexte.t("m.faktor_entfernt", g.sprache))
 
@@ -821,6 +825,10 @@ def mfa_entfernen():
 def mfa_codes_neu():
     _anmeldung_noetig()
     csrf_pruefen()
+    try:
+        anmeldung.passwort_bestaetigen(g.konto.id, request.form.get("passwort", ""))
+    except anmeldung.AnmeldeFehler as fehler:
+        return _konto_seite(mfa_fehler=_text(fehler)), 400
     return _konto_seite(codes=mfa.codes_erzeugen(g.konto.id),
                         mfa_meldung="Neue Wiederherstellungscodes erzeugt. Die "
                                     "alten gelten nicht mehr.")

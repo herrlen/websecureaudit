@@ -258,3 +258,49 @@ def test_route_loescht_das_cookie_nach_fuenf_fehlversuchen(konto):
     assert antwort.status_code == 400
     assert any(z.startswith("wsa_sitzung=;")
                for z in antwort.headers.getlist("Set-Cookie"))
+
+
+# ----------------------------------- Erneute Anmeldung vor heiklen Änderungen
+def _konto_klient(konto):
+    import re
+
+    import portal
+    geheim = _totp_einrichten(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    mfa.bestaetigen(konto, anmeldung._hash(token), totp=_naechster_code(geheim))
+    client = portal.app.test_client()
+    client.set_cookie(portal.SITZUNGS_COOKIE, token)
+    seite = client.get("/konto").get_data(as_text=True)
+    feld = re.search(r'name="_token" value="([^"]+)"', seite).group(1)
+    return client, feld
+
+
+def test_faktor_entfernen_verlangt_das_passwort(konto):
+    client, feld = _konto_klient(konto)
+    faktor = mfa.faktoren(konto)[0]["id"]
+    antwort = client.post("/konto/mfa/entfernen", data={
+        "_token": feld, "faktor": faktor, "passwort": "falsch falsch falsch"})
+    assert antwort.status_code == 400
+    assert mfa.aktiv(konto)
+    antwort = client.post("/konto/mfa/entfernen", data={
+        "_token": feld, "faktor": faktor})
+    assert antwort.status_code == 400 and mfa.aktiv(konto)
+    antwort = client.post("/konto/mfa/entfernen", data={
+        "_token": feld, "faktor": faktor, "passwort": GUT})
+    assert antwort.status_code == 200
+    assert not mfa.aktiv(konto)
+
+
+def test_neue_codes_verlangen_das_passwort(konto):
+    client, feld = _konto_klient(konto)
+    mfa.codes_erzeugen(konto)
+    with datenbank.sitzung() as s:
+        alt = {c.code_hash for c in s.query(datenbank.Wiederherstellungscode).all()}
+    antwort = client.post("/konto/mfa/codes", data={"_token": feld})
+    assert antwort.status_code == 400
+    with datenbank.sitzung() as s:
+        assert {c.code_hash for c in s.query(datenbank.Wiederherstellungscode).all()} == alt
+    antwort = client.post("/konto/mfa/codes", data={"_token": feld, "passwort": GUT})
+    assert antwort.status_code == 200
+    with datenbank.sitzung() as s:
+        assert {c.code_hash for c in s.query(datenbank.Wiederherstellungscode).all()} != alt

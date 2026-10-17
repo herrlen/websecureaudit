@@ -578,6 +578,35 @@ def passwort_aendern(konto_id: int, alt: str, neu: str,
         sitzung.commit()
 
 
+def passwort_bestaetigen(konto_id: int, passwort: str) -> None:
+    """Erneute Eingabe des Passworts vor heiklen Änderungen.
+
+    Vor dem Entfernen eines zweiten Faktors und vor neuen
+    Wiederherstellungscodes: Eine übernommene Sitzung allein soll den
+    zweiten Faktor nicht abschalten können. Fehlversuche zählen wie bei
+    der Anmeldung – nach fünf ist das Konto eine Viertelstunde gesperrt.
+    """
+    with datenbank.sitzung() as sitzung:
+        konto = sitzung.get(datenbank.Konto, konto_id)
+        if konto is None:
+            raise AnmeldeFehler("Konto nicht gefunden.", "m.konto_fehlt")
+        if konto.gesperrt_bis is not None and konto.gesperrt_bis > _jetzt():
+            rest = int((konto.gesperrt_bis - _jetzt()).total_seconds() // 60) + 1
+            raise AnmeldeFehler(
+                f"Zu viele Fehlversuche. Bitte warte {rest} Minuten – "
+                f"oder setz dein Passwort neu.", "m.zu_viele_versuche", rest=rest)
+        if not konto.passwort_hash or not check_password_hash(
+                konto.passwort_hash, passwort or ""):
+            konto.fehlversuche = (konto.fehlversuche or 0) + 1
+            if konto.fehlversuche >= FEHLVERSUCHE_MAX:
+                konto.gesperrt_bis = _jetzt() + timedelta(minutes=SPERRE_MINUTEN)
+                konto.fehlversuche = 0
+            sitzung.commit()
+            raise AnmeldeFehler("Das Passwort stimmt nicht.", "m.pw_bestaetigen_falsch")
+        konto.fehlversuche = 0
+        sitzung.commit()
+
+
 def braucht_passwort(konto) -> bool:
     """Ist das Konto noch ohne Passwort?
 

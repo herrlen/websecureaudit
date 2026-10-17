@@ -1031,6 +1031,12 @@ TEXTE: dict[str, dict[str, str]] = {
     "m.sitzung_abgelaufen": {
         "de": "Die Sitzung ist abgelaufen. Bitte neu anmelden.",
         "en": "The session has expired. Please sign in again."},
+    "m.pw_bestaetigen_falsch": {
+        "de": "Das Passwort stimmt nicht.",
+        "en": "The password is not correct."},
+    "konto.pw_bestaetigen": {
+        "de": "Zur Bestätigung dein Passwort",
+        "en": "Your password, to confirm"},
     "m.mfa_gesperrt": {
         "de": "Zu viele Fehlversuche beim zweiten Faktor. Bitte warte {rest} "
               "Minuten.",
@@ -1165,3 +1171,19 @@ def t(schluessel: str, sprache: str = sprachen.STANDARD, **werte) -> str:
     eintrag = TEXTE[schluessel]
     text = eintrag.get(sprachen.normalisieren(sprache)) or eintrag[sprachen.STANDARD]
     return text.format(**werte) if werte else text
+
+
+def t_html(schluessel: str, sprache: str = sprachen.STANDARD, **werte):
+    """Für die Vorlagen: Text als Markup, eingesetzte Werte maskiert.
+
+    Etliche Texte tragen Auszeichnung und werden mit `|safe` ausgegeben.
+    Mit `str.format` landeten dabei auch die eingesetzten Werte roh im HTML
+    – eine E-Mail-Adresse wie `"<img src=x onerror=…>"@x.de` auf der Seite
+    nach der Registrierung (Sicherheitsprüfung 17.10.2026). `Markup.format`
+    maskiert jeden Wert; der Text selbst bleibt, wie er ist.
+    """
+    from markupsafe import Markup
+
+    eintrag = TEXTE[schluessel]
+    text = eintrag.get(sprachen.normalisieren(sprache)) or eintrag[sprachen.STANDARD]
+    return Markup(text).format(**werte) if werte else text
