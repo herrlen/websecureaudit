@@ -635,9 +635,13 @@ def _assert_scannable(domain: str) -> None:
     except socket.gaierror:
         raise EingabeFehler("Diese Domain ist im DNS nicht auflösbar.",
                             "fehler.dns")
+    # Dieselbe Regel wie beim Scan (webaudit.http.adresse_erlaubt, auch
+    # NAT64, 6to4, IPv4-mapped). Massgeblich bleibt die Pruefung beim Scan
+    # selbst: Bis dahin kann der Name auf etwas anderes zeigen.
+    from webaudit.http import adresse_erlaubt
+
     for info in infos:
-        address = ipaddress.ip_address(info[4][0])
-        if not address.is_global or address.is_multicast:
+        if not adresse_erlaubt(str(info[4][0])):
             raise EingabeFehler("Diese Adresse wird nicht geprüft.",
                                 "fehler.nicht_oeffentlich")
 
