@@ -202,9 +202,14 @@ def einreihen(domain: str, empfaenger: str, art: str = "formular",
         return None
     with datenbank.sitzung() as sitzung:
         # Doppelte Auftraege derselben Domain haben keinen Wert: Der wartende
-        # Auftrag liefert dasselbe Ergebnis.
+        # Auftrag liefert dasselbe Ergebnis. Aber nur fuer denselben
+        # Auftraggeber - der Lauf gehoert dem Konto des Auftrags, und ein
+        # zweites Konto mit derselben Domain bekaeme sonst nie einen Bericht.
         offen = (sitzung.query(datenbank.Auftrag)
                  .filter(datenbank.Auftrag.domain_name == domain,
+                         (datenbank.Auftrag.konto_id.is_(None)
+                          if konto_id is None
+                          else datenbank.Auftrag.konto_id == konto_id),
                          datenbank.Auftrag.status.in_(("wartend", "laeuft")))
                  .first())
         if offen is not None:
@@ -368,6 +373,10 @@ def abarbeiten(hoechstens: int = 3) -> int:
             # Optionen nur, wenn welche gewählt wurden: Ältere Aufträge und
             # wiederkehrende Prüfungen laufen mit dem Standard.
             extra = {"optionen": auftrag["optionen"]} if auftrag["optionen"] else {}
+            # Das startende Konto reist mit: Der Lauf gehoert ihm, nicht dem
+            # Konto, das die Domain zuerst nachgewiesen hat.
+            if auftrag["konto_id"] is not None:
+                extra["konto_id"] = auftrag["konto_id"]
             pdf, summary, mail = app._run_audit(auftrag["domain"],
                                                 auftrag["empfaenger"], **extra)
             if app._alarme_behandeln(auftrag["domain"], auftrag["empfaenger"],

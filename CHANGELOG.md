@@ -1,5 +1,13 @@
 # Changelog
 
+## Portal – 2026-10-17: Ein Lauf gehört dem Konto, das ihn gestartet hat
+
+- **Anlass:** Haben zwei Konten dieselbe Domain nachgewiesen, hing jeder Lauf am Konto mit dem ältesten Nachweis (`speicher._in_index`, `order_by(nachweis_bestaetigt_am).first()`). Startete Konto B eine Prüfung im Portal, landete der Bericht bei A; B sah ihn nicht. Dazu fasste `einreihen` wartende Aufträge je Domain zusammen – lief schon ein Auftrag von A, bekam B dessen ID zurück und nie einen eigenen Bericht.
+- **Zuordnung (`speicher._besitzer`):** Portal-Start und wiederkehrende Prüfung tragen `konto_id` über `Auftrag` → `auftraege.abarbeiten` → `app._run_audit` → `speicher.ablegen`. Der Lauf gehört genau diesem Konto, sofern es die Domain nachgewiesen hat; sonst keinem. Formular der Startseite (ohne Konto): das Konto, dessen Adresse der Empfänger ist, wenn es die Domain nachgewiesen hat – sonst keinem. Läufe ohne Konto ordnet wie bisher der nächste bestätigte Nachweis zu (`portal/domains.py`).
+- **Zusammenlegen nur je Auftraggeber:** Ein wartender Auftrag schluckt nur Aufträge desselben Kontos (bzw. ohne Konto nur solche ohne Konto).
+- **Guthaben unverändert** (hängt an der Domain). Das Tageskontingent je Konto zählt jetzt die eigenen Läufe; vorher wurden Läufe von B bei A gezählt.
+- Keine Migration nötig. 8 neue Tests in `tests/test_lauf_zuordnung.py`.
+
 ## Portal und Rechtstexte – 2026-10-17: Secure für alle Cookies, Datenschutzerklärung nachgezogen
 
 - **Anlass:** Der Verdacht, `wsa_sprache` gehe hinter dem TLS-Proxy von mittwald ohne Secure raus, weil das Portal `request.is_secure` fragt und kein `ProxyFix` hat. Live geprüft: Das Sprachcookie trägt Secure – gunicorn sieht die Anfrage dort derzeit als https. Ohne Secure ging aber die **Löschanweisung** für `wsa_sitzung` beim Abmelden und Kontolöschen raus (`wsa_sitzung=; Max-Age=0; Path=/`, auch ohne HttpOnly und SameSite). Und dass das Sprachcookie stimmt, hing an einer Eigenschaft des Hosters, nicht am Code.

@@ -688,11 +688,14 @@ def _zugang_ergebnis_merken(zugang: dict, result) -> None:
 
 
 def _run_audit(domain: str, empfaenger: str = "",
-               optionen: dict | None = None) -> tuple[bytes, dict, dict]:
+               optionen: dict | None = None,
+               konto_id: int | None = None) -> tuple[bytes, dict, dict]:
     """Prüft die Domain und liefert (PDF, Kennzahlen, Mailfassungen).
 
     `optionen`: Berichtsmodus, Module und Scope-Antworten aus dem Formular
     (webaudit.optionen.Optionen als dict); ohne Angabe der Standard.
+    `konto_id`: das Konto, das die Prüfung angestoßen hat; der Lauf wird
+    dort abgelegt (speicher._besitzer).
     """
     from webaudit.optionen import Optionen
     from webaudit import __version__ as webaudit_version
@@ -722,7 +725,7 @@ def _run_audit(domain: str, empfaenger: str = "",
     # Lauf trotzdem gesichert und laesst sich spaeter erneut ausgeben.
     try:
         lauf_id = speicher.ablegen(result, config.rates, domain, summary,
-                                   empfaenger=empfaenger)
+                                   empfaenger=empfaenger, konto_id=konto_id)
         _LOG.info("Lauf %s fuer %s abgelegt", lauf_id, domain)
     except Exception:  # noqa: BLE001 - Ablage darf den Versand nicht stoppen
         _LOG.exception("Lauf fuer %s konnte nicht abgelegt werden", domain)

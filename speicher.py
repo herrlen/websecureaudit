@@ -42,8 +42,13 @@ def neue_lauf_id() -> str:
 
 
 def ablegen(result, rates, domain: str, summary: dict,
-            empfaenger: str = "") -> str:
-    """Legt einen Lauf ab und gibt seine ID zurück."""
+            empfaenger: str = "", konto_id: int | None = None) -> str:
+    """Legt einen Lauf ab und gibt seine ID zurück.
+
+    `konto_id`: das Konto, das den Lauf angestossen hat (Portal oder
+    wiederkehrende Pruefung). Ohne Angabe - Formular der Startseite - siehe
+    `_besitzer`.
+    """
     from webaudit import archiv
 
     lauf_id = neue_lauf_id()
@@ -61,11 +66,45 @@ def ablegen(result, rates, domain: str, summary: dict,
         # Für die spätere Zuordnung zu einem Konto. Mehr wird nicht abgelegt.
         "empfaenger": empfaenger,
     }
-    _in_index(eintrag, ordner, result)
+    _in_index(eintrag, ordner, result, konto_id)
     return lauf_id
 
 
-def _in_index(eintrag: dict[str, Any], ordner: Path, result) -> None:
+def _besitzer(sitzung, domain: str, konto_id: int | None,
+              empfaenger: str) -> int | None:
+    """Welchem Konto der Lauf gehoert - oder None.
+
+    Mehrere Konten koennen dieselbe Domain nachgewiesen haben. Frueher hing
+    jeder Lauf am Konto mit dem aeltesten Nachweis; startete ein zweites
+    Konto die Pruefung, landete der Bericht beim ersten und war fuer das
+    startende unsichtbar.
+
+    - Angestossen von einem Konto (Portal, wiederkehrende Pruefung): genau
+      dieses Konto, sofern es die Domain weiterhin nachgewiesen hat.
+    - Ohne Konto (Formular der Startseite): das Konto, dessen Adresse der
+      Empfaenger ist und das die Domain nachgewiesen hat. Sonst niemand -
+      eine fremde Anfrage gehoert nicht in irgendein Konto. Solche Laeufe
+      ordnet der naechste bestaetigte Nachweis zu (portal/domains.py).
+    """
+    import datenbank
+
+    if konto_id is None and empfaenger:
+        konto = (sitzung.query(datenbank.Konto)
+                 .filter(datenbank.Konto.email == empfaenger.strip().lower())
+                 .first())
+        konto_id = konto.id if konto else None
+    if konto_id is None:
+        return None
+    nachgewiesen = (sitzung.query(datenbank.Domain)
+                    .filter(datenbank.Domain.konto_id == konto_id,
+                            datenbank.Domain.name == domain,
+                            datenbank.Domain.nachweis_bestaetigt_am.isnot(None))
+                    .first())
+    return konto_id if nachgewiesen else None
+
+
+def _in_index(eintrag: dict[str, Any], ordner: Path, result,
+              konto_id: int | None = None) -> None:
     """Verlaufseintrag in die Datenbank – ohne Datenbank in die Datei.
 
     Die Dateifassung bleibt: Sie traegt lokale Starts und Tests, und sie ist
@@ -78,18 +117,14 @@ def _in_index(eintrag: dict[str, Any], ordner: Path, result) -> None:
         try:
             zaehlung = eintrag.get("zaehlung") or {}
             with datenbank.sitzung() as sitzung:
-                # Gehoert die Domain einem Konto mit bestaetigtem Nachweis,
-                # haengt der Lauf gleich dort - sonst muesste der Nutzer nach
-                # jedem Lauf erneut den Nachweis pruefen lassen.
-                besitzer = (sitzung.query(datenbank.Domain)
-                            .filter(datenbank.Domain.name == eintrag["domain"],
-                                    datenbank.Domain.nachweis_bestaetigt_am.isnot(None))
-                            .order_by(datenbank.Domain.nachweis_bestaetigt_am)
-                            .first())
+                # Mit bestaetigtem Nachweis haengt der Lauf gleich am Konto -
+                # sonst muesste der Nutzer nach jedem Lauf erneut den
+                # Nachweis pruefen lassen.
                 sitzung.add(datenbank.Lauf(
                     lauf_id=eintrag["id"],
                     domain_name=eintrag["domain"],
-                    konto_id=besitzer.konto_id if besitzer else None,
+                    konto_id=_besitzer(sitzung, eintrag["domain"], konto_id,
+                                       eintrag.get("empfaenger") or ""),
                     empfaenger=eintrag.get("empfaenger") or None,
                     punkte=eintrag.get("punkte"),
                     note=eintrag.get("note"),
