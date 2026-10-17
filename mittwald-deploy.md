@@ -27,12 +27,14 @@ SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
 # die Seite nicht. Am 2026-08-25 kamen sechs neue hinzu, mit 1.20 alarm.py
 # und optionenformular.py. auftraege.py, datenbank.py, post.py und
 # pdf_fallback.py laufen hier ebenfalls (Cronjobs, Mail, PDF) und standen
-# bis 1.20 nicht in der Liste.
+# bis 1.20 nicht in der Liste. bezahlung.py, matomo.py, zugaenge.py und
+# geheimnis.py importiert app.py ebenfalls; sie fehlten bis 2026-10-17.
 rsync -av -e "$SSH_P" app.py start.sh requirements.txt README.md \
   sprachen.py landingtexte.py seitentexte.py rechtstexte.py \
   mailtexte.py meldungen.py portaltexte.py \
   alarm.py optionenformular.py auftraege.py datenbank.py post.py \
   pdf_fallback.py speicher.py umgebung.py beispielreport.pdf \
+  bezahlung.py matomo.py zugaenge.py geheimnis.py \
   alembic.ini "$REMOTE/"
 rsync -a --exclude __pycache__ -e "$SSH_P" migrationen/ "$REMOTE/migrationen/"
 
