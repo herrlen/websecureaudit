@@ -629,7 +629,8 @@ def _build_pdf(result, summary, plan, claude, version) -> bytes:
             return render_pdf(result, summary, plan, claude, version)
 
 
-def _backend_zugang(config, domain: str) -> dict | None:
+def _backend_zugang(config, domain: str,
+                    konto_id: int | None = None) -> dict | None:
     """Setzt einen hinterlegten Backend-Zugang in die Scan-Konfiguration.
 
     Die CMS-Pruefung laeuft nur, wenn der Kunde in seinem Profil Zugangsdaten
@@ -637,15 +638,22 @@ def _backend_zugang(config, domain: str) -> dict | None:
     Schluessel passiert hier schlicht nichts – der Scan laeuft dann wie
     bisher von aussen.
 
+    Nur fuer Laeufe eines Kontos, und nur mit dem Zugang, den genau dieses
+    Konto fuer seine nachgewiesene Domain hinterlegt hat
+    (`zugaenge.fuer_scan`). Formular-Laeufe haben kein Konto und scannen
+    immer von aussen.
+
     Das entschluesselte Geheimnis bleibt in der Konfiguration und darf
     nirgends protokolliert werden.
     """
+    if konto_id is None:
+        return None
     try:
         import zugaenge
     except ImportError:
         return None
     try:
-        zugang = zugaenge.fuer_scan(domain)
+        zugang = zugaenge.fuer_scan(domain, konto_id)
     except Exception:  # noqa: BLE001 - ein Zugangsproblem darf den Scan nicht kippen
         _LOG.exception("Backend-Zugang fuer %s nicht lesbar", domain)
         return None
@@ -710,7 +718,7 @@ def _run_audit(domain: str, empfaenger: str = "",
     # in der .env stand – und der Bericht riet dann an, ihn zu hinterlegen.
     config = Config.load(max_pages=AUDIT_MAX_PAGES, user_agent=AUDIT_USER_AGENT,
                          nur_oeffentliche_ziele=True)
-    zugang = _backend_zugang(config, domain)
+    zugang = _backend_zugang(config, domain, konto_id)
     result = scan(f"https://{domain}", config,
                   optionen=Optionen.aus_dict(optionen))
     if zugang:

@@ -209,7 +209,7 @@ def test_holen_bei_fremder_domain(z, db, konto_mit_domain):
 def test_fuer_scan_liefert_klartext(z, konto_mit_domain):
     k = konto_mit_domain
     z.speichern(k["konto"], k["fest"], "wordpress_app", "lena", APP_PW)
-    zugang = z.fuer_scan("beispiel.de")
+    zugang = z.fuer_scan("beispiel.de", k["konto"])
     assert zugang["geheim"] == APP_PW.replace(" ", "")
     assert zugang["art"] == "wordpress_app"
 
@@ -220,11 +220,48 @@ def test_fuer_scan_nur_bei_nachgewiesener_domain(z, db, konto_mit_domain):
     with db.sitzung() as s:
         s.get(db.Domain, k["fest"]).nachweis_bestaetigt_am = None
         s.commit()
-    assert z.fuer_scan("beispiel.de") is None
+    assert z.fuer_scan("beispiel.de", k["konto"]) is None
 
 
 def test_fuer_scan_ohne_zugang(z, konto_mit_domain):
-    assert z.fuer_scan("beispiel.de") is None
+    assert z.fuer_scan("beispiel.de", konto_mit_domain["konto"]) is None
+
+
+def test_fuer_scan_nie_ohne_konto(z, konto_mit_domain):
+    """Formular-Läufe haben kein Konto – und bekommen nie einen Zugang."""
+    k = konto_mit_domain
+    z.speichern(k["konto"], k["fest"], "wordpress_app", "lena", APP_PW)
+    assert z.fuer_scan("beispiel.de", None) is None
+
+
+def test_fuer_scan_nie_fuer_fremdes_konto(z, db, konto_mit_domain):
+    """Ein zweites Konto mit derselben (nachgewiesenen) Domain bekommt den
+    Zugang des ersten nicht."""
+    k = konto_mit_domain
+    z.speichern(k["konto"], k["fest"], "wordpress_app", "lena", APP_PW)
+    with db.sitzung() as s:
+        fremd = db.Konto(email="f@beispiel.de", bestaetigt_am=jetzt())
+        s.add(fremd); s.flush()
+        s.add(db.Domain(konto_id=fremd.id, name="beispiel.de",
+                        nachweis_verfahren="dns",
+                        nachweis_bestaetigt_am=jetzt()))
+        s.commit()
+        fremd_id = fremd.id
+    assert z.fuer_scan("beispiel.de", fremd_id) is None
+    assert z.fuer_scan("beispiel.de", k["konto"]) is not None
+
+
+def test_formular_lauf_scannt_ohne_zugang(z, konto_mit_domain, monkeypatch):
+    """app._backend_zugang setzt ohne Konto nichts in die Konfiguration."""
+    import app
+    from webaudit.config import Config
+    k = konto_mit_domain
+    z.speichern(k["konto"], k["fest"], "wordpress_app", "lena", APP_PW)
+    cfg = Config()
+    assert app._backend_zugang(cfg, "beispiel.de") is None
+    assert cfg.auth.mode == "none" and not cfg.auth.app_password
+    assert app._backend_zugang(cfg, "beispiel.de", k["konto"]) is not None
+    assert cfg.auth.mode == "wordpress_app"
 
 
 # ------------------------------------------------------------------ Löschen

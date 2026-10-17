@@ -181,20 +181,27 @@ def entfernen(konto_id: int, domain_id: int) -> None:
     _LOG.info("Zugang entfernt: Domain %s", domain_id)
 
 
-def fuer_scan(domain_name: str) -> dict | None:
+def fuer_scan(domain_name: str, konto_id: int | None) -> dict | None:
     """Entschlüsselt den Zugang für einen Lauf.
+
+    Nur für einen Lauf des Kontos, dem der Zugang gehört: Die Domainzeile
+    mit dem Zugang muss genau diesem Konto gehören und nachgewiesen sein.
+    Läufe ohne Konto (Formular der Startseite) bekommen nie einen Zugang –
+    sonst scannte jeder, der die Domain ins Formular tippt, mit den
+    Zugangsdaten des Kunden.
 
     Wird ausschliesslich vom Auftragslauf aufgerufen. Der Rueckgabewert
     enthaelt das Klartextgeheimnis und darf nirgends protokolliert oder in
     ein Ergebnis geschrieben werden.
     """
-    if not verfuegbar():
+    if konto_id is None or not verfuegbar():
         return None
     with datenbank.sitzung() as sitzung:
         eintrag = (sitzung.query(datenbank.Zugang)
                    .join(datenbank.Domain,
                          datenbank.Domain.id == datenbank.Zugang.domain_id)
                    .filter(datenbank.Domain.name == domain_name,
+                           datenbank.Domain.konto_id == konto_id,
                            datenbank.Domain.nachweis_bestaetigt_am.isnot(None))
                    .first())
         if eintrag is None:
