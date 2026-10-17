@@ -20,7 +20,9 @@ Was hier bewusst so gebaut ist:
 Konten aus der Zeit der Einmal-Links haben kein Passwort. Sie setzen sich
 eins ueber „Passwort vergessen“ – der Weg dorthin fuehrt ueber ihr
 Postfach, also ueber genau den Nachweis, mit dem sie sich frueher
-angemeldet haben. Kommt ein Konto ohne Passwort trotzdem zu einer Sitzung
+angemeldet haben. Versuchen sie es trotzdem mit einem Passwort, geht der
+Link von selbst an ihre Adresse (`anmelden`); die Seite sagt dasselbe wie
+bei jeder Falscheingabe. Kommt ein Konto ohne Passwort trotzdem zu einer Sitzung
 (alte Sitzung, Bestaetigungslink ohne Passwort), laesst das Portal es
 nirgends hin, bevor es eins festgelegt hat – `braucht_passwort`.
 """
@@ -30,6 +32,7 @@ import hashlib
 import logging
 import re
 import secrets
+import threading
 from datetime import datetime, timedelta, timezone
 
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -293,11 +296,20 @@ class NichtBestaetigt(AnmeldeFehler):
     """
 
 
-def anmelden(email: str, passwort: str) -> str:
-    """Prueft E-Mail und Passwort und gibt das Sitzungstoken zurueck."""
+def anmelden(email: str, passwort: str, portal_url: str = "") -> str:
+    """Prueft E-Mail und Passwort und gibt das Sitzungstoken zurueck.
+
+    Falsches Passwort, unbekannte Adresse und Konto ohne Passwort enden in
+    derselben Meldung. Beim Konto ohne Passwort geht zusaetzlich der Link
+    zum Festlegen an seine Adresse – im Hintergrund, siehe
+    `_link_ohne_passwort`.
+    """
     email = (email or "").strip().lower()
     passwort = passwort or ""
-    falsch = AnmeldeFehler("E-Mail-Adresse oder Passwort stimmt nicht.")
+    falsch = AnmeldeFehler(
+        "E-Mail-Adresse oder Passwort stimmt nicht. Falls dein Konto noch "
+        "kein Passwort hat, haben wir dir gerade einen Link geschickt, mit "
+        "dem du eins festlegst.", "m.anmeldung_falsch")
 
     sitzungstoken = secrets.token_urlsafe(32)
     with datenbank.sitzung() as sitzung:
@@ -307,6 +319,8 @@ def anmelden(email: str, passwort: str) -> str:
         if konto is None or not konto.passwort_hash:
             # Trotzdem rechnen, damit die Antwort gleich lange braucht.
             check_password_hash(_BLIND_HASH, passwort)
+            if konto is not None and portal_url:
+                _nebenher(_link_ohne_passwort, konto.id, portal_url)
             raise falsch
 
         if konto.gesperrt:
@@ -348,6 +362,46 @@ def anmelden(email: str, passwort: str) -> str:
             mfa_offen=_hat_faktoren(sitzung, konto.id)))
         sitzung.commit()
     return sitzungstoken
+
+
+def _nebenher(ziel, *argumente) -> None:
+    """Startet `ziel` in einem eigenen Thread.
+
+    Die Anfrage wartet nicht darauf: Ein SMTP-Versand dauert Sekunden, und
+    an der laengeren Antwort liesse sich sonst ablesen, dass es zur Adresse
+    ein Konto ohne Passwort gibt. Die Tests ersetzen das durch einen
+    direkten Aufruf.
+    """
+    def _laufen():
+        try:
+            ziel(*argumente)
+        except Exception:  # noqa: BLE001
+            _LOG.exception("Hintergrundaufgabe der Anmeldung fehlgeschlagen")
+
+    threading.Thread(target=_laufen, daemon=True).start()
+
+
+def _link_ohne_passwort(konto_id: int, portal_url: str) -> None:
+    """Anmeldeversuch mit Passwort bei einem Konto, das keins hat.
+
+    Schickt den Link zum Festlegen – derselbe Link wie „Passwort vergessen“
+    (`/passwort-neu/<token>`), dieselbe Grenze von drei Mails pro Stunde.
+    Alles, was die Datenbank anfasst, steht hier und nicht in `anmelden`,
+    damit die Anfrage fuer jede Adresse dieselbe Arbeit tut. Hat das Konto
+    inzwischen ein Passwort oder ist es gesperrt, geht nichts raus.
+    """
+    if not post.konfiguriert():
+        return
+    with datenbank.sitzung() as sitzung:
+        konto = sitzung.get(datenbank.Konto, konto_id)
+        if (konto is None or konto.passwort_hash or konto.gesperrt
+                or _mails_zu_haeufig(sitzung, konto.id)):
+            return
+        token = _link_anlegen(sitzung, konto.id, "passwort",
+                              timedelta(minutes=PASSWORT_LINK_GUELTIG_MINUTEN))
+        email, sprache = konto.email, konto.sprache
+        sitzung.commit()
+    _mail_ohne_passwort(email, f"{portal_url}/passwort-neu/{token}", sprache)
 
 
 # --------------------------------------------------------------------------
@@ -730,6 +784,24 @@ def _mail_passwort(email: str, ziel: str,
         html=f"""<html><body style="{mailtexte.RAHMEN}">
         <p>{T("passwort.angefordert_html")}</p>
         <p><a href="{ziel}" style="{mailtexte.KNOPF}">{T("passwort.knopf")}</a></p>
+        <p style="{mailtexte.KLEIN}">{gueltig} {nicht_du}</p>
+        <p style="{mailtexte.ROH}">{ziel}</p>
+        </body></html>""")
+
+
+def _mail_ohne_passwort(email: str, ziel: str,
+                        sprache: str = sprachen.STANDARD) -> None:
+    """Antwort auf einen Anmeldeversuch bei einem Konto ohne Passwort."""
+    T = lambda k, **w: mailtexte.t(k, sprache, **w)  # noqa: E731
+    gueltig = T("ohne_passwort.gueltig", minuten=PASSWORT_LINK_GUELTIG_MINUTEN)
+    nicht_du = T("ohne_passwort.nicht_du")
+    post.senden(
+        email,
+        T("ohne_passwort.betreff"),
+        f'{T("ohne_passwort.text")}\n\n{ziel}\n\n{gueltig}\n\n{nicht_du}',
+        html=f"""<html><body style="{mailtexte.RAHMEN}">
+        <p>{T("ohne_passwort.html")}</p>
+        <p><a href="{ziel}" style="{mailtexte.KNOPF}">{T("ohne_passwort.knopf")}</a></p>
         <p style="{mailtexte.KLEIN}">{gueltig} {nicht_du}</p>
         <p style="{mailtexte.ROH}">{ziel}</p>
         </body></html>""")

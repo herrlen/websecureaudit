@@ -107,6 +107,12 @@ select { width:100%; border:1px solid var(--line-strong); background:var(--plane
   font-family:inherit; }
 .tabelle th { white-space:nowrap; }
 .fehler ul { margin:8px 0 0; padding-left:20px; }
+/* Anmeldefehler: Text, darunter der Zaehler, darunter der Weg weiter. */
+#anmeldefehler p { margin:0; }
+#anmeldefehler .fehler-zaehler { margin-top:6px; font-size:0.86rem; font-weight:600; }
+.fehler:focus { outline:3px solid #a02020; outline-offset:2px; }
+.fehler-weiter { margin-top:-6px; }
+.fehler-weiter p { margin:0 0 10px; }
 .fehler code { background:#fff; border-color:#e8a3a0; word-break:break-all; }
 .karte code { word-break:break-all; }
 

@@ -9,7 +9,24 @@
       <p class="klein"><a href="/anmelden">{{ t("anmelden.zurueck") }}</a></p>
     </div>
   {% else %}
-    {% if fehler %}<div class="fehler schmal" role="alert">{{ fehler }}</div>{% endif %}
+    {% if fehler %}
+      {# tabindex/autofocus: Der Fokus springt auf die Meldung, damit auch
+         eine wiederholte, gleichlautende Falscheingabe sichtbar ankommt. #}
+      <div class="fehler schmal" role="alert" id="anmeldefehler" tabindex="-1" autofocus>
+        <p class="fehler-text">{{ fehler }}</p>
+        {% if versuch and versuch > 1 %}<p class="fehler-zaehler">{{ t("anmelden.versuch", n=versuch) }}</p>{% endif %}
+      </div>
+      {% if link_anbieten %}
+        <div class="karte schmal fehler-weiter">
+          <p>{{ t("anmelden.link_frage") }}</p>
+          <form method="post" action="/passwort-vergessen">
+            <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+            <input type="hidden" name="email" value="{{ email or '' }}">
+            <button type="submit">{{ t("anmelden.link_senden") }}</button>
+          </form>
+        </div>
+      {% endif %}
+    {% endif %}
     {% if unbestaetigt %}
       <div class="karte schmal">
         <p>{{ t("anmelden.unbestaetigt") }}</p>
@@ -23,6 +40,7 @@
     <div class="karte schmal">
       <form method="post" action="/anmelden">
         <input type="hidden" name="{{ csrf_feld }}" value="{{ csrf_token() }}">
+        <input type="hidden" name="versuch" value="{{ versuch or 0 }}">
         <div class="formular">
           <div>
             <label for="email">{{ t("anmelden.email") }}</label>

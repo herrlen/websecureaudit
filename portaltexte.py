@@ -66,6 +66,13 @@ TEXTE: dict[str, dict[str, str]] = {
         "de": "Passwort vergessen", "en": "Forgot your password"},
     "anmelden.neues_konto": {
         "de": "Neues Konto anlegen", "en": "Create a new account"},
+    "anmelden.link_frage": {
+        "de": "Passwort vergessen oder noch keins festgelegt?",
+        "en": "Forgot your password or never set one?"},
+    "anmelden.link_senden": {
+        "de": "Link zum Neusetzen senden", "en": "Send a reset link"},
+    "anmelden.versuch": {
+        "de": "{n}. Fehlversuch", "en": "Failed attempt {n}"},
 
     # --- Registrieren ---------------------------------------------------
     "registrieren.titel": {"de": "Registrieren", "en": "Register"},
@@ -938,6 +945,13 @@ TEXTE: dict[str, dict[str, str]] = {
               "Bitte sieh im Postfach nach oder warte eine Stunde.",
         "en": "{anzahl} emails have already gone to this address. Please "
               "check the mailbox or wait an hour."},
+    "m.anmeldung_falsch": {
+        "de": "E-Mail-Adresse oder Passwort stimmt nicht. Falls dein Konto "
+              "noch kein Passwort hat, haben wir dir gerade einen Link "
+              "geschickt, mit dem du eins festlegst.",
+        "en": "Email address or password is incorrect. If your account does "
+              "not have a password yet, we have just sent you a link to set "
+              "one."},
     "m.gesperrt": {
         "de": "Dieses Konto ist gesperrt. Bitte wende dich an den Kontakt "
               "auf der Website.",

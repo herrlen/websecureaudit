@@ -97,6 +97,26 @@ def csrf_pruefen() -> None:
         abort(400, "Das Formular ist abgelaufen. Bitte neu laden.")
 
 
+# Namen der Passwortfelder in den Formularen des Portals.
+_PASSWORTFELDER = {"passwort", "passwort2", "alt", "neu", "neu2", "geheim",
+                   "password"}
+
+
+@app.before_request
+def _kein_passwort_in_der_adresse():
+    """Ein Passwort gehoert nie in die Adresse.
+
+    Alle Passwortformulare senden per POST. Landet trotzdem eins per GET
+    hier – altes Lesezeichen, Formular ohne `method`, Browsererweiterung –,
+    wird es nicht ausgewertet: Die Seite laedt ohne Parameter neu, damit es
+    nicht im Verlauf stehen bleibt. Im Zugriffsprotokoll ist es geschwaerzt
+    (`zugriffsprotokoll.py`).
+    """
+    if request.method in ("GET", "HEAD") and _PASSWORTFELDER & set(request.args):
+        return redirect(request.path, 303)
+    return None
+
+
 @app.before_request
 def _csrf_wache():
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
@@ -443,16 +463,31 @@ def anmelden_formular():
     return render_template("anmelden.html")
 
 
+# Meldungen, unter denen „Link zum Neusetzen senden“ weiterhilft.
+_LINK_ANBIETEN = {"m.anmeldung_falsch", "m.zu_viele_versuche"}
+
+
 @app.route("/anmelden", methods=["POST"])
 def anmelden_absenden():
     email = request.form.get("email", "")
+    # Zaehlt die Fehlversuche dieses Formulars, nicht die des Kontos: Jede
+    # Falscheingabe soll sichtbar etwas aendern, auch wenn die Meldung
+    # dieselbe bleibt. Kommt aus dem Formular, verraet also nichts.
     try:
-        sitzungstoken = anmeldung.anmelden(email, request.form.get("passwort", ""))
+        versuch = max(0, min(int(request.form.get("versuch", "0")), 99)) + 1
+    except ValueError:
+        versuch = 1
+    try:
+        sitzungstoken = anmeldung.anmelden(email, request.form.get("passwort", ""),
+                                           PORTAL_URL)
     except anmeldung.NichtBestaetigt as fehler:
         return render_template("anmelden.html", fehler=_text(fehler),
                                email=email, unbestaetigt=True), 403
     except anmeldung.AnmeldeFehler as fehler:
-        return render_template("anmelden.html", fehler=_text(fehler), email=email), 401
+        return render_template(
+            "anmelden.html", fehler=_text(fehler), email=email,
+            versuch=versuch,
+            link_anbieten=getattr(fehler, "schluessel", "") in _LINK_ANBIETEN), 401
     except Exception:  # noqa: BLE001
         _LOG.exception("Anmeldung fehlgeschlagen")
         return render_template("anmelden.html", fehler=(

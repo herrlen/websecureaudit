@@ -84,6 +84,35 @@ TEXTE: dict[str, dict[str, str]] = {
         "en": "If this was not you, you can ignore this message – your "
               "current password stays valid unchanged."},
 
+    # --- Anmeldeversuch bei einem Konto ohne Passwort -----------------------
+    "ohne_passwort.betreff": {
+        "de": "Passwort für websecureaudit festlegen",
+        "en": "Set a password for websecureaudit"},
+    "ohne_passwort.text": {
+        "de": "Gerade wollte sich jemand mit dieser Adresse und einem "
+              "Passwort anmelden. Dein Konto hat noch kein Passwort. Mit "
+              "diesem Link legst du eins fest:",
+        "en": "Someone just tried to sign in with this address and a "
+              "password. Your account does not have a password yet. Use this "
+              "link to set one:"},
+    "ohne_passwort.html": {
+        "de": "Gerade wollte sich jemand mit dieser Adresse und einem "
+              "Passwort bei <strong>websecureaudit</strong> anmelden. Dein "
+              "Konto hat noch kein Passwort – mit dem Knopf legst du eins fest.",
+        "en": "Someone just tried to sign in to <strong>websecureaudit</strong> "
+              "with this address and a password. Your account does not have "
+              "a password yet – use the button to set one."},
+    "ohne_passwort.knopf": {
+        "de": "Passwort festlegen", "en": "Set a password"},
+    "ohne_passwort.gueltig": {
+        "de": "Der Link gilt {minuten} Minuten und genau einmal.",
+        "en": "The link is valid for {minuten} minutes and exactly once."},
+    "ohne_passwort.nicht_du": {
+        "de": "Falls du das nicht warst, kannst du diese Nachricht ignorieren "
+              "– ohne den Link ändert sich an deinem Konto nichts.",
+        "en": "If this was not you, you can ignore this message – without the "
+              "link nothing changes about your account."},
+
     # --- Konto besteht bereits --------------------------------------------
     "besteht.betreff": {
         "de": "Du hast bereits ein Konto bei websecureaudit",

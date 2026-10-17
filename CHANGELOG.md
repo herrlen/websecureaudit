@@ -1,5 +1,14 @@
 # Changelog
 
+## Portal – 2026-10-17: Fehlgeschlagene Anmeldung sichtbar, Link für Konten ohne Passwort
+
+- **Anlass:** In der Schwester-App hat ein Konto ohne Passwort die Anmeldung mit Passwort versucht; die Fehlermeldung sah aus wie Fließtext, es wirkte, als lade die Seite nur neu. Die Regel gilt jetzt für alle Apps.
+- **Eine Meldung für alle Fehlschläge:** Falsches Passwort, unbekannte Adresse und Konto ohne Passwort (Bestandskonten mit `passwort_hash = NULL`) antworten gleich: „E-Mail-Adresse oder Passwort stimmt nicht. Falls dein Konto noch kein Passwort hat, haben wir dir gerade einen Link geschickt, mit dem du eins festlegst." Die Meldung hat jetzt einen Schlüssel (`m.anmeldung_falsch`) – auf englischen Seiten stand sie bisher deutsch.
+- **Link von selbst:** Gehört die Adresse zu einem Konto ohne Passwort, geht der Link zum Festlegen an sie – derselbe `/passwort-neu/<token>`-Link wie bei „Passwort vergessen", dieselbe Grenze von drei Mails pro Stunde, eigene Mail auf Deutsch und Englisch („Passwort für websecureaudit festlegen"). Unbekannte Adresse, Konto mit Passwort oder gesperrtes Konto: keine Mail. Link anlegen und Versand laufen in einem Hintergrund-Thread, die Anfrage tut für jede Adresse dieselbe Arbeit – an der Antwortzeit ist nichts abzulesen.
+- **Sichtbar:** Die Meldung steht im roten Fehlerkasten mit `role="alert"` und bekommt den Fokus. Direkt darunter: „Passwort vergessen oder noch keins festgelegt?" mit dem Knopf **„Link zum Neusetzen senden"** (POST an `/passwort-vergessen`, Adresse übernommen). Ab dem zweiten Fehlversuch zeigt der Kasten „2. Fehlversuch", „3. Fehlversuch" …, damit jede Falscheingabe sichtbar etwas ändert; gezählt wird im Formular, nicht am Konto.
+- **Nie per GET:** Alle Passwortformulare senden per POST (Test über alle Vorlagen). Kommt ein Passwortfeld (`passwort`, `alt`, `neu` …) trotzdem per GET an, wertet das Portal es nicht aus und lädt die Seite ohne Parameter neu; das Zugriffsprotokoll schwärzt solche Parameter.
+- Keine Migration nötig. 20 neue Tests in `tests/test_anmeldung_fehlversuch.py`.
+
 ## Portal – 2026-10-16: Jedes Konto hat E-Mail und Passwort
 
 - **Bestand:** Registrierung verlangt E-Mail und Passwort, der Bestätigungslink übernimmt das Passwort der Registrierung, „Passwort vergessen" setzt ein neues. Ein Konto hat genau einen Nutzer – Einladungen oder weitere Nutzer je Konto gibt es nicht. Ohne Passwort blieben nur Bestandskonten aus der Zeit der Einmal-Links (mit noch offener Sitzung) und ein Bestätigungslink ohne hinterlegtes Passwort.
