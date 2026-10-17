@@ -695,6 +695,10 @@ def mfa_pruefen():
                         totp=request.form.get("totp", ""),
                         passkey=request.form.get("passkey", ""),
                         code=request.form.get("code", ""))
+    except mfa.SitzungBeendet as fehler:
+        # Die halbe Sitzung ist geloescht; das Cookie geht mit.
+        return _sitzung_loeschen(app.make_response(
+            (render_template("anmelden.html", fehler=_text(fehler)), 400)))
     except mfa.MfaFehler as fehler:
         return render_template("mfa.html", konto_mail=konto.email,
                                fehler=_text(fehler),

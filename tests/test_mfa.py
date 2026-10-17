@@ -73,12 +73,20 @@ def test_mit_faktor_gibt_das_passwort_allein_keinen_zugriff(konto):
     assert anmeldung.konto_zur_sitzung(token, auch_offene=True) is not None
 
 
+def _naechster_code(geheim):
+    """Der Code der nächsten Zeitscheibe – der aktuelle ist bei der
+    Einrichtung schon verbraucht (jeder Code gilt genau einmal)."""
+    import time
+
+    import pyotp
+    return pyotp.TOTP(geheim).at(time.time() + 30)
+
+
 # ----------------------------------------------------------------------- TOTP
 def test_richtiger_code_gibt_die_sitzung_frei(konto):
-    import pyotp
     geheim = _totp_einrichten(konto)
     token = anmeldung.anmelden(MAIL, GUT)
-    mfa.bestaetigen(konto, anmeldung._hash(token), totp=pyotp.TOTP(geheim).now())
+    mfa.bestaetigen(konto, anmeldung._hash(token), totp=_naechster_code(geheim))
     assert anmeldung.konto_zur_sitzung(token) is not None
     assert anmeldung.sitzung_offen(token) is False
 
@@ -164,3 +172,85 @@ def test_fremder_faktor_laesst_sich_nicht_entfernen(konto, postfach):
     with pytest.raises(mfa.MfaFehler):
         mfa.faktor_entfernen(fremd_id, eigener)
     assert mfa.aktiv(konto) is True
+
+
+# ------------------------------------------- Fehlversuche und Replay (17.10.)
+def test_derselbe_code_gilt_nur_einmal(konto):
+    """Ein mitgelesener Code lässt sich nicht ein zweites Mal einsetzen."""
+    geheim = _totp_einrichten(konto)
+    code = _naechster_code(geheim)
+    erste = anmeldung.anmelden(MAIL, GUT)
+    mfa.bestaetigen(konto, anmeldung._hash(erste), totp=code)
+    zweite = anmeldung.anmelden(MAIL, GUT)
+    with pytest.raises(mfa.MfaFehler):
+        mfa.bestaetigen(konto, anmeldung._hash(zweite), totp=code)
+    assert anmeldung.konto_zur_sitzung(zweite) is None
+
+
+def test_fuenf_fehlversuche_beenden_die_sitzung(konto):
+    _totp_einrichten(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    for _ in range(mfa.FEHLVERSUCHE_JE_SITZUNG - 1):
+        with pytest.raises(mfa.MfaFehler) as fehler:
+            mfa.bestaetigen(konto, anmeldung._hash(token), totp="000000")
+        assert not isinstance(fehler.value, mfa.SitzungBeendet)
+    with pytest.raises(mfa.SitzungBeendet):
+        mfa.bestaetigen(konto, anmeldung._hash(token), totp="000000")
+    assert anmeldung.sitzung_offen(token) is False
+    assert anmeldung.konto_zur_sitzung(token, auch_offene=True) is None
+
+
+def test_neue_sitzungen_umgehen_die_grenze_nicht(konto, postfach):
+    """Fünf Fehlversuche über mehrere Sitzungen sperren das Konto; auch
+    der richtige Code hilft dann eine Viertelstunde lang nicht – und der
+    Inhaber bekommt eine Mail."""
+    geheim = _totp_einrichten(konto)
+    vorher = len(postfach)
+    for _ in range(mfa.FEHLVERSUCHE_JE_KONTO):
+        token = anmeldung.anmelden(MAIL, GUT)
+        with pytest.raises(mfa.MfaFehler):
+            mfa.bestaetigen(konto, anmeldung._hash(token), totp="000000")
+    assert len(postfach) == vorher + 1
+    assert "gesperrt" in postfach[-1]["betreff"].lower()
+    token = anmeldung.anmelden(MAIL, GUT)
+    with pytest.raises(mfa.MfaFehler) as fehler:
+        mfa.bestaetigen(konto, anmeldung._hash(token),
+                        totp=_naechster_code(geheim))
+    assert fehler.value.schluessel == "m.mfa_gesperrt"
+    assert anmeldung.konto_zur_sitzung(token) is None
+
+
+def test_sperre_laeuft_ab(konto):
+    from datetime import datetime, timedelta, timezone
+    geheim = _totp_einrichten(konto)
+    with datenbank.sitzung() as s:
+        s.get(datenbank.Konto, konto).mfa_gesperrt_bis = (
+            datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(minutes=1))
+        s.commit()
+    token = anmeldung.anmelden(MAIL, GUT)
+    mfa.bestaetigen(konto, anmeldung._hash(token), totp=_naechster_code(geheim))
+    assert anmeldung.konto_zur_sitzung(token) is not None
+
+
+def test_erfolg_setzt_den_zaehler_zurueck(konto):
+    geheim = _totp_einrichten(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    for _ in range(mfa.FEHLVERSUCHE_JE_KONTO - 1):
+        with pytest.raises(mfa.MfaFehler):
+            mfa.bestaetigen(konto, anmeldung._hash(token), totp="000000")
+    mfa.bestaetigen(konto, anmeldung._hash(token), totp=_naechster_code(geheim))
+    with datenbank.sitzung() as s:
+        assert s.get(datenbank.Konto, konto).mfa_fehlversuche == 0
+
+
+def test_route_loescht_das_cookie_nach_fuenf_fehlversuchen(konto):
+    import portal
+    _totp_einrichten(konto)
+    token = anmeldung.anmelden(MAIL, GUT)
+    client = portal.app.test_client()
+    client.set_cookie(portal.SITZUNGS_COOKIE, token)
+    for _ in range(mfa.FEHLVERSUCHE_JE_SITZUNG):
+        antwort = client.post("/mfa", data={"totp": "000000",
+                                            portal.CSRF_FELD: portal.csrf_token()})
+    assert antwort.status_code == 400
+    assert "wsa_sitzung=;" in antwort.headers.get("Set-Cookie", "")

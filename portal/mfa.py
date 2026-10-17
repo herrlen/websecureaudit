@@ -27,10 +27,11 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import logging
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import datenbank
 import meldungen
@@ -54,12 +55,27 @@ def rp_origin() -> str:
 RP_NAME = "websecureaudit"
 WIEDERHERSTELLUNG_ANZAHL = 10
 
+# Gegen Durchprobieren: Sechs Ziffern sind eine Million Möglichkeiten, und
+# mit einer Zeitscheibe Toleranz treffen drei davon. Ohne Grenze war der
+# zweite Faktor mit bekanntem Passwort in rund zwei Stunden erraten.
+FEHLVERSUCHE_JE_SITZUNG = 5    # danach endet die halbe Sitzung
+FEHLVERSUCHE_JE_KONTO = 5      # über alle Sitzungen, dann Sperre
+SPERRE_MINUTEN = 15
+
 
 class MfaFehler(meldungen.MitSchluessel):
     """Vom Nutzer behebbar – die Meldung geht auf die Seite.
 
     Traegt neben dem deutschen Text einen Schluessel, damit die
     Route sie in der Sprache der Seite ausgeben kann.
+    """
+
+
+class SitzungBeendet(MfaFehler):
+    """Zu viele Fehlversuche – die halbe Sitzung ist geloescht.
+
+    Eigener Typ, damit die Route das Cookie loescht und zur Anmeldung
+    fuehrt, statt die MFA-Seite noch einmal zu zeigen.
     """
 
 
@@ -192,10 +208,31 @@ def totp_vorbereiten(konto_id: int, email: str, name: str = "Authenticator-App")
         return faktor.id, roh, uri
 
 
+def _totp_schritt(roh: str, code: str, letzter: int | None) -> int | None:
+    """Die Zeitscheibe, zu der der Code passt – oder None.
+
+    Eine Scheibe Toleranz nach beiden Seiten, sonst scheitert jede leicht
+    falsch gehende Uhr. Angenommen wird nur eine Scheibe *nach* der zuletzt
+    benutzten: derselbe Code gilt genau einmal.
+    """
+    import pyotp
+
+    code = (code or "").strip().replace(" ", "")
+    if not (code.isdigit() and len(code) == 6):
+        return None
+    totp = pyotp.TOTP(roh)
+    jetzt = totp.timecode(datetime.now(timezone.utc))
+    for schritt in (jetzt - 1, jetzt, jetzt + 1):
+        if letzter is not None and schritt <= letzter:
+            continue
+        if hmac.compare_digest(totp.generate_otp(schritt), code):
+            return schritt
+    return None
+
+
 def totp_bestaetigen(konto_id: int, code: str) -> None:
     """Schaltet den vorbereiteten TOTP-Faktor scharf."""
     import geheimnis
-    import pyotp
 
     with datenbank.sitzung() as sitzung:
         faktor = (sitzung.query(datenbank.MfaFaktor)
@@ -205,32 +242,31 @@ def totp_bestaetigen(konto_id: int, code: str) -> None:
         if faktor is None:
             raise MfaFehler("Es liegt keine Einrichtung vor. Bitte erneut beginnen.", "m.keine_einrichtung")
         roh = geheimnis.entschluesseln(faktor.geheim_chiffre)
-        # valid_window=1: eine Zeitscheibe Toleranz nach beiden Seiten, sonst
-        # scheitert jede leicht falsch gehende Uhr.
-        if not pyotp.TOTP(roh).verify((code or "").strip(), valid_window=1):
+        schritt = _totp_schritt(roh, code, faktor.totp_letzter_schritt)
+        if schritt is None:
             raise MfaFehler("Der Code stimmt nicht. Bitte den aktuellen "
                             "sechsstelligen Code aus der App eingeben.", "m.code_falsch")
+        faktor.totp_letzter_schritt = schritt
         faktor.bestaetigt_am = _jetzt()
         sitzung.commit()
 
 
 def _totp_pruefen(sitzung, konto_id: int, code: str) -> bool:
     import geheimnis
-    import pyotp
 
-    code = (code or "").strip().replace(" ", "")
-    if not code.isdigit():
-        return False
     for faktor in (sitzung.query(datenbank.MfaFaktor)
                    .filter(datenbank.MfaFaktor.konto_id == konto_id,
                            datenbank.MfaFaktor.art == "totp",
-                           datenbank.MfaFaktor.bestaetigt_am.isnot(None)).all()):
+                           datenbank.MfaFaktor.bestaetigt_am.isnot(None))
+                   .with_for_update().all()):
         try:
             roh = geheimnis.entschluesseln(faktor.geheim_chiffre)
         except Exception:  # noqa: BLE001
             _LOG.exception("TOTP-Geheimnis nicht lesbar (Faktor %s)", faktor.id)
             continue
-        if pyotp.TOTP(roh).verify(code, valid_window=1):
+        schritt = _totp_schritt(roh, code, faktor.totp_letzter_schritt)
+        if schritt is not None:
+            faktor.totp_letzter_schritt = schritt
             faktor.zuletzt_benutzt = _jetzt()
             return True
     return False
@@ -412,14 +448,30 @@ def bestaetigen(konto_id: int, sitzungstoken_hash: str, *, totp: str = "",
     """Prüft den zweiten Faktor und gibt die Sitzung frei.
 
     Ein Weg genügt. Schlägt er fehl, bleibt die Sitzung offen – es gibt
-    keinen Teilzugriff.
+    keinen Teilzugriff. Fehlversuche zählen je Sitzung und je Konto: Nach
+    fünf in einer Sitzung ist sie weg (`SitzungBeendet`), nach fünf am
+    Konto – egal über wie viele Sitzungen – ist der zweite Faktor eine
+    Viertelstunde gesperrt, und der Inhaber bekommt eine Mail.
     """
+    sperre_melden = None
     with datenbank.sitzung() as sitzung:
         eintrag = (sitzung.query(datenbank.Sitzung)
                    .filter(datenbank.Sitzung.token_hash == sitzungstoken_hash,
                            datenbank.Sitzung.konto_id == konto_id).first())
         if eintrag is None:
             raise MfaFehler("Die Sitzung ist abgelaufen. Bitte neu anmelden.", "m.sitzung_abgelaufen")
+        konto = (sitzung.query(datenbank.Konto)
+                 .filter(datenbank.Konto.id == konto_id)
+                 .with_for_update().first())
+        if konto is None:
+            raise MfaFehler("Die Sitzung ist abgelaufen. Bitte neu anmelden.", "m.sitzung_abgelaufen")
+        if konto.mfa_gesperrt_bis is not None and konto.mfa_gesperrt_bis > _jetzt():
+            rest = int((konto.mfa_gesperrt_bis - _jetzt()).total_seconds() // 60) + 1
+            # Waehrend der Sperre wird gar nicht erst geprueft – sonst liefe
+            # das Raten einfach weiter, nur ohne Rueckmeldung.
+            sitzung.commit()
+            raise MfaFehler(f"Zu viele Fehlversuche beim zweiten Faktor. Bitte "
+                            f"warte {rest} Minuten.", "m.mfa_gesperrt", rest=rest)
 
         if passkey:
             erfolg = _passkey_pruefen(sitzung, konto_id, sitzungstoken_hash, passkey)
@@ -431,8 +483,47 @@ def bestaetigen(konto_id: int, sitzungstoken_hash: str, *, totp: str = "",
             erfolg = False
 
         if not erfolg:
+            eintrag.mfa_fehlversuche = (eintrag.mfa_fehlversuche or 0) + 1
+            konto.mfa_fehlversuche = (konto.mfa_fehlversuche or 0) + 1
+            gesperrt = konto.mfa_fehlversuche >= FEHLVERSUCHE_JE_KONTO
+            if gesperrt:
+                konto.mfa_gesperrt_bis = _jetzt() + timedelta(minutes=SPERRE_MINUTEN)
+                konto.mfa_fehlversuche = 0
+                sperre_melden = (konto.email, konto.sprache)
+                _LOG.warning("Zweiter Faktor fuer Konto %s gesperrt", konto_id)
+            beenden = gesperrt or eintrag.mfa_fehlversuche >= FEHLVERSUCHE_JE_SITZUNG
+            if beenden:
+                sitzung.delete(eintrag)
             sitzung.commit()          # verbrauchte Challenge festschreiben
+            if sperre_melden:
+                _sperre_mailen(*sperre_melden)
+            if beenden:
+                raise SitzungBeendet("Zu viele Fehlversuche beim zweiten Faktor. "
+                                     "Bitte melde dich neu an.", "m.mfa_neu_anmelden")
             raise MfaFehler("Der zweite Faktor ließ sich nicht bestätigen.", "m.faktor_fehl")
+        konto.mfa_fehlversuche = 0
+        eintrag.mfa_fehlversuche = 0
         eintrag.mfa_offen = False
         eintrag.mfa_challenge = None
         sitzung.commit()
+
+
+def _sperre_mailen(email: str, sprache: str | None) -> None:
+    """Sagt dem Inhaber, dass jemand mit seinem Passwort am zweiten Faktor
+    gescheitert ist – das Passwort ist dann wahrscheinlich bekannt."""
+    try:
+        import mailtexte
+        import post
+
+        if not post.konfiguriert():
+            return
+        T = lambda k, **w: mailtexte.t(k, sprache or "de", **w)  # noqa: E731
+        text = T("mfa_gesperrt.text", minuten=SPERRE_MINUTEN)
+        rat = T("mfa_gesperrt.rat")
+        post.senden(email, T("mfa_gesperrt.betreff"), f"{text}\n\n{rat}",
+                    html=f"""<html><body style="{mailtexte.RAHMEN}">
+        <p>{text}</p>
+        <p>{rat}</p>
+        </body></html>""")
+    except Exception:  # noqa: BLE001 - die Sperre gilt auch ohne Mail
+        _LOG.exception("Mail zur MFA-Sperre nicht zustellbar")

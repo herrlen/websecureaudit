@@ -85,6 +85,13 @@ class Konto(Basis):
     angelegt_am: Mapped[datetime] = mapped_column(DateTime, default=_jetzt)
     letzte_anmeldung: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     gesperrt: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Fehlversuche beim zweiten Faktor, ueber alle Sitzungen des Kontos.
+    # Sonst holte sich ein Angreifer mit bekanntem Passwort fuer jeden
+    # fuenften Versuch einfach eine neue Sitzung.
+    mfa_fehlversuche: Mapped[int] = mapped_column(Integer, default=0,
+                                                  server_default="0")
+    mfa_gesperrt_bis: Mapped[datetime | None] = mapped_column(DateTime,
+                                                              nullable=True)
     # Die Sprache gehoert ans Konto und nicht in die Sitzung: Bericht und
     # Mail entstehen im Hintergrund, lange nachdem die Sitzung zu ist.
     sprache: Mapped[str] = mapped_column(String(5), default="de",
@@ -144,6 +151,9 @@ class Sitzung(Basis):
     # kurzlebig; ohne Bindung an die Sitzung liesse sich eine abgefangene
     # Antwort andernorts einspielen.
     mfa_challenge: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Fehlversuche beim zweiten Faktor in dieser Sitzung; nach fuenf ist sie weg.
+    mfa_fehlversuche: Mapped[int] = mapped_column(Integer, default=0,
+                                                  server_default="0")
 
 
 class MfaFaktor(Basis):
@@ -173,6 +183,11 @@ class MfaFaktor(Basis):
     sign_count: Mapped[int] = mapped_column(Integer, default=0)
     # TOTP
     geheim_chiffre: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Die Zeitscheibe des zuletzt angenommenen Codes. Ein Code gilt genau
+    # einmal: Wer ihn mitliest (Schulterblick, Phishing-Proxy), kann ihn
+    # innerhalb der 90 Sekunden nicht noch einmal einsetzen.
+    totp_letzter_schritt: Mapped[int | None] = mapped_column(BigInteger,
+                                                             nullable=True)
     # Erst nach einem erfolgreichen Probecode aktiv. Sonst sperrt sich aus,
     # wer den QR-Code falsch abfotografiert hat.
     bestaetigt_am: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

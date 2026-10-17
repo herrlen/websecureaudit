@@ -1007,6 +1007,16 @@ TEXTE: dict[str, dict[str, str]] = {
     "m.sitzung_abgelaufen": {
         "de": "Die Sitzung ist abgelaufen. Bitte neu anmelden.",
         "en": "The session has expired. Please sign in again."},
+    "m.mfa_gesperrt": {
+        "de": "Zu viele Fehlversuche beim zweiten Faktor. Bitte warte {rest} "
+              "Minuten.",
+        "en": "Too many failed attempts at the second factor. Please wait "
+              "{rest} minutes."},
+    "m.mfa_neu_anmelden": {
+        "de": "Zu viele Fehlversuche beim zweiten Faktor. Bitte melde dich "
+              "neu an.",
+        "en": "Too many failed attempts at the second factor. Please sign in "
+              "again."},
     "m.faktor_fehl": {
         "de": "Der zweite Faktor ließ sich nicht bestätigen.",
         "en": "The second factor could not be confirmed."},

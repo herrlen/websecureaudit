@@ -113,6 +113,25 @@ TEXTE: dict[str, dict[str, str]] = {
         "en": "If this was not you, you can ignore this message – without the "
               "link nothing changes about your account."},
 
+    # --- Zweiter Faktor nach Fehlversuchen gesperrt ------------------------
+    "mfa_gesperrt.betreff": {
+        "de": "websecureaudit: Zweiter Faktor vorübergehend gesperrt",
+        "en": "websecureaudit: second factor temporarily locked"},
+    "mfa_gesperrt.text": {
+        "de": "Bei der Anmeldung in dein Konto wurde der zweite Faktor "
+              "mehrfach falsch eingegeben – das Passwort davor stimmte. Wir "
+              "haben den zweiten Faktor für {minuten} Minuten gesperrt.",
+        "en": "During sign-in to your account the second factor was entered "
+              "wrongly several times – the password before it was correct. "
+              "We have locked the second factor for {minuten} minutes."},
+    "mfa_gesperrt.rat": {
+        "de": "Warst du das nicht, kennt vermutlich jemand dein Passwort. "
+              "Bitte ändere es gleich unter „Konto“ oder über „Passwort "
+              "vergessen“.",
+        "en": "If this was not you, someone probably knows your password. "
+              "Please change it right away under “Account” or via “Forgot "
+              "password”."},
+
     # --- Konto besteht bereits --------------------------------------------
     "besteht.betreff": {
         "de": "Du hast bereits ein Konto bei websecureaudit",
