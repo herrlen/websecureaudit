@@ -29,12 +29,15 @@ SSH_P="ssh -i ~/.ssh/mittwald_vouchmi -l len.messerschmidt@gmail.com@p-apz27n"
 # pdf_fallback.py laufen hier ebenfalls (Cronjobs, Mail, PDF) und standen
 # bis 1.20 nicht in der Liste. bezahlung.py, matomo.py, zugaenge.py und
 # geheimnis.py importiert app.py ebenfalls; sie fehlten bis 2026-10-17.
+# Seit der Sicherheitsprüfung vom 2026-10-17 neu: formularschutz.py (app.py)
+# und nachweis.py (auftraege.py, zugaenge.py, Cronjob planen).
 rsync -av -e "$SSH_P" app.py start.sh requirements.txt README.md \
   sprachen.py landingtexte.py seitentexte.py rechtstexte.py \
   mailtexte.py meldungen.py portaltexte.py \
   alarm.py optionenformular.py auftraege.py datenbank.py post.py \
   pdf_fallback.py speicher.py umgebung.py beispielreport.pdf \
   bezahlung.py matomo.py zugaenge.py geheimnis.py \
+  formularschutz.py nachweis.py \
   alembic.ini "$REMOTE/"
 rsync -a --exclude __pycache__ -e "$SSH_P" migrationen/ "$REMOTE/migrationen/"
 
@@ -131,6 +134,36 @@ Guard rails, all in [app.py](app.py):
 One worker on purpose: a scan puts load on someone else's site, several at once
 would be neither polite nor necessary. If a scan fails, the requester gets a mail
 saying why instead of silence.
+
+## Sicherheitsrelease 2026-10-17 (webaudit 1.20.2)
+
+Behebt alle Befunde der Sicherheitsprüfung vom 17.10.2026 (Einzelheiten im
+CHANGELOG). Reihenfolge:
+
+1. Beide rsync-Blöcke oben (Verkaufsseite **und** Portal) – neu sind
+   `formularschutz.py` und `nachweis.py`, beide Apps brauchen beide; im
+   Portal neu ist `portal/vorlagen/bestaetigen.html` (kommt mit `portal/`).
+   Dazu `migrationen/` und `webaudit/` (Prüfwerkzeug, Version 1.20.2).
+2. Prüfwerkzeug neu installieren (siehe oben, `--upgrade --force-reinstall
+   --no-deps`). `requests` muss mindestens 2.32.3 sein – die gepinnte
+   Verbindung braucht `HTTPAdapter.get_connection_with_tls_context`; mit
+   älterem `requests` bricht der Scan bewusst ab, statt ungeschützt zu
+   laufen: `python -c "import requests; print(requests.__version__)"`,
+   sonst `python -m pip install --upgrade "requests>=2.32.3"`.
+3. **Migration:** `python -m alembic upgrade head` (zwei neue Revisionen:
+   `a3b4c5d6e7f8` MFA-Fehlversuche und Replay-Schutz, `b4c5d6e7f8a9`
+   Double-Opt-in des Formulars). Erst migrieren, dann neu starten.
+4. Beide Apps neu starten (Verkaufsseite `a-pe8dwc`, Portal `a-rwmq68`).
+5. Neue, optionale Umgebungsvariablen (Standardwerte passen für mittwald):
+   `PROXY_STUFEN=1`, `FORMULAR_JE_EMPFAENGER=5`, `FORMULAR_PRO_TAG=200`,
+   `NACHWEIS_GUELTIG_TAGE=30` – siehe `.env.example`.
+6. Danach prüfen: Formular absenden → Mail „Prüfung von … bestätigen“ kommt,
+   der Bericht erst nach dem Klick; Registrierung → Link fragt nach dem
+   Passwort; `curl -s https://app.websecureaudit.de/gesundheit`.
+
+**Annahme zur Client-IP:** Der mittwald-Proxy hängt die Adresse des Clients
+an `X-Forwarded-For` an (oder setzt sie allein). Die App nimmt den Wert ganz
+rechts. Steht später ein weiterer Proxy (CDN) davor, `PROXY_STUFEN=2`.
 
 ## Release webaudit 1.20.0 (2026-10-09)
 
@@ -296,7 +329,8 @@ rsync -a --exclude __pycache__ -e "$SSH_P" portal/ "$ZIEL/"
 rsync -a -e "$SSH_P" datenbank.py speicher.py umgebung.py post.py auftraege.py \
   sprachen.py portaltexte.py mailtexte.py meldungen.py landingtexte.py \
   seitentexte.py rechtstexte.py bezahlung.py geheimnis.py zugaenge.py \
-  matomo.py pdf_fallback.py app.py alarm.py optionenformular.py "$ZIEL/"
+  matomo.py pdf_fallback.py app.py alarm.py optionenformular.py \
+  formularschutz.py nachweis.py "$ZIEL/"
 ```
 
 **`PORTAL_SECRET` und `CSRF_SECRET` müssen in der `.env` des Portals stehen.**
