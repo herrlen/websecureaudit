@@ -1954,9 +1954,9 @@ SITEMAP_PAGES = ["/", "/system-audit", BEISPIEL_REPORT, "/hilfe", "/kontakt",
                  "/nutzungsbedingungen", "/widerruf",
                  "/auftragsverarbeitung", "/impressum"]
 SITEMAP_STAND = "2026-08-16"
-DATENSCHUTZ_STAND = "17. Oktober 2026"
+DATENSCHUTZ_STAND = "18. Oktober 2026"
 # Dasselbe Datum fuer die englischen Gefaelligkeitsuebersetzungen.
-DATENSCHUTZ_STAND_EN = "17 October 2026"
+DATENSCHUTZ_STAND_EN = "18 October 2026"
 SECURITY_TXT_EXPIRES = "2027-08-16T00:00:00.000Z"
 META_BESCHREIBUNG = ("Kostenloser Website-Scan: Security-Header, TLS, Consent, "
                     "technisches SEO, Core Web Vitals und KI-Sichtbarkeit. Report "
@@ -2499,38 +2499,77 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
               wiederholten Prüfungen und gespeichertem Verlauf.</li>
         </ul>
         <p>Wer nur die kostenlose Prüfung nutzt, den betreffen die Abschnitte 4
-           bis 6 nicht: Ohne Registrierung entsteht kein Konto und wird nichts
-           dauerhaft gespeichert.</p>
+           und 5 nicht: Ohne Registrierung entsteht kein Konto. Gespeichert
+           werden dann Ihre Anfrage und der Prüflauf nach Abschnitt 3; wie
+           lange, steht in Abschnitt 6.</p>
 
         <h2>3. Daten der kostenlosen Prüfung</h2>
         <table>
           <tr><th>Daten</th><td>Wozu, auf welcher Grundlage, wie lange</td></tr>
           <tr><th>Domain, die Sie eingeben</th>
               <td>Um die Prüfung durchzuführen. Grundlage: Ihre Einwilligung
-                  (Art. 6 Abs. 1 lit. a DSGVO). Die Domain wird nur für die Dauer
-                  der Prüfung verarbeitet und nicht dauerhaft gespeichert.</td></tr>
+                  (Art. 6 Abs. 1 lit. a DSGVO). Die Domain steht in Ihrer Anfrage
+                  und im Prüflauf (beide unten) und wird mit diesen
+                  gespeichert.</td></tr>
           <tr><th>Ihre E-Mail-Adresse</th>
-              <td>Um Ihnen den Bericht zu schicken. Grundlage: Ihre Einwilligung
-                  (Art. 6 Abs. 1 lit. a DSGVO). Sie verbleibt in unserem
-                  Postausgang, solange die Nachricht dort abgelegt ist.</td></tr>
+              <td>Um Ihnen die Bestätigungsmail und den Bericht zu schicken.
+                  Grundlage: Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Sie
+                  steht in Ihrer Anfrage und als Empfänger am Prüflauf. Die
+                  versandten Mails verbleiben zusätzlich in unserem Postausgang,
+                  solange sie dort abgelegt sind.</td></tr>
+          <tr><th>Ihre Anfrage</th>
+              <td>Domain, E-Mail-Adresse, gewählte Optionen, Zeitpunkt und
+                  Bearbeitungsstand, dazu ein Prüfwert des Bestätigungslinks –
+                  nicht der Link selbst. Damit die Prüfung erst nach Ihrer
+                  Bestätigung beginnt und die Grenzen unten greifen. Grundlage:
+                  Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO) und unser
+                  berechtigtes Interesse an der Begrenzung von Missbrauch
+                  (Art. 6 Abs. 1 lit. f DSGVO). Anfragen, die nie bestätigt
+                  werden, löschen wir nach 48 Stunden automatisch. Für
+                  bestätigte Anfragen ist derzeit keine automatische Löschfrist
+                  eingerichtet; auf eine formlose E-Mail löschen wir sie.</td></tr>
+          <tr><th>Prüflauf und Ergebnisdatei</th>
+              <td>Nach der Prüfung legen wir den Lauf ab: Domain, Zeitpunkt,
+                  Ergebnisnote, Anzahl der Befunde, die Empfängeradresse und das
+                  vollständige Prüfergebnis als Datei. Das Ergebnis beschreibt
+                  die geprüfte Website; personenbezogene Daten enthält es nur,
+                  soweit sie dort öffentlich stehen – etwa eine Kontaktadresse im
+                  Impressum. Wozu: damit nachvollziehbar bleibt, welcher Bericht
+                  an wen ging, und damit Sie ihn im Portal wiederfinden, wenn Sie
+                  später mit derselben Adresse ein Konto anlegen und die Domain
+                  nachweisen. Grundlage: berechtigtes Interesse (Art. 6 Abs. 1
+                  lit. f DSGVO). Speicherdauer: 24 Monate (Abschnitt 6).
+                  Widersprechen Sie per formloser E-Mail, löschen wir den Lauf
+                  früher.</td></tr>
           <tr><th>IP-Adresse beim Absenden des Formulars</th>
-              <td>Um Missbrauch zu begrenzen (höchstens drei Prüfungen pro Stunde).
+              <td>Um Missbrauch zu begrenzen (höchstens drei Anfragen pro Stunde
+                  je IP-Adresse und je Empfängeradresse). Maßgeblich ist die
+                  Adresse, die unser eigener vorgeschalteter Server übermittelt –
+                  nicht eine Angabe, die der Browser selbst mitschickt.
                   Grundlage: berechtigtes Interesse (Art. 6 Abs. 1 lit. f DSGVO).
                   Die Adresse wird ausschließlich im Arbeitsspeicher gehalten und
-                  nach einer Stunde verworfen – sie wird nicht in eine Datei
-                  geschrieben.</td></tr>
+                  nach einer Stunde verworfen – sie wird weder in eine Datei noch
+                  in die Datenbank geschrieben.</td></tr>
           <tr><th>Verbindungsdaten beim Aufruf der Seite</th>
               <td>Technisch notwendige Daten, die unser Hoster beim Ausliefern der
                   Seite verarbeitet. Grundlage: berechtigtes Interesse am sicheren
                   Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</td></tr>
         </table>
-        <p>Damit ein Bericht nur an Berechtigte geht, muss Ihre E-Mail-Adresse zur
-           geprüften Domain gehören, und die Prüfung beginnt erst, wenn Sie den
-           Link in unserer Bestätigungsmail anklicken. Bis dahin speichern wir
-           Ihre Anfrage (Domain, E-Mail-Adresse, gewählte Optionen) in unserer
-           Datenbank; Anfragen, die nie bestätigt werden, löschen wir nach 48
-           Stunden. An dieselbe Adresse gehen höchstens fünf solcher Anfragen am
-           Tag.</p>
+        <p><strong>Erst bestätigen, dann prüfen (Double-Opt-in).</strong> Damit
+           ein Bericht nur an Berechtigte geht, muss Ihre E-Mail-Adresse zur
+           geprüften Domain gehören. Wir schicken zuerst eine Bestätigungsmail an
+           diese Adresse; geprüft wird erst, wenn Sie den Link darin anklicken.
+           Der Link gilt 24 Stunden und genau einmal. Wer eine fremde Domain
+           eingibt, erhält also nichts, solange niemand mit Zugriff auf deren
+           Postfach zustimmt.</p>
+        <p>Reine Endungen wie <code>de</code>, <code>co.uk</code> oder
+           <code>github.io</code> und Domains von Freemail-Diensten wie
+           <code>gmail.com</code> oder <code>gmx.de</code> nimmt das Formular
+           nicht als Ziel an: Dort gehört ein Postfach nicht zur geprüften
+           Website. An dieselbe Adresse gehen höchstens fünf Anfragen in 24
+           Stunden; zusätzlich gilt eine Obergrenze für alle Anfragen über das
+           Formular. Hinterlegte Zugangsdaten aus dem Portal (Abschnitt 5)
+           verwendet eine Prüfung über das Formular nie.</p>
 
         <h2>4. Daten im Kundenportal</h2>
         <p>Mit der Registrierung entsteht ein Konto. Rechtsgrundlage ist hier
@@ -2569,6 +2608,23 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
                   Passwörtern. Grundlage: berechtigtes Interesse
                   (Art. 6 Abs. 1 lit. f DSGVO). Der Zähler wird bei der nächsten
                   erfolgreichen Anmeldung zurückgesetzt.</td></tr>
+          <tr><th>Zweiter Faktor (freiwillig)</th>
+              <td>Richten Sie einen Passkey oder eine Authenticator-App ein,
+                  speichern wir beim Passkey nur dessen öffentlichen Schlüssel,
+                  bei der App das gemeinsame Geheimnis verschlüsselt (wie in
+                  Abschnitt 5) und den Zeitabschnitt des zuletzt angenommenen
+                  Codes – jeder Code gilt einmal. Dazu kommen der Name, den Sie
+                  vergeben, sowie Einrichtungs- und letzter Nutzungszeitpunkt.
+                  Wiederherstellungscodes liegen nur als Prüfwert vor.</td></tr>
+          <tr><th>Fehlversuche beim zweiten Faktor</th>
+              <td>Wir zählen sie je Sitzung und je Konto. Nach fünf in einer
+                  Sitzung endet diese; nach fünf am Konto – über alle Sitzungen
+                  hinweg – ist der zweite Faktor 15 Minuten gesperrt, und wir
+                  schicken Ihnen darüber eine Mail an die Adresse des Kontos.
+                  Das schützt vor dem Durchprobieren von Codes, wenn jemand Ihr
+                  Passwort kennt. Grundlage: berechtigtes Interesse
+                  (Art. 6 Abs. 1 lit. f DSGVO). Der Zähler wird bei der nächsten
+                  erfolgreichen Bestätigung zurückgesetzt.</td></tr>
           <tr><th>Sitzungen</th>
               <td>Damit Sie angemeldet bleiben. Gespeichert wird nur ein Prüfwert
                   des Sitzungstokens, nicht das Token selbst. Sie sehen Ihre
@@ -2577,7 +2633,15 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
               <td>Domainname, Nachweisverfahren und Zeitpunkt der Bestätigung.
                   Der Nachweis ist Pflicht, bevor eine Domain wiederholt geprüft
                   werden darf – er stellt sicher, dass niemand fremde Seiten unter
-                  seiner Kennung überwachen lässt.</td></tr>
+                  seiner Kennung überwachen lässt. Ist er älter als 30 Tage,
+                  prüfen wir ihn vor der nächsten geplanten Prüfung und vor dem
+                  Einsatz eines hinterlegten Zugangs erneut; dazu rufen wir den
+                  DNS-Eintrag oder die Nachweisdatei Ihrer Domain ab. Gelingt
+                  das nicht, entfällt der Nachweis, und die wiederholte Prüfung
+                  pausiert, bis Sie die Domain erneut nachweisen. Mit dem
+                  Nachweis ordnen wir Ihrem Konto frühere Läufe dieser Domain aus
+                  der kostenlosen Prüfung zu, die an die Adresse Ihres Kontos
+                  gingen.</td></tr>
           <tr><th>Prüfaufträge und Prüfläufe</th>
               <td>Zeitpunkt, Ergebnisnote, Anzahl der Befunde und der Verweis auf
                   die Ergebnisdatei. Daraus entstehen der Verlauf und der
@@ -2623,9 +2687,22 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
                   selbst. Ein Export ist eine Datei, die per Mail weiterwandert;
                   dort hat ein lebender Schlüssel nichts verloren.</td></tr>
           <tr><th>Wozu verwendet</th>
-              <td>Ausschließlich für den Prüflauf Ihrer eigenen Domain. Die
-                  Prüfung liest: Sie verändert keine Inhalte, installiert nichts
-                  und löscht nichts.</td></tr>
+              <td>Ausschließlich für Prüfläufe Ihrer eigenen Domain, die Ihr
+                  Konto angestoßen hat – im Portal oder als wiederkehrende
+                  Prüfung. Eine Prüfung über das Formular der Startseite und
+                  Läufe eines anderen Kontos, das dieselbe Domain nachgewiesen
+                  hat, erhalten den Zugang nie. Ist Ihr Domain-Nachweis älter als
+                  30 Tage, wird er vor dem Einsatz neu geprüft; scheitert das,
+                  bleibt der Zugang ungenutzt. Die Prüfung liest: Sie verändert
+                  keine Inhalte, installiert nichts und löscht nichts.</td></tr>
+          <tr><th>Nur an Ihre eigene Seite</th>
+              <td>Der Zugang geht nur an Adressen mit genau dem Schema, dem Host
+                  und dem Port Ihrer nachgewiesenen Seite; bei Weiterleitungen
+                  wird jeder Schritt einzeln geprüft. Externe Links, fremde
+                  Dateien, Formularziele anderer Server und die Ladezeitmessung
+                  von Google erhalten ihn nicht. Ein Shopify-Zugang geht nur an
+                  die Verwaltungsschnittstelle Ihres Shops unter
+                  <code>myshopify.com</code>.</td></tr>
           <tr><th>Grundlage</th>
               <td>Erfüllung des Prüfauftrags (Art. 6 Abs. 1 lit. b DSGVO).</td></tr>
         </table>
@@ -2651,10 +2728,22 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
               <td>Bis Sie es löschen. Wir löschen nicht von uns aus, solange Sie
                   es nutzen.</td></tr>
           <tr><th>Prüfläufe und Berichte</th>
-              <td><strong>24 Monate</strong> ab dem Zeitpunkt des Laufs. Danach
+              <td><strong>24 Monate</strong> ab dem Zeitpunkt des Laufs – auch
+                  bei der kostenlosen Prüfung, dort samt Empfängeradresse. Danach
                   löscht ein täglicher Auftrag die Ergebnisdatei und den
                   Verlaufseintrag. Das geschieht automatisch, ohne dass Sie etwas
                   tun müssen.</td></tr>
+          <tr><th>Anfrage über das Formular, nie bestätigt</th>
+              <td>48 Stunden, danach löscht sie der tägliche Auftrag.</td></tr>
+          <tr><th>Anfrage über das Formular, bestätigt</th>
+              <td>Derzeit ohne automatische Löschfrist; auf eine formlose
+                  E-Mail löschen wir sie.</td></tr>
+          <tr><th>Bestätigungslink der kostenlosen Prüfung</th>
+              <td>24 Stunden, danach ungültig. Er gilt genau einmal.</td></tr>
+          <tr><th>Domain-Nachweis</th>
+              <td>Bis Sie die Domain entfernen oder das Konto löschen. Ist er
+                  älter als 30 Tage, wird er vor dem nächsten Einsatz erneut
+                  geprüft und entfällt, wenn das scheitert.</td></tr>
           <tr><th>Hinterlegter Zugang</th>
               <td>Bis Sie ihn entfernen, die Domain entfernen oder das Konto
                   löschen – je nachdem, was zuerst eintritt.</td></tr>
@@ -2665,7 +2754,7 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
           <tr><th>Link zum Festlegen oder Zurücksetzen des Passworts</th>
               <td>60 Minuten, danach ungültig. Er gilt genau einmal.</td></tr>
           <tr><th>Sperre nach Fehlversuchen</th>
-              <td>15 Minuten.</td></tr>
+              <td>15 Minuten – beim Passwort wie beim zweiten Faktor.</td></tr>
           <tr><th>IP-Adresse zur Missbrauchsgrenze</th>
               <td>Eine Stunde, nur im Arbeitsspeicher.</td></tr>
         </table>
@@ -2724,7 +2813,11 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
           <tr><th>Was erhoben wird</th>
               <td>Aufgerufene Seite, Verweisquelle, Zeitpunkt, gekürzte
                   IP-Adresse, Browsertyp, Betriebssystem und Bildschirmgröße.
-                  Keine Namen, keine Adressen, keine Formulareingaben.</td></tr>
+                  Keine Namen, keine Adressen, keine Formulareingaben. Unser
+                  Server reicht nur eine feste Liste von Messwerten an die
+                  Auswertung weiter; eine Besucherkennung, Ortsangaben oder einen
+                  Zeitpunkt, die ein Browser mitschicken könnte, verwirft
+                  er.</td></tr>
           <tr><th>Grundlage und Dauer</th>
               <td>Berechtigtes Interesse an einer bedarfsgerechten Gestaltung
                   der Website (Art. 6 Abs. 1 lit. f DSGVO). Die Messdaten werden
@@ -2870,8 +2963,10 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
            Es werden keine Schwachstellen ausgenutzt. Haben Sie einen Zugang nach
            Abschnitt 5 hinterlegt, meldet sich die Prüfung zusätzlich an Ihrem
            eigenen System an – ebenfalls ausschließlich lesend.</p>
-        <p>Bei der kostenlosen Einzelprüfung wird der Bericht zugeschickt und
-           danach verworfen. Im Portal bleibt er nach Abschnitt 6 erhalten.</p>
+        <p>Der Bericht geht per Mail an die bestätigte Adresse. Das
+           Prüfergebnis bleibt – bei der kostenlosen Prüfung wie im Portal –
+           nach Abschnitt 6 erhalten; das PDF erzeugen wir für den Versand und
+           legen es nicht gesondert ab.</p>
 
         <h2>14. Datensicherheit</h2>
         <ul>
@@ -2885,8 +2980,10 @@ def _datenschutz_html(sprache: str = sprachen.STANDARD) -> str:
           <li>Jedes Konto braucht ein Passwort; ohne Passwort erreicht ein Konto
               nur die Seite, auf der es eines festlegt. Wer sein Passwort ändert
               oder festlegt, beendet damit alle anderen Sitzungen.</li>
+          <li>Der zweite Faktor ist gegen Durchprobieren begrenzt; jeder Code
+              der Authenticator-App gilt nur einmal.</li>
           <li>Hinterlegte Zugänge sind verschlüsselt; der Schlüssel liegt getrennt
-              von der Datenbank.</li>
+              von der Datenbank. Sie gehen nur an Ihre nachgewiesene Seite.</li>
           <li>Formulare sind gegen seitenübergreifende Anfragefälschung
               geschützt (CSRF-Token).</li>
           <li>Die Prüfung verweigert Ziele im internen Netz, damit sie nicht als
@@ -2963,9 +3060,15 @@ def _nutzungsbedingungen_html(sprache: str = sprachen.STANDARD) -> str:
         <p>Deshalb gilt technisch:</p>
         <ul>
           <li>Bei der kostenlosen Prüfung muss Ihre E-Mail-Adresse zur geprüften
-              Domain gehören – sonst wird kein Bericht versendet.</li>
+              Domain gehören. Geprüft wird erst, wenn Sie den Link in unserer
+              Bestätigungsmail an diese Adresse anklicken (Double-Opt-in).</li>
+          <li>Reine Endungen (etwa <code>co.uk</code> oder
+              <code>github.io</code>) und Domains von Freemail-Diensten (etwa
+              <code>gmail.com</code>) lassen sich über das Formular nicht
+              prüfen.</li>
           <li>Im Portal ist ein Domain-Nachweis Pflicht, bevor eine Domain
-              wiederholt geprüft werden darf.</li>
+              wiederholt geprüft werden darf. Er wird regelmäßig erneut
+              geprüft; entfällt er, pausiert die wiederholte Prüfung.</li>
         </ul>
         <p>Prüfungen fremder Seiten ohne Berechtigung sind untersagt und können
            strafbar sein.</p>
@@ -3000,7 +3103,8 @@ def _nutzungsbedingungen_html(sprache: str = sprachen.STANDARD) -> str:
         <p>Der Dienst ist auf normale Nutzung ausgelegt. Es gelten
            Mengengrenzen – eine kostenlose Prüfung je Domain und 24 Stunden,
            dazu eine Obergrenze je Stunde und Absender gegen schubweise
-           Anfragen. Nicht gestattet sind automatisierte Massenabfragen, Versuche,
+           Anfragen und höchstens fünf Anfragen über das Formular je
+           Empfängeradresse und 24 Stunden. Nicht gestattet sind automatisierte Massenabfragen, Versuche,
            die Grenzen zu umgehen, sowie jede Nutzung, die den Betrieb oder
            fremde Systeme beeinträchtigt.</p>
 

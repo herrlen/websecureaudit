@@ -1,5 +1,16 @@
 # Changelog
 
+## Rechtstexte – 2026-10-18: Datenschutzerklärung und Nutzungsbedingungen auf den Stand nach dem Sicherheitsrelease
+
+- **Anlass:** Abschnitt 3 der Datenschutzerklärung sagte, die Domain werde „nur für die Dauer der Prüfung verarbeitet und nicht dauerhaft gespeichert“, Abschnitt 2 „wird nichts dauerhaft gespeichert“, Abschnitt 13 „Bericht zugeschickt und danach verworfen“. Tatsächlich legt jeder Formularlauf einen `Lauf` mit Domain, Ergebnis, Ergebnisdatei und Empfängeradresse ab (`speicher.ablegen`), gelöscht nach 24 Monaten (`speicher.bereinigen`).
+- **Abschnitt 3 (Formular):** eigene Zeilen für die Anfrage (`Auftrag`: Domain, Adresse, Optionen, Prüfwert des Links) und für Prüflauf und Ergebnisdatei samt Zweck und Grundlage. Nie bestätigte Anfragen: 48 h (`auftraege.unbestaetigte_entfernen`). Für bestätigte Anfragen gibt es keine Löschfrist im Code – das steht jetzt ehrlich so da, mit Löschung auf Anfrage. Double-Opt-in (Link 24 h, einmal), keine Endungen und Freemail-Domains als Ziel, fünf Anfragen je Empfänger in 24 h plus Tagesobergrenze, drei pro Stunde je IP und je Empfänger, IP vom eigenen Proxy, Formular-Läufe nie mit hinterlegtem Zugang.
+- **Abschnitt 4 (Portal):** zweiter Faktor (Passkey nur öffentlicher Schlüssel, TOTP-Geheimnis verschlüsselt, Code einmal gültig, Wiederherstellungscodes als Prüfwert), Fehlversuchszähler je Sitzung und Konto, 15 Minuten Sperre mit Mail. Domain-Nachweis: nach 30 Tagen erneut belegt, sonst entfällt er und die Wiederholung pausiert; Übernahme früherer Formularläufe an die Kontoadresse.
+- **Abschnitt 5 (Zugänge):** nur für Läufe des Kontos, dem der Zugang gehört; nur an Schema, Host und Port der nachgewiesenen Seite, Shopify nur an `myshopify.com`.
+- **Abschnitt 6, 8, 13, 14:** Fristen für Anfragen, Bestätigungslink und Nachweis; Matomo-Proxy mit fester Liste; Bericht bleibt nach Abschnitt 6; zweiter Faktor in der Datensicherheit.
+- **Nutzungsbedingungen 3 und 6:** Double-Opt-in, keine Endungen und Freemail-Domains über das Formular, Nachweis wird regelmäßig erneut geprüft, fünf Anfragen je Empfänger.
+- **Stand 18. Oktober 2026** (englisch „18 October 2026“). Die Konstante gilt auch für den AV-Vertrag; dessen Inhalt ist unverändert.
+- Deutsch in `app.py`, Englisch in `rechtstexte.py`. Keine Migration. Tests: `tests/test_datenschutz_formular.py`.
+
 ## Sicherheit – 2026-10-17: Alle Befunde der Sicherheitsprüfung behoben (webaudit 1.20.2)
 
 Anlass: Sicherheitsprüfung aller Projekte vom 17.10.2026, Abschnitt websecureaudit (1 kritisch, 3 hoch, 4 mittel, mehrere niedrig). Jeder Befund wurde vor der Behebung im Code nachvollzogen; zu jedem gibt es Regressionstests.

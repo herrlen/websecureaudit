@@ -9,8 +9,8 @@ from __future__ import annotations
 import pytest
 
 
-@pytest.mark.parametrize("sprache, stand", [("de", "17. Oktober 2026"),
-                                            ("en", "17 October 2026")])
+@pytest.mark.parametrize("sprache, stand", [("de", "18. Oktober 2026"),
+                                            ("en", "18 October 2026")])
 def test_datenschutz_nennt_beide_cookies_mit_ihren_merkmalen(sprache, stand):
     import app as anwendung
     seite = anwendung._datenschutz_html(sprache)

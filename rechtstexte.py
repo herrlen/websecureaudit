@@ -253,9 +253,15 @@ def nutzungsbedingungen(anbieter: dict, pfade: dict, anzahl: int, preis: str,
         <p>Technically, therefore:</p>
         <ul>
           <li>For the free scan your email address must belong to the domain
-              being scanned – otherwise no report is sent.</li>
+              being scanned. The scan only starts once you click the link in
+              our confirmation email to that address (double opt-in).</li>
+          <li>Bare suffixes (such as <code>co.uk</code> or
+              <code>github.io</code>) and domains of freemail services (such
+              as <code>gmail.com</code>) cannot be scanned through the
+              form.</li>
           <li>In the portal, proof of domain ownership is mandatory before a
-              domain may be scanned repeatedly.</li>
+              domain may be scanned repeatedly. It is checked again
+              periodically; if it lapses, repeated scanning pauses.</li>
         </ul>
         <p>Scanning third-party sites without authorisation is prohibited and
            may be a criminal offence.</p>
@@ -287,7 +293,8 @@ def nutzungsbedingungen(anbieter: dict, pfade: dict, anzahl: int, preis: str,
         <h2>6. Fair use</h2>
         <p>The service is designed for normal use. Volume limits apply – one
            free scan per domain per 24 hours, plus a cap per hour and sender
-           against bursts of requests. Not permitted are automated bulk
+           against bursts of requests and at most five requests through the
+           form per recipient address per 24 hours. Not permitted are automated bulk
            queries, attempts to circumvent the limits, and any use that
            impairs operation or third-party systems.</p>
 
@@ -572,38 +579,74 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
           <li><strong>app.websecureaudit.de</strong> – the customer portal
               with an account, repeated scans and a stored history.</li>
         </ul>
-        <p>If you only use the free scan, sections 4 to 6 do not concern you:
-           without registration no account comes into being and nothing is
-           stored permanently.</p>
+        <p>If you only use the free scan, sections 4 and 5 do not concern
+           you: without registration no account comes into being. What is
+           stored then is your request and the scan run under section 3; for
+           how long is set out in section 6.</p>
 
         <h2>3. Data in the free scan</h2>
         <table>
           <tr><th>Data</th><td>What for, on what basis, for how long</td></tr>
           <tr><th>The domain you enter</th>
               <td>To carry out the scan. Basis: your consent (Art. 6 (1) (a)
-                  GDPR). The domain is processed only for the duration of the
-                  scan and is not stored permanently.</td></tr>
+                  GDPR). The domain is part of your request and of the scan
+                  run (both below) and is stored with them.</td></tr>
           <tr><th>Your email address</th>
-              <td>To send you the report. Basis: your consent (Art. 6 (1) (a)
-                  GDPR). It remains in our outbox for as long as the message
-                  is filed there.</td></tr>
+              <td>To send you the confirmation email and the report. Basis:
+                  your consent (Art. 6 (1) (a) GDPR). It is part of your
+                  request and is stored as the recipient of the scan run. The
+                  emails sent also remain in our outbox for as long as they
+                  are filed there.</td></tr>
+          <tr><th>Your request</th>
+              <td>Domain, email address, chosen options, time and processing
+                  status, plus a check value of the confirmation link – not
+                  the link itself. So that the scan only starts after your
+                  confirmation and the limits below apply. Basis: your consent
+                  (Art. 6 (1) (a) GDPR) and our legitimate interest in limiting
+                  misuse (Art. 6 (1) (f) GDPR). Requests that are never
+                  confirmed are deleted automatically after 48 hours. For
+                  confirmed requests no automatic deletion period is currently
+                  set up; we delete them on an informal email.</td></tr>
+          <tr><th>Scan run and result file</th>
+              <td>After the scan we file the run: domain, time, score, number
+                  of findings, the recipient address and the complete scan
+                  result as a file. The result describes the scanned website;
+                  it contains personal data only in so far as that data is
+                  publicly visible there – a contact address in the legal
+                  notice, for instance. What for: so that it remains traceable
+                  which report went to whom, and so that you find it in the
+                  portal if you later create an account with the same address
+                  and verify the domain. Basis: legitimate interest (Art. 6 (1)
+                  (f) GDPR). Retention: 24 months (section 6). If you object by
+                  informal email, we delete the run earlier.</td></tr>
           <tr><th>IP address when submitting the form</th>
-              <td>To limit misuse (at most three scans per hour). Basis:
-                  legitimate interest (Art. 6 (1) (f) GDPR). The address is
-                  held in memory only and discarded after an hour – it is
-                  never written to a file.</td></tr>
+              <td>To limit misuse (at most three requests per hour per IP
+                  address and per recipient address). What counts is the
+                  address passed on by our own upstream server – not a value
+                  the browser sends itself. Basis: legitimate interest
+                  (Art. 6 (1) (f) GDPR). The address is held in memory only
+                  and discarded after an hour – it is written neither to a
+                  file nor to the database.</td></tr>
           <tr><th>Connection data when the page is called</th>
               <td>Technically necessary data that our hosting provider
                   processes when delivering the page. Basis: legitimate
                   interest in secure operation (Art. 6 (1) (f) GDPR).</td></tr>
         </table>
-        <p>So that a report only reaches those entitled to it, your email
-           address must belong to the domain being scanned, and the scan only
-           starts once you click the link in our confirmation email. Until then
-           we store your request (domain, email address, chosen options) in our
-           database; requests that are never confirmed are deleted after 48
-           hours. At most five such requests per day go to the same
-           address.</p>
+        <p><strong>Confirm first, then scan (double opt-in).</strong> So that
+           a report only reaches those entitled to it, your email address must
+           belong to the domain being scanned. We first send a confirmation
+           email to that address; the scan only starts once you click the link
+           in it. The link is valid for 24 hours and works exactly once.
+           Whoever enters someone else's domain therefore receives nothing as
+           long as nobody with access to that domain's mailbox agrees.</p>
+        <p>Bare suffixes such as <code>de</code>, <code>co.uk</code> or
+           <code>github.io</code> and domains of freemail services such as
+           <code>gmail.com</code> or <code>gmx.de</code> are not accepted as
+           targets: there a mailbox does not belong to the scanned website. At
+           most five requests per 24 hours go to the same address, and there
+           is an overall cap on all requests through the form. A scan
+           requested through the form never uses credentials stored in the
+           portal (section 5).</p>
 
         <h2>4. Data in the customer portal</h2>
         <p>Registering creates an account. The legal basis throughout is the
@@ -642,6 +685,22 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
                   password guessing. Basis: legitimate interest (Art. 6 (1)
                   (f) GDPR). The counter resets on the next successful
                   sign-in.</td></tr>
+          <tr><th>Second factor (voluntary)</th>
+              <td>If you set up a passkey or an authenticator app, we store
+                  for the passkey only its public key, for the app the shared
+                  secret in encrypted form (as in section 5) and the time step
+                  of the last accepted code – every code works once. In
+                  addition the name you give it and the times of setup and last
+                  use. Recovery codes exist only as a check value.</td></tr>
+          <tr><th>Failed attempts at the second factor</th>
+              <td>We count them per session and per account. After five in
+                  one session it ends; after five on the account – across all
+                  sessions – the second factor is locked for 15 minutes, and we
+                  send you an email about it to the account's address. That
+                  protects against guessing codes when someone knows your
+                  password. Basis: legitimate interest (Art. 6 (1) (f) GDPR).
+                  The counter resets on the next successful
+                  confirmation.</td></tr>
           <tr><th>Sessions</th>
               <td>So that you stay signed in. Only a check value of the
                   session token is stored, not the token itself. You can see
@@ -650,7 +709,14 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
               <td>Domain name, verification method and time of confirmation.
                   Verification is mandatory before a domain may be scanned
                   repeatedly – it makes sure nobody has someone else's site
-                  monitored under their own identity.</td></tr>
+                  monitored under their own identity. Once it is older than
+                  30 days, we check it again before the next scheduled scan and
+                  before stored access is used; for this we retrieve the DNS
+                  record or the verification file of your domain. If that
+                  fails, the verification lapses and repeated scanning pauses
+                  until you verify the domain again. With the verification we
+                  assign to your account earlier free-scan runs of this domain
+                  that went to your account's address.</td></tr>
           <tr><th>Scan jobs and scan runs</th>
               <td>Time, resulting score, number of findings and the reference
                   to the result file. The history and the comparison of two
@@ -697,9 +763,22 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
                   is a file that travels on by email; a live key has no
                   business being there.</td></tr>
           <tr><th>What it is used for</th>
-              <td>Solely for the scan run of your own domain. The scan reads:
-                  it changes no content, installs nothing and deletes
-                  nothing.</td></tr>
+              <td>Solely for scan runs of your own domain started by your
+                  account – in the portal or as a recurring scan. A scan
+                  through the form on the home page and runs of another
+                  account that has verified the same domain never receive the
+                  access. If your domain verification is older than 30 days, it
+                  is checked again before use; if that fails, the access stays
+                  unused. The scan reads: it changes no content, installs
+                  nothing and deletes nothing.</td></tr>
+          <tr><th>Only to your own site</th>
+              <td>The access goes only to addresses with exactly the scheme,
+                  host and port of your verified site; with redirects every
+                  step is checked individually. External links, third-party
+                  files, form targets on other servers and Google's load-time
+                  measurement do not receive it. Shopify access goes only to
+                  the administration interface of your shop under
+                  <code>myshopify.com</code>.</td></tr>
           <tr><th>Basis</th>
               <td>Performance of the scan order (Art. 6 (1) (b) GDPR).</td></tr>
         </table>
@@ -724,10 +803,22 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
               <td>Until you delete it. We do not delete it of our own accord
                   while you are using it.</td></tr>
           <tr><th>Scan runs and reports</th>
-              <td><strong>24 months</strong> from the time of the run. After
-                  that a daily job deletes the result file and the history
-                  entry. This happens automatically, without you having to do
-                  anything.</td></tr>
+              <td><strong>24 months</strong> from the time of the run – for
+                  the free scan too, there including the recipient address.
+                  After that a daily job deletes the result file and the
+                  history entry. This happens automatically, without you having
+                  to do anything.</td></tr>
+          <tr><th>Request through the form, never confirmed</th>
+              <td>48 hours, then the daily job deletes it.</td></tr>
+          <tr><th>Request through the form, confirmed</th>
+              <td>Currently without an automatic deletion period; we delete it
+                  on an informal email.</td></tr>
+          <tr><th>Confirmation link of the free scan</th>
+              <td>24 hours, invalid thereafter. It works exactly once.</td></tr>
+          <tr><th>Domain verification</th>
+              <td>Until you remove the domain or delete the account. Once it
+                  is older than 30 days, it is checked again before its next
+                  use and lapses if that fails.</td></tr>
           <tr><th>Stored access</th>
               <td>Until you remove it, remove the domain or delete the
                   account – whichever comes first.</td></tr>
@@ -738,7 +829,8 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
           <tr><th>Link to set or reset the password</th>
               <td>60 minutes, invalid thereafter. It works exactly once.</td></tr>
           <tr><th>Lockout after failed attempts</th>
-              <td>15 minutes.</td></tr>
+              <td>15 minutes – for the password as for the second
+                  factor.</td></tr>
           <tr><th>IP address for the misuse limit</th>
               <td>One hour, in memory only.</td></tr>
         </table>
@@ -796,7 +888,10 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
           <tr><th>What is collected</th>
               <td>Page called, referrer, time, shortened IP address, browser
                   type, operating system and screen size. No names, no
-                  addresses, no form entries.</td></tr>
+                  addresses, no form entries. Our server passes only a fixed
+                  list of measurement values on to the analysis; a visitor
+                  identifier, location data or a timestamp that a browser
+                  might send along is discarded.</td></tr>
           <tr><th>Basis and duration</th>
               <td>Legitimate interest in designing the website to suit demand
                   (Art. 6 (1) (f) GDPR). The measurement data is deleted after
@@ -934,8 +1029,10 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
            vulnerabilities are exploited. If you have stored access under
            section 5, the scan additionally signs in to your own system –
            likewise read-only.</p>
-        <p>For the free single scan the report is sent and then discarded. In
-           the portal it is retained as described in section 6.</p>
+        <p>The report is sent by email to the confirmed address. The scan
+           result is retained – for the free scan as in the portal – as
+           described in section 6; the PDF is generated for sending and not
+           filed separately.</p>
 
         <h2>14. Data security</h2>
         <ul>
@@ -951,8 +1048,10 @@ def datenschutz(anbieter: dict, pfade: dict, stand: str) -> str:
           <li>Every account needs a password; without one, an account can only
               reach the page where it sets one. Changing or setting the
               password ends all other sessions.</li>
+          <li>The second factor is protected against guessing; every code
+              from the authenticator app works only once.</li>
           <li>Stored access is encrypted; the key sits separately from the
-              database.</li>
+              database. It goes only to your verified site.</li>
           <li>Forms are protected against cross-site request forgery (CSRF
               tokens).</li>
           <li>The scan refuses targets on the internal network, so that it

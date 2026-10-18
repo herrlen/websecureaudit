@@ -4,7 +4,7 @@ Internes Dokument. Es hält fest, was wann verschwindet, wer es auslöst und wo
 das im Code steht. Ergänzt das
 [Verzeichnis von Verarbeitungstätigkeiten](verarbeitungsverzeichnis.md).
 
-Stand: 2026-08-21
+Stand: 2026-10-18
 
 ## Grundsatz
 
@@ -17,6 +17,8 @@ Auftrag, der sie durchsetzt, oder einen Knopf, den der Nutzer selbst drückt.
 | Daten | Frist | Durchgesetzt durch | Fundstelle |
 |---|---|---|---|
 | Prüfläufe und Ergebnisdateien | 24 Monate ab Lauf | Täglicher Auftrag 3:23 Uhr | `AUFBEWAHRUNG_MONATE` in [datenbank.py](datenbank.py), `bereinigen()` in [speicher.py](speicher.py) |
+| Formularanfrage, nie bestätigt (auch „verworfen“) | 48 Stunden | Täglicher Auftrag | `unbestaetigte_entfernen()` in [auftraege.py](auftraege.py) |
+| Formularanfrage, bestätigt (`fertig`, `fehlgeschlagen`) | **Keine Frist** – Löschung auf Anfrage | – | offener Punkt unten |
 | Sitzung | 30 Tage | Ablauf beim nächsten Zugriff, Bereinigung | `SITZUNG_GUELTIG_TAGE` in [portal/anmeldung.py](portal/anmeldung.py) |
 | Bestätigungslink Registrierung | 24 Stunden, Einmalgebrauch | Ablaufprüfung beim Einlösen | `BESTAETIGUNG_GUELTIG_STUNDEN` |
 | Link „Passwort vergessen“ | 60 Minuten, Einmalgebrauch | Ablaufprüfung beim Einlösen | `PASSWORT_LINK_GUELTIG_MINUTEN` |
@@ -68,6 +70,10 @@ der im Portal als Fehler erscheint.
 - [ ] Erste scharfe Ausführung der Bereinigung steht noch aus – die ältesten
       Läufe sind vom 2026-08 und damit weit vor der Frist. Der Trockenlauf
       sollte trotzdem einmal bewusst ausgeführt werden.
+- [ ] Bestätigte Formularanfragen (`Auftrag`, Domain und Empfänger) haben
+      keine Frist. Technisch nötig sind sie nur 24 Stunden (Tageskontingent).
+      Vorschlag: mit `unbestaetigte_entfernen` nach einer Frist mitlöschen
+      und Abschnitt 3 und 6 der Datenschutzerklärung angleichen.
 - [ ] Aufbewahrung von Rechnungen und Belegen für kostenpflichtige Leistungen
       ist hier nicht geregelt, weil es sie noch nicht gibt. Sobald abgerechnet
       wird: 10 Jahre nach § 147 AO, § 257 HGB – als eigene Zeile aufnehmen.
