@@ -45,6 +45,11 @@ def _cert_info(host: str, port: int = 443, timeout: float = 8.0,
     return info
 
 
+def _jetzt() -> dt.datetime:
+    """Bezugszeit für die Restlaufzeit – die Wiedergabe setzt die Aufnahmezeit."""
+    return dt.datetime.now(dt.timezone.utc)
+
+
 def _legacy_protocol_supported(host: str, port: int, proto: int,
                                nur_oeffentlich: bool = False) -> bool:
     try:
@@ -108,7 +113,7 @@ def run(ctx: Context) -> list[Finding]:
         try:
             expires = dt.datetime.strptime(not_after, "%b %d %H:%M:%S %Y %Z").replace(
                 tzinfo=dt.timezone.utc)
-            days = (expires - dt.datetime.now(dt.timezone.utc)).days
+            days = (expires - _jetzt()).days
             # Die Variante steht neben dem Titel, damit die englische
             # Fassung dieselbe Unterscheidung treffen kann.
             if days < 0:

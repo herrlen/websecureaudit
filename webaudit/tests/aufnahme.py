@@ -5,6 +5,10 @@ zeichnet alles auf, was ein Lauf von außen beobachtet – HTTP-Antworten
 (einschließlich WordPress.org-, OSV- und PSI-Abfragen), DNS-TXT, MX und den
 TLS-Handshake – und spielt es später ohne Netz wieder ab.
 
+Die Uhr der TLS-Prüfung steht bei der Wiedergabe auf `meta["aufgenommen"]`:
+Die Restlaufzeit des aufgezeichneten Zertifikats bleibt so, wie sie am
+Aufnahmetag war, und der Test läuft nicht mit dem Zertifikat ab.
+
 Aufnehmen (einmalig, mit Netz):
 
     python tests/aufnahme.py https://proximaham.com tests/fixtures/golden/proximaham.json.gz
@@ -121,6 +125,7 @@ def abspielen(band: Band, *, live: bool = False) -> Iterator[Band]:
     orig_txt, orig_hat = mail_mod._txt, mail_mod._hat_eintrag
     orig_cert = tls_mod._cert_info
     orig_alt = tls_mod._legacy_protocol_supported
+    orig_jetzt = tls_mod._jetzt
 
     def get(self, url, *, use_cache=True, allow_redirects=True,
             stream_limit=3_000_000, method="GET", **kwargs):
@@ -156,14 +161,15 @@ def abspielen(band: Band, *, live: bool = False) -> Iterator[Band]:
             band.dns_hat[k] = orig_hat(name, typ)
         return band.dns_hat[k]
 
-    def cert(host, port=443, timeout=8.0, verify=True):
+    def cert(host, port=443, timeout=8.0, verify=True, nur_oeffentlich=False):
         k = f"{host}:{port}:{verify}"
         if k not in band.tls:
             if not live:
                 band.fehlend.append(f"TLS {k}")
                 raise OSError("nicht aufgezeichnet")
             try:
-                band.tls[k] = {"ok": orig_cert(host, port, timeout, verify)}
+                band.tls[k] = {"ok": orig_cert(host, port, timeout, verify,
+                                               nur_oeffentlich)}
             except Exception as exc:  # noqa: BLE001
                 band.tls[k] = {"fehler": f"{type(exc).__name__}: {exc}"}
         eintrag = band.tls[k]
@@ -172,18 +178,26 @@ def abspielen(band: Band, *, live: bool = False) -> Iterator[Band]:
         # JSON macht aus Tupeln Listen; getpeercert liefert Tupel
         return json.loads(json.dumps(eintrag["ok"]), object_hook=None)
 
-    def alt(host, port, proto):
+    def alt(host, port, proto, nur_oeffentlich=False):
         k = f"{host}:{port}:{int(proto)}"
         if k not in band.tls_alt:
             if not live:
                 band.fehlend.append(f"TLS-alt {k}")
                 return False
-            band.tls_alt[k] = orig_alt(host, port, proto)
+            band.tls_alt[k] = orig_alt(host, port, proto, nur_oeffentlich)
         return band.tls_alt[k]
 
     http_mod.Client.get = get
     mail_mod._txt, mail_mod._hat_eintrag = txt, hat
     tls_mod._cert_info, tls_mod._legacy_protocol_supported = cert, alt
+    # Das Zertifikat im Band ist das echte vom Aufnahmetag (Let's Encrypt,
+    # 90 Tage). Gegen die heutige Zeit gemessen, liefe es im Test ab, ohne
+    # dass sich an der Seite etwas geändert hätte – die Restlaufzeit gilt
+    # deshalb zum Zeitpunkt der Aufnahme. Neu aufnehmen ist nicht nötig.
+    if not live and band.meta.get("aufgenommen"):
+        aufnahme = dt.datetime.fromisoformat(band.meta["aufgenommen"]) \
+            .replace(tzinfo=dt.timezone.utc)
+        tls_mod._jetzt = lambda: aufnahme
     try:
         yield band
     finally:
@@ -191,6 +205,7 @@ def abspielen(band: Band, *, live: bool = False) -> Iterator[Band]:
         mail_mod._txt, mail_mod._hat_eintrag = orig_txt, orig_hat
         tls_mod._cert_info = orig_cert
         tls_mod._legacy_protocol_supported = orig_alt
+        tls_mod._jetzt = orig_jetzt
 
 
 def produktiv_config(psi_api_key: str | None = None):

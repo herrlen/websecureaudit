@@ -57,6 +57,15 @@ def test_mitschnitt_vollstaendig(domain, szenario):
     assert not l.result.errors
 
 
+@BEIDE
+def test_tls_aus_dem_mitschnitt(domain):
+    """Das aufgezeichnete Zertifikat wird geprüft, und zwar mit der Uhr des
+    Aufnahmetags – sonst liefe der Test mit dem echten Zertifikat ab."""
+    l = lauf(domain)
+    assert "sec.tls.unreachable" not in l.ids()
+    assert l.befund("sec.tls.expiry").severity.key == "ok"
+
+
 # =========================================================================
 # Echte Befunde bleiben (dürfen in keinem Block verloren gehen)
 # =========================================================================
