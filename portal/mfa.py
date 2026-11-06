@@ -157,7 +157,10 @@ def codes_erzeugen(konto_id: int) -> list[str]:
         (sitzung.query(datenbank.Wiederherstellungscode)
          .filter(datenbank.Wiederherstellungscode.konto_id == konto_id).delete())
         for _ in range(WIEDERHERSTELLUNG_ANZAHL):
-            roh = "-".join(secrets.token_hex(3) for _ in range(2))
+            # 128 Bit (vier Gruppen à acht Hex-Zeichen). Mit 48 Bit liess
+            # sich der ungesalzene SHA-256 aus einem DB-Dump in Stunden
+            # durchprobieren (Krypto-Audit 2026-11, F-05).
+            roh = "-".join(secrets.token_hex(4) for _ in range(4))
             codes.append(roh)
             sitzung.add(datenbank.Wiederherstellungscode(
                 konto_id=konto_id, code_hash=_hash(roh)))
