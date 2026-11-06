@@ -6,7 +6,9 @@ mit E-Mail und Passwort an.
 
 Was hier bewusst so gebaut ist:
 
-* **Nur Hashes.** Vom Passwort steht ein PBKDF2-Hash in der Tabelle, von
+* **Nur Hashes.** Vom Passwort steht ein Argon2id-Hash in der Tabelle
+  (`geheimnis.passwort_hashen`; aeltere PBKDF2-Hashes werden bei der
+  naechsten Anmeldung ersetzt), von
   jedem Link nur der SHA-256 seines Tokens. Wer die Datenbank liest, kommt
   in kein Konto.
 * **Keine Auskunft darueber, wer ein Konto hat.** Registrierung, „Passwort
@@ -35,9 +37,8 @@ import secrets
 import threading
 from datetime import datetime, timedelta, timezone
 
-from werkzeug.security import check_password_hash, generate_password_hash
-
 import datenbank
+import geheimnis
 import mailtexte
 import meldungen
 import domains
@@ -56,15 +57,9 @@ PASSWORT_MAX = 200
 FEHLVERSUCHE_MAX = 5
 SPERRE_MINUTEN = 15
 
-# scrypt haengt davon ab, ob das OpenSSL unter Python es mitbringt – auf
-# einem der Rechner hier tut es das nicht. PBKDF2 kommt aus hashlib selbst
-# und laeuft ueberall gleich.
-_HASH_VERFAHREN = "pbkdf2:sha256:600000"
-
 # Gegen Zeitmessung: Bei unbekannter Adresse wird trotzdem geprueft, damit
 # die Antwort genauso lange braucht wie bei einem echten Konto.
-_BLIND_HASH = generate_password_hash("kein-konto-an-dieser-stelle",
-                                     method=_HASH_VERFAHREN)
+_BLIND_HASH = geheimnis.passwort_hashen("kein-konto-an-dieser-stelle")
 
 # Die Handvoll, die in jeder Liste geknackter Passwoerter ganz oben steht.
 # Keine Passwortpruefung ersetzt Laenge, aber diese hier kosten nichts.
@@ -85,6 +80,10 @@ class AnmeldeFehler(meldungen.MitSchluessel):
 
 def _jetzt() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _pw_pruefen(gespeichert: str | None, passwort: str) -> bool:
+    return geheimnis.passwort_pruefen(passwort, gespeichert)
 
 
 def _hash(token: str) -> str:
@@ -223,7 +222,7 @@ def registrieren(email: str, benutzername: str, domain: str, passwort: str,
         # Link einloest, es noch einmal eingibt – siehe `bestaetigen`. Ein
         # untergeschobenes Passwort kennt der Inhaber nicht; er kommt dann
         # ueber „Passwort vergessen" zu einem eigenen.
-        passwort_hash = generate_password_hash(passwort, method=_HASH_VERFAHREN)
+        passwort_hash = geheimnis.passwort_hashen(passwort)
         konto.benutzername = benutzername
         konto.passwort_hash = None
         konto.fehlversuche = 0
@@ -353,7 +352,7 @@ def anmelden(email: str, passwort: str, portal_url: str = "") -> str:
                                datenbank.Anmeldelink.passwort_hash.isnot(None))
                        .order_by(datenbank.Anmeldelink.angelegt_am.desc(),
                                  datenbank.Anmeldelink.id.desc()).first())
-            if letzter is not None and check_password_hash(letzter.passwort_hash,
+            if letzter is not None and _pw_pruefen(letzter.passwort_hash,
                                                            passwort):
                 raise NichtBestaetigt(
                     "Bitte bestätige zuerst deine E-Mail-Adresse. Den Link "
@@ -361,7 +360,7 @@ def anmelden(email: str, passwort: str, portal_url: str = "") -> str:
 
         if konto is None or not konto.passwort_hash:
             # Trotzdem rechnen, damit die Antwort gleich lange braucht.
-            check_password_hash(_BLIND_HASH, passwort)
+            _pw_pruefen(_BLIND_HASH, passwort)
             if konto is not None and portal_url:
                 _nebenher(_link_ohne_passwort, konto.id, portal_url)
             raise falsch
@@ -376,13 +375,18 @@ def anmelden(email: str, passwort: str, portal_url: str = "") -> str:
                 f"Zu viele Fehlversuche. Bitte warte {rest} Minuten – "
                 f"oder setz dein Passwort neu.", "m.zu_viele_versuche", rest=rest)
 
-        if not check_password_hash(konto.passwort_hash, passwort):
+        if not _pw_pruefen(konto.passwort_hash, passwort):
             konto.fehlversuche = (konto.fehlversuche or 0) + 1
             if konto.fehlversuche >= FEHLVERSUCHE_MAX:
                 konto.gesperrt_bis = _jetzt() + timedelta(minutes=SPERRE_MINUTEN)
                 konto.fehlversuche = 0
             sitzung.commit()
             raise falsch
+
+        if geheimnis.passwort_braucht_neuen_hash(konto.passwort_hash):
+            # Rehash-on-Login: PBKDF2 aus der Zeit vor Argon2id (oder alte
+            # Argon2-Parameter) wird ersetzt, solange das Passwort bekannt ist.
+            konto.passwort_hash = geheimnis.passwort_hashen(passwort)
 
         if konto.bestaetigt_am is None:
             konto.fehlversuche = 0
@@ -502,8 +506,7 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None,
         if passwort is not None:
             # „Passwort vergessen“: Das neue Passwort kommt aus dem Formular.
             passwort_pruefen(passwort, konto.email, konto.benutzername or "")
-            konto.passwort_hash = generate_password_hash(passwort,
-                                                         method=_HASH_VERFAHREN)
+            konto.passwort_hash = geheimnis.passwort_hashen(passwort)
             # Wer sein Passwort neu setzt, hat oft den Verdacht, dass jemand
             # anders drin war – dann muss dessen Sitzung mit weg.
             (sitzung.query(datenbank.Sitzung)
@@ -516,7 +519,7 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None,
             # versehentlich festschreiben.
             eingabe = bestaetigungs_passwort or ""
             if link.passwort_hash:
-                if not check_password_hash(link.passwort_hash, eingabe):
+                if not _pw_pruefen(link.passwort_hash, eingabe):
                     raise AnmeldeFehler(
                         "Das Passwort passt nicht zu dieser Registrierung. "
                         "Hast du dich nicht selbst registriert oder das "
@@ -526,8 +529,7 @@ def _link_einloesen(token: str, zweck: str, passwort: str | None,
             elif eingabe:
                 # Aeltere Links ohne Passwort: Das Eingegebene wird das neue.
                 passwort_pruefen(eingabe, konto.email, konto.benutzername or "")
-                konto.passwort_hash = generate_password_hash(
-                    eingabe, method=_HASH_VERFAHREN)
+                konto.passwort_hash = geheimnis.passwort_hashen(eingabe)
             # Ohne Eingabe bleibt das Konto ohne Passwort; das Portal laesst
             # es dann nirgends hin, bevor eins festgelegt ist.
 
@@ -570,10 +572,10 @@ def passwort_aendern(konto_id: int, alt: str, neu: str,
         konto = sitzung.get(datenbank.Konto, konto_id)
         if konto is None:
             raise AnmeldeFehler("Konto nicht gefunden.", "m.konto_fehlt")
-        if not konto.passwort_hash or not check_password_hash(konto.passwort_hash, alt):
+        if not konto.passwort_hash or not _pw_pruefen(konto.passwort_hash, alt):
             raise AnmeldeFehler("Das bisherige Passwort stimmt nicht.", "m.pw_falsch")
         passwort_pruefen(neu, konto.email, konto.benutzername or "")
-        konto.passwort_hash = generate_password_hash(neu, method=_HASH_VERFAHREN)
+        konto.passwort_hash = geheimnis.passwort_hashen(neu)
         _nach_passwortwechsel(sitzung, konto.id, sitzungstoken)
         sitzung.commit()
 
@@ -595,7 +597,7 @@ def passwort_bestaetigen(konto_id: int, passwort: str) -> None:
             raise AnmeldeFehler(
                 f"Zu viele Fehlversuche. Bitte warte {rest} Minuten – "
                 f"oder setz dein Passwort neu.", "m.zu_viele_versuche", rest=rest)
-        if not konto.passwort_hash or not check_password_hash(
+        if not konto.passwort_hash or not _pw_pruefen(
                 konto.passwort_hash, passwort or ""):
             konto.fehlversuche = (konto.fehlversuche or 0) + 1
             if konto.fehlversuche >= FEHLVERSUCHE_MAX:
@@ -633,7 +635,7 @@ def erstes_passwort_setzen(konto_id: int, neu: str,
             raise AnmeldeFehler("Für dieses Konto ist bereits ein Passwort "
                                 "festgelegt.", "m.pw_schon_gesetzt")
         passwort_pruefen(neu, konto.email, konto.benutzername or "")
-        konto.passwort_hash = generate_password_hash(neu, method=_HASH_VERFAHREN)
+        konto.passwort_hash = geheimnis.passwort_hashen(neu)
         _nach_passwortwechsel(sitzung, konto.id, sitzungstoken)
         sitzung.commit()
 

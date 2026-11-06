@@ -1,4 +1,4 @@
-"""Zentrales Krypto-Modul: Feldverschlüsselung und Tokens.
+"""Zentrales Krypto-Modul: Feldverschlüsselung, Tokens, Passwort-Hashes.
 
 Ein Kunde hinterlegt hier den Schlüssel zu seinem eigenen Shop oder
 Redaktionssystem. Damit sind wir ein lohnendes Ziel: Wer unsere Datenbank
@@ -245,6 +245,89 @@ def zufallstoken(anzahl_bytes: int = 32) -> str:
 def gleich(a: str, b: str) -> bool:
     """Zeitkonstanter Vergleich für Tokens und Signaturen."""
     return hmac.compare_digest((a or "").encode("utf-8"), (b or "").encode("utf-8"))
+
+
+# --------------------------------------------------------------------------
+# Passwörter
+# --------------------------------------------------------------------------
+
+# Argon2id mit den OWASP-Mindestwerten (19 MiB, t=2, p=1). Mehr Speicher
+# wäre stärker, aber jede Anmeldung belegt ihn: gunicorn läuft mit
+# 2 Arbeitern × 4 Threads, und auch die Blindprüfung für unbekannte
+# Adressen rechnet einen Hash. Ändern sich die Werte, hebt
+# `passwort_braucht_neuen_hash` die Konten bei der nächsten Anmeldung.
+ARGON2_SPEICHER_KIB = 19456
+ARGON2_DURCHLAEUFE = 2
+ARGON2_PARALLEL = 1
+
+# Rückfall nur, wenn argon2-cffi fehlt – mit lautem Hinweis im Log, damit
+# ein vergessenes `pip install` nicht die Anmeldung lahmlegt.
+_PBKDF2_VERFAHREN = "pbkdf2:sha256:600000"
+_argon2 = None
+_argon2_geprueft = False
+
+
+def _hasher():
+    global _argon2, _argon2_geprueft
+    if not _argon2_geprueft:
+        _argon2_geprueft = True
+        try:
+            from argon2 import PasswordHasher, Type
+            _argon2 = PasswordHasher(time_cost=ARGON2_DURCHLAEUFE,
+                                     memory_cost=ARGON2_SPEICHER_KIB,
+                                     parallelism=ARGON2_PARALLEL,
+                                     hash_len=32, salt_len=16, type=Type.ID)
+        except ImportError:
+            _LOG.error("argon2-cffi fehlt – Passwörter werden mit PBKDF2 "
+                       "gehasht. Bitte `pip install argon2-cffi`.")
+    return _argon2
+
+
+def passwort_hashen(passwort: str) -> str:
+    """Argon2id-Hash im PHC-Format (`$argon2id$v=19$m=…`)."""
+    hasher = _hasher()
+    if hasher is not None:
+        return hasher.hash(passwort)
+    from werkzeug.security import generate_password_hash
+    return generate_password_hash(passwort, method=_PBKDF2_VERFAHREN)
+
+
+def passwort_pruefen(passwort: str, gespeichert: str | None) -> bool:
+    """Timing-sicher über die Bibliothek; versteht Argon2id und die
+    Werkzeug-Formate (PBKDF2, scrypt) aus der Zeit vor dem Audit."""
+    if not gespeichert:
+        return False
+    passwort = passwort or ""
+    if gespeichert.startswith("$argon2"):
+        hasher = _hasher()
+        if hasher is None:
+            _LOG.error("Argon2-Hash ohne argon2-cffi nicht prüfbar")
+            return False
+        from argon2.exceptions import InvalidHashError, VerificationError
+        try:
+            return hasher.verify(gespeichert, passwort)
+        except (VerificationError, InvalidHashError):
+            return False
+    from werkzeug.security import check_password_hash
+    try:
+        return check_password_hash(gespeichert, passwort)
+    except (ValueError, TypeError):
+        return False
+
+
+def passwort_braucht_neuen_hash(gespeichert: str | None) -> bool:
+    """Nach erfolgreicher Prüfung: Altverfahren oder alte Parameter?"""
+    if not gespeichert:
+        return False
+    hasher = _hasher()
+    if hasher is None:
+        return False
+    if not gespeichert.startswith("$argon2"):
+        return True
+    try:
+        return hasher.check_needs_rehash(gespeichert)
+    except Exception:  # noqa: BLE001
+        return True
 
 
 def schluessel_erzeugen() -> str:

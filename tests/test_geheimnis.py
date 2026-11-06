@@ -135,3 +135,42 @@ def test_migration_hebt_altdaten_idempotent(db, monkeypatch, tmp_path, schluesse
     assert migration.main(["--rueckgaengig", str(datei), "--backup-vorhanden"]) == 0
     with db.sitzung() as s:
         assert s.query(db.Zugang).one().geheim_chiffre == alt
+
+
+# ------------------------------------------------------------- Passwörter
+def test_passwort_argon2id():
+    h = geheimnis.passwort_hashen("ein-langes-passwort")
+    assert h.startswith("$argon2id$")
+    assert "m=19456" in h and "t=2" in h and "p=1" in h
+    assert geheimnis.passwort_pruefen("ein-langes-passwort", h)
+    assert not geheimnis.passwort_pruefen("falsch", h)
+    assert not geheimnis.passwort_pruefen("x", None)
+    assert not geheimnis.passwort_pruefen("x", "kaputt")
+    assert not geheimnis.passwort_braucht_neuen_hash(h)
+
+
+def test_pbkdf2_altbestand_wird_erkannt():
+    from werkzeug.security import generate_password_hash
+    alt = generate_password_hash("ein-langes-passwort", method="pbkdf2:sha256:600000")
+    assert geheimnis.passwort_pruefen("ein-langes-passwort", alt)
+    assert geheimnis.passwort_braucht_neuen_hash(alt)
+
+
+def test_rehash_bei_der_anmeldung(db, postfach):
+    """Ein Konto mit PBKDF2-Hash hat nach der Anmeldung einen Argon2id-Hash."""
+    from datetime import datetime, timezone
+
+    from werkzeug.security import generate_password_hash
+
+    import anmeldung
+
+    with db.sitzung() as s:
+        s.add(db.Konto(email="alt@beispiel.de", benutzername="alt",
+                       bestaetigt_am=datetime.now(timezone.utc).replace(tzinfo=None),
+                       passwort_hash=generate_password_hash("Korrekt-Pferd-42")))
+        s.commit()
+    assert anmeldung.anmelden("alt@beispiel.de", "Korrekt-Pferd-42")
+    with db.sitzung() as s:
+        neu = s.query(db.Konto).filter_by(email="alt@beispiel.de").one().passwort_hash
+    assert neu.startswith("$argon2id$")
+    assert anmeldung.anmelden("alt@beispiel.de", "Korrekt-Pferd-42")
