@@ -61,6 +61,11 @@ APP_PASSWORT = re.compile(r"^[A-Za-z0-9]{24}$")
 SHOP_DOMAIN = re.compile(r"^[a-z0-9][a-z0-9-]*\.myshopify\.com$")
 
 
+def kontext(domain_id: int) -> str:
+    """Associated Data: Ein Chiffretext gilt nur für die Zeile seiner Domain."""
+    return f"zugang.geheim_chiffre:domain={int(domain_id)}"
+
+
 def _jetzt() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
@@ -129,7 +134,7 @@ def speichern(konto_id: int, domain_id: int, art: str, benutzer: str,
             "Die Zugangsverwaltung ist derzeit nicht verfügbar. Bitte wenden "
             "dich an den Kontakt auf der Website.", "m.zugang_aus")
     benutzer, geheim = _eingaben_pruefen(art, benutzer, geheim)
-    chiffre = geheimnis.verschluesseln(geheim)
+    chiffre = geheimnis.verschluesseln(geheim, kontext(domain_id))
 
     with datenbank.sitzung() as sitzung:
         _domain_pruefen(sitzung, konto_id, domain_id)
@@ -216,7 +221,8 @@ def fuer_scan(domain_name: str, konto_id: int | None) -> dict | None:
         if not frisch:
             return None
         try:
-            geheim = geheimnis.entschluesseln(eintrag.geheim_chiffre)
+            geheim = geheimnis.entschluesseln(eintrag.geheim_chiffre,
+                                             kontext(eintrag.domain_id))
         except geheimnis.GeheimnisFehler:
             _LOG.exception("Zugang für %s nicht entschlüsselbar", domain_name)
             return None

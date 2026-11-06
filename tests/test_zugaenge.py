@@ -46,19 +46,20 @@ def konto_mit_domain(db):
 
 
 APP_PW = "abcd efgh ijkl mnop qrst uvwx"
+K = "zugang.geheim_chiffre:domain=1"
 
 
 # ------------------------------------------------------------------ Krypto
 def test_verschluesseln_und_zurueck(schluessel):
-    chiffre = schluessel.verschluesseln("geheime-sache")
+    chiffre = schluessel.verschluesseln("geheime-sache", K)
     assert "geheime-sache" not in chiffre
-    assert schluessel.entschluesseln(chiffre) == "geheime-sache"
+    assert schluessel.entschluesseln(chiffre, K) == "geheime-sache"
 
 
 def test_zweimal_verschluesselt_ergibt_zweierlei(schluessel):
     """Gleiche Eingabe, verschiedener Chiffretext – sonst wären Wiederholungen
     in der Tabelle erkennbar."""
-    assert schluessel.verschluesseln("x") != schluessel.verschluesseln("x")
+    assert schluessel.verschluesseln("x", K) != schluessel.verschluesseln("x", K)
 
 
 def test_ohne_schluessel_geht_nichts(monkeypatch):
@@ -66,27 +67,27 @@ def test_ohne_schluessel_geht_nichts(monkeypatch):
     monkeypatch.delenv("ZUGANG_SCHLUESSEL", raising=False)
     assert geheimnis.konfiguriert() is False
     with pytest.raises(geheimnis.GeheimnisFehler):
-        geheimnis.verschluesseln("x")
+        geheimnis.verschluesseln("x", K)
 
 
 def test_schluesselwechsel_mit_altem_schluessel(monkeypatch):
     import geheimnis
     alt = geheimnis.schluessel_erzeugen()
     monkeypatch.setenv("ZUGANG_SCHLUESSEL", alt)
-    chiffre = geheimnis.verschluesseln("bestand")
+    chiffre = geheimnis.verschluesseln("bestand", K)
 
     neu = geheimnis.schluessel_erzeugen()
     monkeypatch.setenv("ZUGANG_SCHLUESSEL", f"{neu},{alt}")
-    assert geheimnis.entschluesseln(chiffre) == "bestand"
+    assert geheimnis.entschluesseln(chiffre, K) == "bestand"
 
 
 def test_schluesselwechsel_ohne_alten_schluessel_meldet_sich(monkeypatch):
     import geheimnis
     monkeypatch.setenv("ZUGANG_SCHLUESSEL", geheimnis.schluessel_erzeugen())
-    chiffre = geheimnis.verschluesseln("bestand")
+    chiffre = geheimnis.verschluesseln("bestand", K)
     monkeypatch.setenv("ZUGANG_SCHLUESSEL", geheimnis.schluessel_erzeugen())
     with pytest.raises(geheimnis.GeheimnisFehler, match="gewechselt"):
-        geheimnis.entschluesseln(chiffre)
+        geheimnis.entschluesseln(chiffre, K)
 
 
 # ------------------------------------------------------------------ Speichern
@@ -149,7 +150,19 @@ def test_leerzeichen_werden_entfernt(z, db, konto_mit_domain, schluessel):
     z.speichern(k["konto"], k["fest"], "wordpress_app", "lena", APP_PW)
     with db.sitzung() as s:
         chiffre = s.query(db.Zugang).one().geheim_chiffre
-    assert schluessel.entschluesseln(chiffre) == APP_PW.replace(" ", "")
+    assert schluessel.entschluesseln(chiffre, z.kontext(k["fest"])) ==         APP_PW.replace(" ", "")
+
+
+def test_chiffretext_gilt_nur_in_seiner_zeile(z, db, konto_mit_domain, schluessel):
+    """Kopiert jemand mit Schreibzugriff auf die Tabelle den Chiffretext an
+    eine andere Domain, laesst er sich dort nicht entschluesseln (AAD)."""
+    k = konto_mit_domain
+    z.speichern(k["konto"], k["fest"], "wordpress_app", "lena", APP_PW)
+    with db.sitzung() as s:
+        chiffre = s.query(db.Zugang).one().geheim_chiffre
+    assert chiffre.startswith("v1:")
+    with pytest.raises(schluessel.GeheimnisFehler):
+        schluessel.entschluesseln(chiffre, z.kontext(k["offen"]))
 
 
 def test_shopify_braucht_die_myshopify_domain(z, konto_mit_domain):

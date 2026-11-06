@@ -379,6 +379,23 @@ lässt sich der gespeicherte Zugang nicht mehr lesen. Erzeugen mit
 `/gesundheit` öffentlich nur Zustände (`ok`, `fehler`, `fehlen`, `aus`); welche
 Variable fehlt oder welcher Fehler auftrat, steht im Protokoll des Portals.
 
+**Seit dem Krypto-Audit 2026-11 schreibt `geheimnis.py` das Format
+`v1:<keyId>:…` (AES-256-GCM, an Tabelle/Zeile gebunden).** Der Schlüssel
+bleibt derselbe; alte Fernet-Datensätze bleiben lesbar. Beide Apps müssen
+deshalb **zusammen** ausgerollt werden – eine Verkaufsseite mit altem Code
+kann vom neuen Portal gespeicherte Zugänge nicht lesen. Danach, mit frischem
+DB-Dump, optional die Altdaten heben (erst schauen, dann schreiben):
+
+```bash
+python migration_v1_felder.py --dry-run
+python migration_v1_felder.py --backup-vorhanden
+```
+
+Schlüsselwechsel: neuen Schlüssel mit `python geheimnis.py` erzeugen, als
+**ersten** Eintrag vor den alten in `ZUGANG_SCHLUESSEL` beider Apps setzen,
+neu starten, `migration_v1_felder.py` laufen lassen, den alten erst danach
+entfernen.
+
 **`PSI_API_KEY` gehört in die `.env` der Verkaufsseite** – dort laufen die
 Scans, und dort laufen auch alle drei Cronjobs. Ohne ihn fehlen Lighthouse-Wert
 und Core Web Vitals.
