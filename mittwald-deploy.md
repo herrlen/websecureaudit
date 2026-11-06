@@ -491,17 +491,22 @@ Aufruf im Browser. Für die bisherigen Datenmengen reicht das.
 Das Portal braucht seit dem 2026-08-23 drei Pakete: `webauthn` für
 Passkeys, `pyotp` für die Authenticator-App, `qrcode` für den QR-Code.
 
-**`webauthn` muss unter 3.0 bleiben.** Ab 3.0 verlangt es ein
-`cryptography`, das ML-DSA kennt – auf diesem Hosting steht 44.0.0, und
-dieselbe Bibliothek verschlüsselt über `geheimnis.py` die hinterlegten
-Kundenzugänge. Ein Upgrade dort anzufassen, nur damit Passkeys laufen,
-wäre der falsche Tausch.
+**`webauthn` bleibt vorerst unter 3.0.** Ab 3.0 verlangt es ein
+`cryptography`, das ML-DSA kennt. Auf dem Hosting stand bis zum
+Krypto-Audit 2026-11 `cryptography` 44.0.0 – mit bekannten Lücken
+(statisch gelinktes OpenSSL, Zertifikatsprüfung). Es muss auf **50.0 oder
+neuer** (und `pyopenssl` auf 26.0 oder neuer); `webauthn` 2.8 läuft damit,
+die Tests sind damit grün. Seit demselben Audit kommt `argon2-cffi` für die
+Passwort-Hashes dazu.
 
 ```bash
 ZIEL=/home/p-apz27n/files/.mwsoftware/python/pip
 rm -rf "$ZIEL"/webauthn "$ZIEL"/webauthn-*.dist-info   # sonst bleibt 3.x liegen
+rm -rf "$ZIEL"/cryptography "$ZIEL"/cryptography-*.dist-info        "$ZIEL"/OpenSSL "$ZIEL"/pyOpenSSL-*.dist-info  # alte Fassungen weg
+python -m pip install --upgrade "cryptography>=50.0" "pyopenssl>=26.0" argon2-cffi
 python -m pip install --upgrade --force-reinstall --no-deps "webauthn<3"
 python -m pip install pyotp qrcode
+python -c 'import cryptography, argon2; print(cryptography.__version__)'
 ```
 
 Das `rm -rf` ist nötig: `PIP_TARGET` räumt alte Dateien nicht weg, und ein
