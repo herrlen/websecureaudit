@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import smtplib
+import ssl
 from email.message import EmailMessage
 from email.utils import formataddr, formatdate, make_msgid
 
@@ -53,20 +54,42 @@ def kopf_setzen(nachricht: EmailMessage, betreff: str, empfaenger: str,
             f"<mailto:{adresse}?subject=Abmelden%20wiederkehrende%20Pr%C3%BCfung>")
 
 
+def _lokal(host: str) -> bool:
+    """Ein Mailserver auf demselben Rechner (Mailpit, Testserver)."""
+    return (host or "").strip().lower() in ("localhost", "127.0.0.1", "::1")
+
+
 def versenden(nachricht: EmailMessage) -> None:
     """Über den konfigurierten SMTP-Server – Envelope-From ist MAIL_FROM.
 
     Damit steht im Return-Path die eigene Domain, für die SPF und DKIM
     gelten, und nicht der Login-Name des Postfachs.
+
+    TLS immer mit Zertifikatsprüfung: `starttls()` ohne Kontext nimmt in
+    Python einen Kontext *ohne* Prüfung – dann reicht ein Angreifer im Netz,
+    um das Postfachpasswort mitzulesen (Krypto-Audit 2026-11, F-01).
+    Port 465 (oder `MAIL_USE_SSL=true`) spricht TLS von Anfang an. Ohne TLS
+    gehen Zugangsdaten nur an einen Server auf demselben Rechner.
     """
     host = os.getenv("MAIL_HOST")
     user = os.getenv("MAIL_USER")
     passwort = os.getenv("MAIL_PASSWORD")
     port = int(os.getenv("MAIL_PORT", "587"))
-    with smtplib.SMTP(host, port, timeout=60) as server:
-        if os.getenv("MAIL_USE_TLS", "true").lower() == "true":
-            server.starttls()
+    kontext = ssl.create_default_context()
+    direkt_tls = (os.getenv("MAIL_USE_SSL", "").lower() == "true") or port == 465
+    starttls = os.getenv("MAIL_USE_TLS", "true").lower() == "true"
+    if direkt_tls:
+        verbindung = smtplib.SMTP_SSL(host, port, timeout=60, context=kontext)
+    else:
+        verbindung = smtplib.SMTP(host, port, timeout=60)
+    with verbindung as server:
+        if starttls and not direkt_tls:
+            server.starttls(context=kontext)
         if user and passwort:
+            if not (direkt_tls or starttls) and not _lokal(host or ""):
+                raise RuntimeError(
+                    "SMTP-Zugangsdaten gehen nicht unverschlüsselt hinaus: "
+                    "MAIL_USE_TLS=true oder Port 465 setzen.")
             server.login(user, passwort)
         server.send_message(nachricht, from_addr=absender())
 
