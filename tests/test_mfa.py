@@ -304,3 +304,11 @@ def test_neue_codes_verlangen_das_passwort(konto):
     assert antwort.status_code == 200
     with datenbank.sitzung() as s:
         assert {c.code_hash for c in s.query(datenbank.Wiederherstellungscode).all()} != alt
+
+
+def test_codes_haben_128_bit(konto):
+    import re
+    codes = mfa.codes_erzeugen(konto)
+    assert len(set(codes)) == len(codes)
+    for code in codes:
+        assert re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{8}){3}", code)

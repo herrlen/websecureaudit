@@ -379,6 +379,23 @@ lässt sich der gespeicherte Zugang nicht mehr lesen. Erzeugen mit
 `/gesundheit` öffentlich nur Zustände (`ok`, `fehler`, `fehlen`, `aus`); welche
 Variable fehlt oder welcher Fehler auftrat, steht im Protokoll des Portals.
 
+**Seit dem Krypto-Audit 2026-11 schreibt `geheimnis.py` das Format
+`v1:<keyId>:…` (AES-256-GCM, an Tabelle/Zeile gebunden).** Der Schlüssel
+bleibt derselbe; alte Fernet-Datensätze bleiben lesbar. Beide Apps müssen
+deshalb **zusammen** ausgerollt werden – eine Verkaufsseite mit altem Code
+kann vom neuen Portal gespeicherte Zugänge nicht lesen. Danach, mit frischem
+DB-Dump, optional die Altdaten heben (erst schauen, dann schreiben):
+
+```bash
+python migration_v1_felder.py --dry-run
+python migration_v1_felder.py --backup-vorhanden
+```
+
+Schlüsselwechsel: neuen Schlüssel mit `python geheimnis.py` erzeugen, als
+**ersten** Eintrag vor den alten in `ZUGANG_SCHLUESSEL` beider Apps setzen,
+neu starten, `migration_v1_felder.py` laufen lassen, den alten erst danach
+entfernen.
+
 **`PSI_API_KEY` gehört in die `.env` der Verkaufsseite** – dort laufen die
 Scans, und dort laufen auch alle drei Cronjobs. Ohne ihn fehlen Lighthouse-Wert
 und Core Web Vitals.
@@ -491,17 +508,22 @@ Aufruf im Browser. Für die bisherigen Datenmengen reicht das.
 Das Portal braucht seit dem 2026-08-23 drei Pakete: `webauthn` für
 Passkeys, `pyotp` für die Authenticator-App, `qrcode` für den QR-Code.
 
-**`webauthn` muss unter 3.0 bleiben.** Ab 3.0 verlangt es ein
-`cryptography`, das ML-DSA kennt – auf diesem Hosting steht 44.0.0, und
-dieselbe Bibliothek verschlüsselt über `geheimnis.py` die hinterlegten
-Kundenzugänge. Ein Upgrade dort anzufassen, nur damit Passkeys laufen,
-wäre der falsche Tausch.
+**`webauthn` bleibt vorerst unter 3.0.** Ab 3.0 verlangt es ein
+`cryptography`, das ML-DSA kennt. Auf dem Hosting stand bis zum
+Krypto-Audit 2026-11 `cryptography` 44.0.0 – mit bekannten Lücken
+(statisch gelinktes OpenSSL, Zertifikatsprüfung). Es muss auf **50.0 oder
+neuer** (und `pyopenssl` auf 26.0 oder neuer); `webauthn` 2.8 läuft damit,
+die Tests sind damit grün. Seit demselben Audit kommt `argon2-cffi` für die
+Passwort-Hashes dazu.
 
 ```bash
 ZIEL=/home/p-apz27n/files/.mwsoftware/python/pip
 rm -rf "$ZIEL"/webauthn "$ZIEL"/webauthn-*.dist-info   # sonst bleibt 3.x liegen
+rm -rf "$ZIEL"/cryptography "$ZIEL"/cryptography-*.dist-info        "$ZIEL"/OpenSSL "$ZIEL"/pyOpenSSL-*.dist-info  # alte Fassungen weg
+python -m pip install --upgrade "cryptography>=50.0" "pyopenssl>=26.0" argon2-cffi
 python -m pip install --upgrade --force-reinstall --no-deps "webauthn<3"
 python -m pip install pyotp qrcode
+python -c 'import cryptography, argon2; print(cryptography.__version__)'
 ```
 
 Das `rm -rf` ist nötig: `PIP_TARGET` räumt alte Dateien nicht weg, und ein

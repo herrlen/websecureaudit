@@ -44,6 +44,22 @@ def _url() -> str | None:
             f"@{host}/{name}?charset=utf8mb4")
 
 
+def _tls_argumente() -> dict:
+    """TLS zur Datenbank mit Zertifikatsprüfung, wenn `DB_TLS=true`.
+
+    Auf mittwald liegt die Datenbank im internen Netz des Projekts; dort ist
+    TLS Kür. Liegt sie anderswo (externer Host, Umzug), gehört es dazu – und
+    dann nur mit geprüftem Zertifikat. `DB_TLS_CA` nennt eine eigene
+    CA-Datei, sonst gilt der Zertifikatsspeicher des Systems.
+    """
+    if (os.getenv("DB_TLS") or "").lower() not in ("1", "true", "ja"):
+        return {}
+    import ssl
+
+    kontext = ssl.create_default_context(cafile=os.getenv("DB_TLS_CA") or None)
+    return {"ssl": kontext}
+
+
 def ist_konfiguriert() -> bool:
     return _url() is not None
 
@@ -424,7 +440,7 @@ def engine():
         # Verbindungen nach einer Weile weg. Ohne den Test scheitert der
         # erste Zugriff nach einer Pause.
         _engine = create_engine(url, pool_pre_ping=True, pool_recycle=1800,
-                                future=True)
+                                future=True, connect_args=_tls_argumente())
     return _engine
 
 

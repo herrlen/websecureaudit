@@ -83,6 +83,11 @@ def _jetzt() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def kontext(konto_id: int) -> str:
+    """Associated Data: Das TOTP-Geheimnis gilt nur für sein Konto."""
+    return f"mfa_faktor.geheim_chiffre:konto={int(konto_id)}"
+
+
 def _hash(wert: str) -> str:
     return hashlib.sha256(wert.encode("utf-8")).hexdigest()
 
@@ -152,7 +157,10 @@ def codes_erzeugen(konto_id: int) -> list[str]:
         (sitzung.query(datenbank.Wiederherstellungscode)
          .filter(datenbank.Wiederherstellungscode.konto_id == konto_id).delete())
         for _ in range(WIEDERHERSTELLUNG_ANZAHL):
-            roh = "-".join(secrets.token_hex(3) for _ in range(2))
+            # 128 Bit (vier Gruppen à acht Hex-Zeichen). Mit 48 Bit liess
+            # sich der ungesalzene SHA-256 aus einem DB-Dump in Stunden
+            # durchprobieren (Krypto-Audit 2026-11, F-05).
+            roh = "-".join(secrets.token_hex(4) for _ in range(4))
             codes.append(roh)
             sitzung.add(datenbank.Wiederherstellungscode(
                 konto_id=konto_id, code_hash=_hash(roh)))
@@ -202,7 +210,7 @@ def totp_vorbereiten(konto_id: int, email: str, name: str = "Authenticator-App")
                  datenbank.MfaFaktor.bestaetigt_am.is_(None)).delete())
         faktor = datenbank.MfaFaktor(
             konto_id=konto_id, art="totp", name=name[:64],
-            geheim_chiffre=geheimnis.verschluesseln(roh))
+            geheim_chiffre=geheimnis.verschluesseln(roh, kontext(konto_id)))
         sitzung.add(faktor)
         sitzung.commit()
         return faktor.id, roh, uri
@@ -241,7 +249,8 @@ def totp_bestaetigen(konto_id: int, code: str) -> None:
                           datenbank.MfaFaktor.bestaetigt_am.is_(None)).first())
         if faktor is None:
             raise MfaFehler("Es liegt keine Einrichtung vor. Bitte erneut beginnen.", "m.keine_einrichtung")
-        roh = geheimnis.entschluesseln(faktor.geheim_chiffre)
+        roh = geheimnis.entschluesseln(faktor.geheim_chiffre,
+                                         kontext(faktor.konto_id))
         schritt = _totp_schritt(roh, code, faktor.totp_letzter_schritt)
         if schritt is None:
             raise MfaFehler("Der Code stimmt nicht. Bitte den aktuellen "
@@ -260,7 +269,8 @@ def _totp_pruefen(sitzung, konto_id: int, code: str) -> bool:
                            datenbank.MfaFaktor.bestaetigt_am.isnot(None))
                    .with_for_update().all()):
         try:
-            roh = geheimnis.entschluesseln(faktor.geheim_chiffre)
+            roh = geheimnis.entschluesseln(faktor.geheim_chiffre,
+                                         kontext(faktor.konto_id))
         except Exception:  # noqa: BLE001
             _LOG.exception("TOTP-Geheimnis nicht lesbar (Faktor %s)", faktor.id)
             continue

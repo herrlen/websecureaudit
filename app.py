@@ -868,6 +868,14 @@ def _psi_gesundheit(erzwingen: bool = False) -> bool:
     return ok
 
 
+def _adresse_maskiert(adresse: str) -> str:
+    """E-Mail-Adresse fürs Protokoll: `l***@beispiel.de` statt Klartext."""
+    lokal, at, domain = (adresse or "").partition("@")
+    if not at:
+        return "***"
+    return f"{lokal[:1]}***@{domain}"
+
+
 def _audit_worker() -> None:
     """Arbeitet die Prüfaufträge nacheinander ab.
 
@@ -888,7 +896,8 @@ def _audit_worker() -> None:
             try:
                 _send_failure_mail(recipient, domain, str(exc), sprache)
             except Exception:  # noqa: BLE001
-                _LOG.exception("Fehlermeldung an %s nicht zustellbar", recipient)
+                _LOG.exception("Fehlermeldung an %s nicht zustellbar",
+                               _adresse_maskiert(recipient))
         finally:
             _audit_queue.task_done()
 
