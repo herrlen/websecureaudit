@@ -146,6 +146,9 @@ Git-Historie: `gitleaks git` über 130 Commits → **1 Fund, Fehlalarm** (`porta
 | F-09 K2 im Klartext | offen – begründet (s. o.) | – |
 | F-10 mStudio/Betrieb | offen – nur Len | – |
 
-Tests: Portal `pytest tests/` (Python 3.13, cryptography 50.0.2) und `webaudit` siehe PR-Beschreibung.
+Tests (lokal, Windows, Python 3.13, cryptography 50.0.2, argon2-cffi 25.1): Portal `pytest tests/` **536 passed**.
+`webaudit/` (unverändert): 678 passed, 4 failed – vorbestehend und Windows-bedingt (Dateirechte `run.sh`, Zeilenenden
+in `test_belege`/`WS-103`), auf `origin/main` identisch. Kein Lint/Typecheck im Projekt konfiguriert; `ruff --select F,E9`
+über die geänderten Dateien ohne neue Funde. `pip-audit` mit den neuen Mindestversionen: keine bekannten Lücken.
 Ausrollen: **beide Apps gleichzeitig** (die Verkaufsseite muss das Format v1 lesen können), vorher auf dem Server
 `cryptography>=50`, `pyopenssl>=26` und `argon2-cffi` installieren (`mittwald-deploy.md`, Abschnitt 7c).
